@@ -6,7 +6,9 @@ An Android preview based on [Dartotsu 1.2.2](https://github.com/aayush2622/Darto
 
 ### Try the preview
 
-Open the latest successful [Android build](https://github.com/Nathaniel3890/Asteru/actions/workflows/asteru.yml) while signed in to GitHub. Download **Asteru-Android-arm64** under Artifacts and extract the APK. The package is `dev.nathaniel3890.asteru`. It keeps its own local data. Asteru and Dartotsu can both handle some sign-in links, so choose Asteru when Android asks.
+**[Download Asteru 0.1.0 for Android (ARM64 APK)](https://github.com/Nathaniel3890/Asteru/releases/download/v0.1.0/Asteru-0.1.0-arm64.apk)** · [Release notes and checksum](https://github.com/Nathaniel3890/Asteru/releases/tag/v0.1.0)
+
+The package is `dev.nathaniel3890.asteru`. It keeps its own local data. Asteru and Dartotsu can both handle some sign-in links, so choose Asteru when Android asks.
 
 Each CI build uses a temporary signing key. Export any local data before switching builds. A future build with a different key requires uninstalling the earlier Asteru preview first. Never uninstall Dartotsu to try Asteru.
 
