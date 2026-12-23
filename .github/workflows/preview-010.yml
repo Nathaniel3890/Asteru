@@ -1,0 +1,34 @@
+name: Publish verified Asteru 0.1.0 preview
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/preview-010.yml']
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'Nathaniel3890/Asteru' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify build, publish APK and test public download
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: Nathaniel3890/Asteru
+        run: |
+          set -euo pipefail
+          apk=Asteru-0.1.0-arm64.apk
+          digest=0371fc8d244f8b0582fd38e648e969ffd59cd5c276724eea98b13bc7107e4314
+          sha=752a091edf44598978e4d9569ef89e11e1beddf3
+          tag=v0.1.0
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh run download 51420933374 -n Asteru-Android-arm64
+            echo "$digest  $apk" | sha256sum -c -
+            gh release create "$tag" "$apk" SHA256SUMS --target "$sha" --latest \
+              --title "Asteru 0.1.0 · Android preview" \
+              --notes "Download **$apk** below for ARM64 Android. This preview installs alongside Dartotsu. It uses a temporary test key, so back up local data before switching to future builds. Includes grouped opening and ending themes, swipeable reviews, a flat tab bar and optional adaptive Anime4K."
+          fi
+          curl -fsSL --retry 4 --retry-all-errors "https://github.com/$GH_REPO/releases/download/$tag/$apk" -o public.apk
+          echo "$digest  public.apk" | sha256sum -c -
