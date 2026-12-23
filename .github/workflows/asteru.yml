@@ -12,8 +12,32 @@ on:
 permissions:
   contents: read
 jobs:
+  checks:
+    name: Dart analysis and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.0'
+          cache: true
+      - name: Prepare native Linux dependencies for Flutter tests
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y --no-install-recommends ninja-build libgtk-3-dev libx11-dev libxi-dev libsecret-1-dev libmpv-dev libwebkit2gtk-4.1-dev
+          echo "hash=$(git rev-parse --short HEAD)" > .env
+          flutter pub get
+          flutter gen-l10n
+      - name: Check modified Dart code
+        run: |
+          flutter analyze --no-fatal-infos --no-fatal-warnings --no-pub lib/Screen/Navbar.dart lib/Screen/Settings/Categories/AppearanceSettings.dart lib/Screen/Detail/Components/ThemesSection.dart lib/Screen/Review/ReviewsShelf.dart lib/Screen/MainScreen.dart lib/Screen/Detail/DetailScreen.dart lib/Screen/Player/Engine/PlayerEngine.dart lib/Screen/Player/Components/ShaderSheet.dart lib/Utils/Functions/NavigateToScreen.dart
+      - name: Test Asteru
+        run: flutter test --no-pub test/asteru/asteru_test.dart
   apk:
-    name: Test and build ARM64
+    name: Build and verify ARM64
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -40,11 +64,6 @@ jobs:
           echo "hash=$(git rev-parse --short HEAD)" > .env
           flutter pub get
           flutter gen-l10n
-      - name: Check modified Dart code
-        run: |
-          flutter analyze --no-fatal-infos --no-fatal-warnings --no-pub lib/Screen/Navbar.dart lib/Screen/Settings/Categories/AppearanceSettings.dart lib/Screen/Detail/Components/ThemesSection.dart lib/Screen/Review/ReviewsShelf.dart lib/Screen/MainScreen.dart lib/Screen/Detail/DetailScreen.dart lib/Screen/Player/Engine/PlayerEngine.dart lib/Screen/Player/Components/ShaderSheet.dart lib/Utils/Functions/NavigateToScreen.dart
-      - name: Test Asteru
-        run: flutter test --no-pub test/asteru/asteru_test.dart
       - name: Create a temporary test key
         run: |
           set -euo pipefail
@@ -53,6 +72,7 @@ jobs:
           echo "::add-mask::$pass"
           keytool -genkeypair -keystore "$RUNNER_TEMP/test.jks" -storetype JKS -alias preview -keyalg RSA -keysize 3072 -validity 3650 -dname "CN=Asteru Preview" -storepass "$pass" -keypass "$pass"
           printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=preview\nstoreFile=%s/test.jks\n' "$pass" "$pass" "$RUNNER_TEMP" > android/key.properties
+      - uses: gradle/actions/setup-gradle@v4
       - name: Compile release-mode APK
         run: flutter build apk --release --target-platform android-arm64 --build-number="${{ github.run_number }}" --no-pub
       - name: Verify signature and package identity
