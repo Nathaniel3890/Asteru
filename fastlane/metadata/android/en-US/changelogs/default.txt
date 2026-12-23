@@ -1,0 +1,88 @@
+-: feat: editable keyboard shortcuts for the app, player and reader with a settings screen and per group switches
+-: feat: community lists, disable skips, hoster grouping, Simkl movies & series mode
+-: feat: add Anime-Planet service, private-aware list sync and prequel/sequel cards
+-: feat: finished videos move into the chosen folder and play through a file descriptor
+-: feat: ask for a folder whenever something needs saving and no storage permission or folder is set
+-: feat: pick a storage folder with the system picker instead of all-files access, finished downloads, backups and screenshots are copied there; content:// files open
+-: feat: stream links reach the player, watch and download pickers as providers find them
+-: feat: offline fallback for AniList via static media index CDN (#175)
+-: feat: external players get the stream's subtitles and audio tracks
+-: feat: player keyboard shortcuts follow the mouse, player or page
+-: feat: DASH streams download with quality and audio choice instead of failing as HLS
+-: feat: add frostnova721's contributor banner
+-: feat: app version and build in the log header
+-: feat: subtitle outline width setting and a live subtitle preview in player settings
+-: feat: option to hide 18+ sources from the extension feeds and source picker
+-: feat: download several subtitles and audio tracks per episode
+-: feat: select several downloads and delete them together
+-: feat: ask for the app language in onboarding, preselecting the device language
+-: feat: not-in-list search filter for AniList and chapter counts on search cards
+-: feat: placeholder rows for extensions that are still converting
+-: feat: drag the score badge, airing dot and unread counter onto separate poster corners
+-: feat: Discord settings overhaul with live preview, account sign-in on desktop, status control, text/image/button options and synced token
+-: feat: Android 16 Live Update progress notification for downloads
+-: feat: fade the main screen in on app open
+-: feat: comment cards use the episode entrance animation
+-: feat: tidier What to sync panel with grouped changed settings, colour swatches and a show-all toggle
+-: feat: move gist sync from General to Account settings
+-: feat: resume shelf shows the episode thumbnail, falling back to the cover, with a live player frame on close
+-: feat: unread counter only on continue shelves, status corner setting and calendar button on every browse tab
+-: feat: UPI pay link on the donate sheet
+-: feat: auto subtitle selection with language matching and a visible selection
+-: feat: resume thumbnails fall back to the cover and sync their urls
+-: feat: per-device sync switches for subtitle look, picture colours and theme colours
+-: feat: open the site in the web view from failed manga pages and chapters
+-: feat: unread counter in the card style and the last retrieved chapter count
+-: feat: add unread/unwatched counter badges and manga release calendar (#173)
+### 🛠️ Bug Fixes & Improvements
+-: fix: android compiles notification plugins against sdk 37 and keeps androidx core on 1.18 elsewhere [build.apk]
+-: fix: cargokit plugins stay on compile sdk 36 so their build script can read it [build.apk]
+-: fix: android plugins compile against sdk 37 for androidx core 1.19
+-: fix: the lock screen fits landscape and every scroll view uses the shared scroll config
+-: fix: the scroll to top button hides while idle and glass page transitions are shorter
+-: fix: blur and page transitions are lighter, the top bar only blurs once collapsed and settings pages skip their entrance animation
+-: fix: the reply buttons wrap instead of being cut off in deep comment threads
+-: fix: instant sync only looks up ids a target is missing and logs why a push was skipped
+-: fix: reader pages blocked by Cloudflare retry after clearing, streams that won't open skip to the next one and the source in use is the only one that opens the challenge page
+-: fix: the Windows web view keeps keyboard focus, the Anime-Planet read-only note only shows when signed out and Kotatsu repositories can import a jar file
+-: fix: circular clips use the best edge smoothing
+-: fix: home stat buttons are smaller and quieter and the banner header leaves less empty space
+-: fix: detail followers labels are sentence case, empty scores are hidden and TV formats keep their case
+-: fix: primary and secondary containers lean toward the theme primary
+-: fix: navbar d-pad focus is a pill sized like the selected item
+-: fix: drop colour glows and the hue gradient, lower heavy weights, snap radii to the 4px grid, trim exclamation copy
+-: fix: Saikou secondary colours are purple and the selected navbar item follows the theme primary
+-: fix: auto sync runs when the app resumes and instant sync updates the sync plan
+-: fix: default audio and subtitle tracks are selected explicitly and shown as active
+-: fix: AniList requests queue and retry on rate limits, split mode stacks two rows per request, hidden tabs reload only when shown
+-: fix: resolve CodeFactor issues and move custom list filters into tabs
+-: fix: chosen-folder storage logs every step and falls back to app storage when the folder is unreachable
+-: fix: local files stay out of Resume
+-: fix: player falls back to the first sub/audio track, studio and author open from Details, notification toggles refresh, novel images follow the book's sizing, no disk demuxer cache on mobile
+-: fix: AniList stale-data flag lives on AnilistMedia instead of the shared Media
+-: fix: synopsis divider, manga chapter count, copy on long press for title and synonyms
+-: fix: start year filter applies to manga and novel searches
+-: fix: search filter chips fade at the edge instead of clipping
+-: fix: novel translation no longer throws a RangeError when pages are rebuilt
+-: fix: sources without a website no longer open or probe a NONE address
+-: fix: a preference write that collides with another Isar write is retried instead of lost
+-: fix: extension feeds never open the Cloudflare challenge page on their own
+-: fix: share card shows the app logo and placeholder sources are hidden from the source lists
+-: fix: media lists remember their sort order and direction
+-: fix: shelves use PosterCard.item and skip the card entrance animation when built mid-scroll
+-: fix: every media card is built from the same shelf item through PosterCard.item
+-: fix: saved frames, share cards, list exports and backups go to the default storage folder instead of asking for a path
+-: fix: search cards use the same item mapping as the shelves
+-: fix: selected navbar item follows the theme's primary colour
+-: fix: build the home feed a screen and a half ahead to avoid the first-scroll hitch
+-: fix: port window handling to window_manager 0.6, keep fl_pip on 3.x and give the dev shell libXi and a hook-visible pkg-config
+-: fix: make the banner carousel fade fully opaque before its bottom edge
+-: fix: a failing search term falls through to the next term when matching a source
+-: fix: a reader page that cannot be decoded shows the failure card instead of the error screen
+-: fix: the picture sheet scrolls in landscape and the preferred audio track is picked once late-listed tracks appear
+-: fix: reader load sheet error state no longer overflows
+-: fix: Discord preview uses the app name without an account and the member row matches Discord
+-: fix: call the Android 16 promoted-notification builder methods by reflection so CI's SDK compiles
+-: fix: contributors skeleton shows bones for avatar and text instead of one block
+-: fix: make the glass theme cheap — blur only on floating surfaces, one-widget cards, native background decode
+-: fix: report an unreachable plugin index and silence Windows noise warnings
