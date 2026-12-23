@@ -1,3 +1,4 @@
+import '../Core/Preferences/PrefManager.dart';
 import '../../Utils/Nav/DpadNav.dart';
 
 import 'package:flutter/material.dart';
@@ -44,6 +45,7 @@ class _FloatingBottomNavBarState extends State<FloatingBottomNavBar> {
       final service = _services.currentService.value;
 
       if (ContextExtensions(context).isPhone) {
+        if (PrefName.flatBar.rx.value) return _flatBar(context);
         return _buildMobile(context, service);
       }
 
@@ -125,6 +127,66 @@ class _FloatingBottomNavBarState extends State<FloatingBottomNavBar> {
             ),
           ),
         ).animateDropIn(),
+      ),
+    );
+  }
+
+  Widget _flatBar(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final bottom = MediaQuery.paddingOf(context).bottom;
+    return PositionedDirectional(
+      start: 0, end: 0, bottom: 0,
+      child: Material(
+        color: colors.surface,
+        child: Padding(
+          padding: EdgeInsets.only(bottom: bottom),
+          child: _lane(Row(children: [
+            for (final item in _items)
+              Expanded(child: _flatItem(context, item)),
+          ])),
+        ),
+      ),
+    );
+  }
+
+  Widget _flatItem(BuildContext context, NavItem item) {
+    final colors = Theme.of(context).colorScheme;
+    final selected = widget.selectedIndex == item.index;
+    return Semantics(
+      button: true, selected: selected, label: item.label,
+      child: DpadFocusable(
+        onSelect: () => widget.onTabSelected(item.index),
+        builder: _pillFocus(68),
+        child: ExcludeSemantics(
+          child: SizedBox(
+            height: 60,
+            child: Column(children: [
+              Container(
+                height: 3,
+                decoration: BoxDecoration(
+                  color: selected ? colors.primary : Colors.transparent,
+                  borderRadius: const BorderRadius.vertical(bottom: Radius.circular(6)),
+                ),
+              ),
+              Expanded(child: Center(
+                child: selected
+                    ? Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(item.label.toUpperCase(),
+                              style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                                fontWeight: FontWeight.w800,
+                                color: colors.primary,
+                                letterSpacing: .7,
+                              )),
+                        ),
+                      )
+                    : Icon(item.icon, size: 25, color: colors.onSurfaceVariant),
+              )),
+            ]),
+          ),
+        ),
       ),
     );
   }

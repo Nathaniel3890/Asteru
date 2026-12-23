@@ -42,7 +42,7 @@ jobs:
           flutter gen-l10n
       - name: Check modified Dart code
         run: |
-          flutter analyze --no-fatal-infos --no-fatal-warnings --no-pub lib/Screen/Detail/Components/ThemesSection.dart lib/Screen/Review/ReviewsShelf.dart lib/Screen/MainScreen.dart lib/Screen/Detail/DetailScreen.dart lib/Screen/Player/Engine/PlayerEngine.dart lib/Screen/Player/Components/ShaderSheet.dart lib/Utils/Functions/NavigateToScreen.dart
+          flutter analyze --no-fatal-infos --no-fatal-warnings --no-pub lib/Screen/Navbar.dart lib/Screen/Settings/Categories/AppearanceSettings.dart lib/Screen/Detail/Components/ThemesSection.dart lib/Screen/Review/ReviewsShelf.dart lib/Screen/MainScreen.dart lib/Screen/Detail/DetailScreen.dart lib/Screen/Player/Engine/PlayerEngine.dart lib/Screen/Player/Components/ShaderSheet.dart lib/Utils/Functions/NavigateToScreen.dart
       - name: Test Asteru
         run: flutter test --no-pub test/asteru/asteru_test.dart
       - name: Create a temporary test key

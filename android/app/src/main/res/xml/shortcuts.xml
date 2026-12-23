@@ -10,7 +10,7 @@
             android:action="android.intent.action.VIEW"
             android:data="dartotsu://app/continue"
             android:targetClass="ani.aayush262.dartotsu.MainActivity"
-            android:targetPackage="ani.aayush262.dartotsu" />
+            android:targetPackage="dev.nathaniel3890.asteru" />
     </shortcut>
     <shortcut
         android:shortcutId="search"
@@ -22,7 +22,7 @@
             android:action="android.intent.action.VIEW"
             android:data="dartotsu://app/search"
             android:targetClass="ani.aayush262.dartotsu.MainActivity"
-            android:targetPackage="ani.aayush262.dartotsu" />
+            android:targetPackage="dev.nathaniel3890.asteru" />
     </shortcut>
     <shortcut
         android:shortcutId="downloads"
@@ -34,7 +34,7 @@
             android:action="android.intent.action.VIEW"
             android:data="dartotsu://app/downloads"
             android:targetClass="ani.aayush262.dartotsu.MainActivity"
-            android:targetPackage="ani.aayush262.dartotsu" />
+            android:targetPackage="dev.nathaniel3890.asteru" />
     </shortcut>
     <shortcut
         android:shortcutId="calendar"
@@ -46,6 +46,6 @@
             android:action="android.intent.action.VIEW"
             android:data="dartotsu://app/calendar"
             android:targetClass="ani.aayush262.dartotsu.MainActivity"
-            android:targetPackage="ani.aayush262.dartotsu" />
+            android:targetPackage="dev.nathaniel3890.asteru" />
     </shortcut>
 </shortcuts>

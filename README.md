@@ -14,10 +14,13 @@ Each CI build uses a temporary signing key. Export any local data before switchi
 
 - **Themes** · The Info tab shows up to two openings and two endings at once. Expand the list for more. Use the note for audio, play for video, or the menu for alternate clips. Availability depends on the title, tracker mapping and AnimeThemes. MyAnimeList song text fills gaps when available.
 - **Reviews** · Swipe across previews, tap the author avatar to open a profile, or tap the header for the full list. Signed-in accounts can vote where supported.
+- **Tab bar** · The active label and color indicator sit on a solid bar without live blur. Switch off **Settings → Appearance → Flat tab bar** to restore the floating design.
 - **Navigation** · Shorter slide transitions, fewer overlapping animations and paused tickers in inactive tabs. Scrolling behavior is unchanged.
 - **Adaptive Anime4K** · Open the player shader menu, install the optional Anime4K pack, then select **MID-END → Asteru • Adaptive**. It starts with three filters. Two consecutive three-second samples with at least three reported display drops each reduce the filter count, first to two and then to one. Selecting the preset again restores all three. The source resolution is untouched. Existing fixed presets remain available. This mode depends on mpv reporting frame drops.
 
 ### Development
+
+See the [feature audit and device checks](FEATURES.md) for inherited behavior, limits and testing instructions.
 
 The [workflow](.github/workflows/asteru.yml) documents SDK setup, tests, test signing, compilation and package verification. See [upstream notes](UPSTREAM.md) and the [UPL license](LICENSE.md). This independent fork includes modified code from Dartotsu and retains its upstream attribution. Android Firebase telemetry is disabled. App update checks target this repository. No streaming content or extension repositories are included.
 

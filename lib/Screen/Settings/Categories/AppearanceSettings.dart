@@ -69,6 +69,13 @@ List<Setting> appearanceRows(BuildContext context) {
         onSwitchChange: t.setUseJsonTheme,
       ),
     Setting.header(getString.sectionDisplay),
+    Setting.switchType(
+      name: 'Flat tab bar',
+      description: 'Show the selected tab name and a slim indicator. Turn off for the floating bar.',
+      icon: Icons.view_day_outlined,
+      isChecked: PrefName.flatBar.rx.value,
+      onSwitchChange: (v) => PrefName.flatBar.rx.value = v,
+    ),
     if (Platform.isAndroid)
       Setting.switchType(
         name: getString.highRefreshRate,
