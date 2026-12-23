@@ -1,6 +1,5 @@
 import 'package:flutter/widgets.dart';
 
-import '../../Core/Preferences/PrefManager.dart';
 import '../Animation/WidgetAnimations.dart';
 import '../Nav/DpadLayers.dart';
 import '../../Core/State/State.dart';
@@ -11,27 +10,29 @@ PageRouteBuilder<T> _route<T>(
   bool instant = false,
 }) => PageRouteBuilder<T>(
   opaque: true,
-  transitionDuration: instant
+  transitionDuration: instant || animationsOff
       ? Duration.zero
-      : animDuration(PrefName.useGlassMode.value ? 260 : 380),
-  reverseTransitionDuration: animDuration(
-    PrefName.useGlassMode.value ? 200 : 300,
-  ),
+      : animDuration(hero ? 210 : 175),
+  reverseTransitionDuration: instant || animationsOff
+      ? Duration.zero
+      : animDuration(145),
   pageBuilder: (_, _, _) =>
       page is NativeViewPage ? page : DpadEnter(child: page),
   transitionsBuilder: (_, animation, _, child) {
+    if (instant || animationsOff) return child;
     if (hero) {
       return FadeTransition(
-        opacity: CurvedAnimation(
-          parent: animation,
-          curve: const Interval(0, 0.5, curve: Curves.easeOut),
-        ),
+        opacity: animation.drive(CurveTween(curve: Curves.easeOutCubic)),
         child: child,
       );
     }
-    return child.animatePageTransition(
-      animation.value,
-      reversing: animation.status == AnimationStatus.reverse,
+    // Keep the entering surface opaque. The old page only shows at the edge.
+    return SlideTransition(
+      position: animation.drive(Tween<Offset>(
+        begin: const Offset(0.045, 0),
+        end: Offset.zero,
+      ).chain(CurveTween(curve: Curves.easeOutCubic))),
+      child: RepaintBoundary(child: child),
     );
   },
 );

@@ -9,7 +9,6 @@ import '../../../../Screen/Review/ReviewsShelf.dart';
 import '../../../../Utils/Extensions/StringExtensions.dart';
 import '../Auth.dart';
 import 'ListEditor.dart';
-import 'ThemeSongs.dart';
 import '../Data/Mapper.dart';
 import '../../../../Core/ThemeManager/LanguageSwitcher.dart';
 
@@ -65,8 +64,6 @@ class MalDetailView extends DetailScreenView {
           ScreenData(chips: m.genres, onChipTap: host.search),
         ),
       ...prequelSequelWidgets(host, m),
-      ..._themes(getString.openings, m.anime?.op),
-      ..._themes(getString.endings, m.anime?.ed),
       if ((extras?.background ?? '').trim().isNotEmpty)
         ScreenWidget.data(
           getString.background,
@@ -154,8 +151,5 @@ class MalDetailView extends DetailScreenView {
         : [ScreenWidget.data(getString.community, ScreenData(rows: rows))];
   }
 
-  List<ScreenWidget> _themes(String title, List<String>? songs) {
-    if (songs == null || songs.isEmpty) return const [];
-    return [ScreenWidget.extra(ThemeSongs(title: title, songs: songs))];
-  }
+
 }

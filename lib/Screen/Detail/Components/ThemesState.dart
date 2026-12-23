@@ -43,19 +43,21 @@ class ThemesState extends ScreenState {
     }
   }
 
-  List<AnimeTheme> get themes {
-    final all = result.value?.themes ?? const [];
-    return expanded.value || all.length <= 4 ? all : all.take(4).toList();
-  }
+  List<AnimeTheme> group(bool opening) => previewThemes(
+      result.value?.themes ?? const <AnimeTheme>[], opening, expanded.value);
 
-  bool get hasMore => (result.value?.themes.length ?? 0) > 4;
+  bool get hasMore {
+    final themes = result.value?.themes ?? const <AnimeTheme>[];
+    return themes.where((t) => t.isOpening).length > 2 ||
+        themes.where((t) => !t.isOpening).length > 2;
+  }
 
   String label(AnimeTheme t) => t.slug.isEmpty ? t.type : t.slug;
 
   Future<void> play(AnimeTheme theme, {ThemeVideo? video, bool audio = false}) {
     final pick = video ?? theme.best;
-    final url = audio ? (pick?.audio ?? theme.videos.first.audio) : pick?.link;
-    if (url == null) return Future.value();
+    final url = audio ? theme.audioTrack : pick?.link;
+    if (url == null || url.isEmpty) return Future.value();
     final name = [
       label(theme),
       theme.title,
@@ -78,4 +80,9 @@ class ThemesState extends ScreenState {
     final page = result.value?.page;
     if (page != null) unawaited(openLinkInBrowser(page));
   }
+}
+
+List<AnimeTheme> previewThemes(List<AnimeTheme> themes, bool opening, bool expanded) {
+  final all = themes.where((t) => t.isOpening == opening);
+  return (expanded ? all : all.take(2)).toList();
 }

@@ -1,3 +1,4 @@
+import 'AdaptiveShader.dart';
 import 'package:dartotsu_extension_bridge/player.dart';
 
 import 'dart:async';
@@ -679,10 +680,56 @@ class PlayerEngine {
     settings.customShaders,
   );
 
+  Timer? _shaderTimer;
+  int _shaderEpoch = 0;
+  bool _sampling = false;
+
   Future<void> applyShaderFiles(List<String> files) async {
+    _shaderTimer?.cancel();
+    final epoch = ++_shaderEpoch;
     _shaderFiles = files;
     shaderProblem.value = null;
     await _commitShaders();
+    if (_disposed || epoch != _shaderEpoch || !settings.shaders ||
+        settings.shaderProfile != 'MID-END' || settings.shader != AdaptiveShader.name ||
+        files.isEmpty || softwareRender) return;
+    final budget = AdaptiveShader();
+    _shaderTimer = Timer.periodic(const Duration(seconds: 3), (timer) async {
+      final mpv = native;
+      if (_disposed || _closing || epoch != _shaderEpoch || mpv == null) {
+        timer.cancel();
+        return;
+      }
+      if (_sampling) return;
+      if (!playing.value || buffering.value) {
+        budget.pause();
+        return;
+      }
+      _sampling = true;
+      try {
+        if (await mpv.getProperty('seeking') == 'yes') {
+          budget.pause();
+          return;
+        }
+        final count = int.tryParse(await mpv.getProperty('frame-drop-count'));
+        if (_disposed || epoch != _shaderEpoch || !playing.value || buffering.value) {
+          budget.pause();
+          return;
+        }
+        if (!budget.sample(count)) return;
+        _shaderFiles = AdaptiveShader.levels[budget.level];
+        await _commitShaders();
+        if (epoch != _shaderEpoch || _disposed) return;
+        logger('Adaptive Anime4K: ${_shaderFiles.length} filters after $count drops',
+            tag: 'PLAYER');
+        if (budget.level == AdaptiveShader.levels.length - 1) timer.cancel();
+      } catch (error) {
+        timer.cancel();
+        logger('Adaptive sampling unavailable: $error', tag: 'PLAYER');
+      } finally {
+        _sampling = false;
+      }
+    });
   }
 
   Future<void> _commitShaders() async {
@@ -693,6 +740,7 @@ class PlayerEngine {
       logger('Shaders requested while software rendering is on', tag: 'PLAYER');
     }
     final dir = await MpvFiles.shadersDir();
+    if (_disposed) return;
     final paths = shaderPaths(dir.path, _shaderFiles);
     try {
       await mpv.setProperty('glsl-shaders', joinShaders(paths));
@@ -1009,6 +1057,8 @@ class PlayerEngine {
 
   Future<void> dispose() async {
     _disposed = true;
+    _shaderEpoch++;
+    _shaderTimer?.cancel();
     _closing = true;
     _redrawTimer?.cancel();
     for (final s in _subs) {

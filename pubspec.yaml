@@ -1,10 +1,10 @@
 name: dartotsu
-description: "An Anilist client"
+description: "Asteru for Android, based on Dartotsu 1.2.2"
 
 publish_to: 'none'
 
 # Application version and build number
-version: 1.2.2
+version: 0.1.0+1
 
 # Dart SDK constraints
 environment:

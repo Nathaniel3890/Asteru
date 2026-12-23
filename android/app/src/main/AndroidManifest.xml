@@ -49,11 +49,11 @@
     <application
         android:name="${applicationName}"
         android:banner="@mipmap/ic_banner_foreground"
-        android:icon="@mipmap/ic_launcher"
-        android:label="Dartotsu"
+        android:icon="@drawable/asteru_launcher"
+        android:label="Asteru"
         android:requestLegacyExternalStorage="true"
         android:enableOnBackInvokedCallback="true"
-        android:roundIcon="@mipmap/ic_launcher_round"
+        android:roundIcon="@drawable/asteru_launcher"
         tools:ignore="UnusedAttribute">
         <service
             android:name=".DownloadForegroundService"
@@ -162,7 +162,7 @@
                     android:scheme="mihon" />
             </intent-filter>
 
-            <intent-filter android:label="Open in Dartotsu">
+            <intent-filter android:label="Open in Asteru">
                 <action android:name="android.intent.action.VIEW" />
 
                 <category android:name="android.intent.category.DEFAULT" />
@@ -216,7 +216,7 @@
                     android:scheme="yuedu" />
             </intent-filter>
 
-            <intent-filter android:label="Open in Dartotsu">
+            <intent-filter android:label="Open in Asteru">
                 <action android:name="android.intent.action.VIEW" />
 
                 <category android:name="android.intent.category.DEFAULT" />
@@ -235,7 +235,7 @@
                 <data android:pathPrefix="/activity/" />
             </intent-filter>
 
-            <intent-filter android:label="Open in Dartotsu">
+            <intent-filter android:label="Open in Asteru">
                 <action android:name="android.intent.action.VIEW" />
 
                 <category android:name="android.intent.category.DEFAULT" />
@@ -249,7 +249,7 @@
                 <data android:pathPrefix="/manga/" />
             </intent-filter>
 
-            <intent-filter android:label="Open in Dartotsu">
+            <intent-filter android:label="Open in Asteru">
                 <action android:name="android.intent.action.VIEW" />
 
                 <category android:name="android.intent.category.DEFAULT" />
@@ -263,7 +263,7 @@
                 <data android:pathPrefix="/manga/" />
             </intent-filter>
 
-            <intent-filter android:label="Open in Dartotsu">
+            <intent-filter android:label="Open in Asteru">
                 <action android:name="android.intent.action.VIEW" />
 
                 <category android:name="android.intent.category.DEFAULT" />
@@ -278,7 +278,7 @@
                 <data android:pathPrefix="/tv/" />
             </intent-filter>
 
-            <intent-filter android:label="Open in Dartotsu">
+            <intent-filter android:label="Open in Asteru">
                 <action android:name="android.intent.action.VIEW" />
 
                 <category android:name="android.intent.category.DEFAULT" />
@@ -296,7 +296,7 @@
                 <data android:pathPrefix="/series/" />
             </intent-filter>
 
-            <intent-filter android:label="Open in Dartotsu">
+            <intent-filter android:label="Open in Asteru">
                 <action android:name="android.intent.action.VIEW" />
 
                 <category android:name="android.intent.category.DEFAULT" />
@@ -310,7 +310,7 @@
                 <data android:pathPrefix="/manga/" />
             </intent-filter>
 
-            <intent-filter android:label="Open in Dartotsu">
+            <intent-filter android:label="Open in Asteru">
                 <action android:name="android.intent.action.VIEW" />
 
                 <category android:name="android.intent.category.DEFAULT" />
@@ -369,7 +369,7 @@
             android:exported="true"
             android:noHistory="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar">
-            <intent-filter android:label="Login for Dartotsu">
+            <intent-filter android:label="Login for Asteru">
                 <action android:name="android.intent.action.VIEW" />
 
                 <category android:name="android.intent.category.DEFAULT" />
@@ -378,7 +378,7 @@
                 <data android:scheme="dantotsu" />
             </intent-filter>
 
-            <intent-filter android:label="Login for Dartotsu">
+            <intent-filter android:label="Login for Asteru">
                 <action android:name="android.intent.action.VIEW" />
 
                 <category android:name="android.intent.category.DEFAULT" />
@@ -392,7 +392,7 @@
                 <data android:host="trakt" />
             </intent-filter>
 
-            <intent-filter android:label="Login for Dartotsu">
+            <intent-filter android:label="Login for Asteru">
                 <action android:name="android.intent.action.VIEW" />
 
                 <category android:name="android.intent.category.DEFAULT" />
@@ -418,7 +418,7 @@
         <receiver
             android:name=".DartotsuWidget"
             android:exported="true"
-            android:label="@string/widget_name">
+            android:label="Asteru">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>

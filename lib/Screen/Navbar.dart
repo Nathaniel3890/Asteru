@@ -246,7 +246,7 @@ class _FloatingBottomNavBarState extends State<FloatingBottomNavBar> {
             alignment: Alignment.center,
             children: [
               AnimatedContainer(
-                duration: animDuration(200),
+                duration: animDuration(145),
                 curve: Curves.easeOutCubic,
                 width: selected
                     ? 68
@@ -287,7 +287,7 @@ Widget Function(BuildContext, DpadFocusState, Widget) _pillFocus(
       alignment: Alignment.center,
       children: [
         AnimatedContainer(
-          duration: animDuration(150),
+          duration: animDuration(110),
           width: width,
           height: 36,
           decoration: BoxDecoration(

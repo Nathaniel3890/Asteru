@@ -26,6 +26,12 @@ class AnalyticsManager extends AppController {
   }
 
   Future<void> _initFirebase() async {
+    // The fork must never report Android events to the upstream project.
+    if (Platform.isAndroid) {
+      _disabled = true;
+      _ready.complete();
+      return;
+    }
     if (Platform.isLinux) {
       _disabled = true;
       _startDesktop();

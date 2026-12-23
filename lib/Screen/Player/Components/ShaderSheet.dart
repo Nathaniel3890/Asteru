@@ -1,3 +1,4 @@
+import '../Engine/AdaptiveShader.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
@@ -231,7 +232,9 @@ class _ShaderSheetState extends State<ShaderSheet> {
                           color: scheme.error,
                         ),
                       )
-                    : null,
+                    : name == AdaptiveShader.name
+                        ? const Text('Reduces shader passes after repeated dropped frames. Keeps your stream resolution.')
+                        : null,
                 selected: chosen == name && profile != customShaderProfile,
                 onTap: () => _choose(
                   profile == customShaderProfile ? 'MID-END' : profile,

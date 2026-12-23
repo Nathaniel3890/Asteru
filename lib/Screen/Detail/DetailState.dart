@@ -75,6 +75,7 @@ class DetailState extends ScreenState {
   }
 
   void selectTab(int index) {
+    if (tab.value == index) return;
     if (!visited.contains(index)) visited.add(index);
     tab.value = index;
     MediaRecords.of(view.service, media).tab = index;

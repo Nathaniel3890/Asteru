@@ -1,3 +1,4 @@
+import 'AdaptiveShader.dart';
 import 'dart:io';
 
 import 'package:archive/archive_io.dart';
@@ -12,6 +13,7 @@ const anime4kUrl =
 
 const shaderProfiles = <String, Map<String, List<String>>>{
   'MID-END': {
+    AdaptiveShader.name: AdaptiveShader.full,
     'Anime4K: Mode A (Fast)': [
       'Anime4K_Clamp_Highlights.glsl',
       'Anime4K_Restore_CNN_M.glsl',

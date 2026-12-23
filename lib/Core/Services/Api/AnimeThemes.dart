@@ -59,12 +59,15 @@ class AnimeTheme {
 
   bool get isOpening => type.toUpperCase() == 'OP';
 
+  String? get audioTrack => videos.map((v) => v.audio)
+      .whereType<String>().where((url) => url.trim().isNotEmpty).firstOrNull;
+
   String get episodes {
     final all = [
       for (final e in entries)
         if (e.episodes != null && e.episodes!.isNotEmpty) e.episodes!,
     ];
-    return all.isEmpty ? '' : all.first;
+    return all.toSet().join(', ');
   }
 
   ThemeVideo? get best {

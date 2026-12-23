@@ -13,7 +13,8 @@ import '../../Core/Services/MediaServiceController.dart';
 import '../../Core/Services/Model/Media.dart';
 import '../../Widgets/Components/BaseScreen.dart';
 import '../../Utils/Extensions/ContextExtensions.dart';
-import '../../Utils/Animation/WidgetAnimations.dart';
+import '../Review/ReviewsShelf.dart';
+import '../../Api/Services/MyAnimeList/Screens/ThemeSongs.dart';
 import '../../Utils/Extensions/IntExtensions.dart';
 import '../../Utils/Extensions/Responsive.dart';
 import '../../Utils/Nav/DpadNav.dart';
@@ -209,11 +210,16 @@ class _DetailScreenState extends BaseScreen<DetailScreen>
 
   Widget _infoSliver() {
     if (!state.ready.value) return SliverToBoxAdapter(child: _skeleton());
-    final tagsAt = state.widgets.lastIndexWhere(_isTags);
-    final hasTags = tagsAt >= 0;
+    final widgets = state.widgets.toList();
+    final reviewIndex = widgets.indexWhere((item) =>
+        item.type == ScreenWidgetType.extra && item.widget is ReviewsShelf);
+    final insertAfter = reviewIndex < 0
+        ? widgets.lastIndexWhere(_isTags)
+        : reviewIndex - 1;
     final items = <Widget>[
       if (state.error.value != null) _errorCard(),
-      for (final (i, item) in state.widgets.indexed) ...[
+      if (insertAfter < 0 && reviewIndex == 0) _extra(),
+      for (final (i, item) in widgets.indexed) ...[
         KeyedSubtree(
           key: ValueKey('detail-$i-${item.title ?? item.type}'),
           child: DpadLane(
@@ -229,16 +235,12 @@ class _DetailScreenState extends BaseScreen<DetailScreen>
                   onMediaTap: state.open,
                   onCharacterTap: state.openCharacter,
                   onStaffTap: state.openStaff,
-                ).animateFadeUp(
-                  begin: 0.06,
-                  delay: Duration(milliseconds: 40 * (i % 6)),
-                  duration: 350,
                 ),
           ),
         ),
-        if (i == tagsAt) _extra(),
+        if (i == insertAfter) _extra(),
       ],
-      if (!hasTags) _extra(),
+      if (insertAfter < 0 && reviewIndex < 0) _extra(),
     ];
     return SliverList(
       delegate: SliverChildBuilderDelegate(
@@ -262,8 +264,15 @@ class _DetailScreenState extends BaseScreen<DetailScreen>
   }
 
   Widget _extra() {
-    if (find<OfflineMode>().isOffline.value) return const SizedBox.shrink();
     final media = state.host.media.value;
+    if (find<OfflineMode>().isOffline.value) {
+      return Column(children: [
+        if (media.anime?.op?.isNotEmpty ?? false)
+          ThemeSongs(title: getString.openings, songs: media.anime!.op!),
+        if (media.anime?.ed?.isNotEmpty ?? false)
+          ThemeSongs(title: getString.endings, songs: media.anime!.ed!),
+      ]);
+    }
     final trailer = media.trailer;
     return Column(
       children: [

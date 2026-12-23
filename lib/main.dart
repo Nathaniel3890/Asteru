@@ -163,7 +163,7 @@ class StartupFailureApp extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
-                  'Dartotsu could not start',
+                  'Asteru could not start',
                   style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 12),
@@ -353,7 +353,7 @@ class _MyAppState extends State<MyApp> {
             );
             return Watch(
               () => AppRoot(
-                title: 'Dartotsu',
+                title: 'Asteru',
                 builder: _appBuilder,
                 scrollBehavior: const AppScrollBehavior(),
                 localizationsDelegates: const [

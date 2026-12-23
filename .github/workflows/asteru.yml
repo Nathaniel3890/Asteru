@@ -1,0 +1,76 @@
+name: Asteru Android
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'lib/**'
+      - 'android/**'
+      - 'test/asteru/**'
+      - 'pubspec.*'
+      - '.github/workflows/asteru.yml'
+permissions:
+  contents: read
+jobs:
+  apk:
+    name: Test and build ARM64
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.0'
+          cache: true
+      - uses: jwlawson/actions-setup-cmake@v2
+        with:
+          cmake-version: '3.18.1'
+      - name: Set up Android and Flutter
+        run: |
+          set -euo pipefail
+          command -v ninja || (sudo apt-get update && sudo apt-get install -y ninja-build)
+          sudo mkdir -p "$ANDROID_HOME/cmake/3.18.1/bin"
+          sudo ln -sf "$(command -v ninja)" "$ANDROID_HOME/cmake/3.18.1/bin/ninja"
+          echo "hash=$(git rev-parse --short HEAD)" > .env
+          flutter pub get
+          flutter gen-l10n
+      - name: Check modified Dart code
+        run: |
+          flutter analyze --no-fatal-infos --no-fatal-warnings --no-pub lib/Screen/Detail/Components/ThemesSection.dart lib/Screen/Review/ReviewsShelf.dart lib/Screen/MainScreen.dart lib/Screen/Detail/DetailScreen.dart lib/Screen/Player/Engine/PlayerEngine.dart lib/Screen/Player/Components/ShaderSheet.dart lib/Utils/Functions/NavigateToScreen.dart
+      - name: Test Asteru
+        run: flutter test --no-pub test/asteru/asteru_test.dart
+      - name: Create a temporary test key
+        run: |
+          set -euo pipefail
+          umask 077
+          pass=$(openssl rand -hex 24)
+          echo "::add-mask::$pass"
+          keytool -genkeypair -keystore "$RUNNER_TEMP/test.jks" -storetype JKS -alias preview -keyalg RSA -keysize 3072 -validity 3650 -dname "CN=Asteru Preview" -storepass "$pass" -keypass "$pass"
+          printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=preview\nstoreFile=%s/test.jks\n' "$pass" "$pass" "$RUNNER_TEMP" > android/key.properties
+      - name: Compile release-mode APK
+        run: flutter build apk --release --target-platform android-arm64 --build-number="${{ github.run_number }}" --no-pub
+      - name: Verify signature and package identity
+        run: |
+          set -euo pipefail
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          mkdir -p out
+          cp build/app/outputs/flutter-apk/app-release.apk out/Asteru-0.1.0-arm64.apk
+          cd out
+          "$tools/apksigner" verify --verbose --print-certs *.apk
+          "$tools/aapt" dump badging *.apk > "$RUNNER_TEMP/badging"
+          grep -F "package: name='dev.nathaniel3890.asteru'" "$RUNNER_TEMP/badging"
+          grep -F "arm64-v8a" "$RUNNER_TEMP/badging"
+          sha256sum *.apk | tee SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Asteru-Android-arm64
+          path: out/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
