@@ -1,0 +1,24 @@
+name: Import Dartotsu 1.2.2
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/import.yml']
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Import the pinned upstream source without its automation
+        run: |
+          set -euo pipefail
+          test ! -e pubspec.yaml
+          git fetch --no-tags --depth=1 https://github.com/aayush2622/Dartotsu.git 6c9e6a671b999878b260e0eebb08fc2f8edd57b2
+          test "$(git rev-parse FETCH_HEAD)" = "6c9e6a671b999878b260e0eebb08fc2f8edd57b2"
+          git restore --source=FETCH_HEAD --staged --worktree -- . ':(exclude).github' ':(exclude)README.md'
+          git show FETCH_HEAD:README.md > UPSTREAM.md
+          git add -f UPSTREAM.md
+          git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Import Dartotsu v1.2.2 at 6c9e6a671b999878b260e0eebb08fc2f8edd57b2 with UPL license"
+          git push origin HEAD:main
