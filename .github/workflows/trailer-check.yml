@@ -1,0 +1,15 @@
+name: Check trailer metadata
+on:
+  push:
+    paths: ['.github/workflows/trailer-check.yml']
+permissions: {}
+jobs:
+  metadata:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Inspect public trailer metadata
+        run: |
+          for url in https://api.jikan.moe/v4/anime/52991/videos https://api.tenrai.org/v1/anime/52991/videos https://api.jikan.moe/v4/anime/5114/videos https://api.tenrai.org/v1/manga/2/videos; do
+            curl -sSL --max-time 10 "$url" -o data -w '%{url_effective} %{http_code}\n' || continue
+            jq -c '.data | {keys: keys, sample: .promo[0], names: [.promo[].title]}' data | cut -c1-940 || true
+          done
