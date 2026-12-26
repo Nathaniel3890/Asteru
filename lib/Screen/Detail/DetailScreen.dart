@@ -25,7 +25,8 @@ import '../Widgets/Components/DataSection.dart';
 import '../Share/ShareCardSheet.dart';
 import 'Comments/CommentsSection.dart';
 import 'Components/ThemesSection.dart';
-import 'Trailer/TrailerSection.dart';
+import 'Trailer/TrailerGallery.dart';
+import '../Review/ReviewsShelf.dart';
 import 'Watch/WatchSection.dart';
 import 'Components/DetailHeader.dart';
 import '../../Api/Discord/DiscordPresence.dart';
@@ -120,7 +121,7 @@ class _DetailScreenState extends BaseScreen<DetailScreen>
         standalone: true,
         laneKey: state.navLane,
         selectedIndex: state.tab.value,
-        onTabSelected: state.selectTab,
+        onTabSelected: _selectTab,
         items: [
           NavItem(index: 0, icon: Icons.info_rounded, label: getString.navInfo),
           NavItem(
@@ -137,6 +138,8 @@ class _DetailScreenState extends BaseScreen<DetailScreen>
               icon: Icons.chat_bubble_rounded,
               label: getString.navComments,
             ),
+          if (!find<OfflineMode>().isOffline.value)
+            const NavItem(index: 3, icon: Icons.ondemand_video_rounded, label: 'TRAILERS'),
         ],
       ),
     );
@@ -181,6 +184,8 @@ class _DetailScreenState extends BaseScreen<DetailScreen>
               focusId: state.commentId,
             ),
           ),
+        if (current == 3)
+          SliverToBoxAdapter(child: _trailers(true)),
         SliverLayoutBuilder(
           builder: (context, constraints) {
             final base = context.isPhone ? 120.bottomBar() : Dimens.gapXl * 2;
@@ -210,11 +215,14 @@ class _DetailScreenState extends BaseScreen<DetailScreen>
   Widget _infoSliver() {
     if (!state.ready.value) return SliverToBoxAdapter(child: _skeleton());
     final widgets = state.widgets.toList();
-    // Keep songs near the synopsis even on trackers without review widgets.
-    final insertAfter = widgets.length > 1 ? 1 : 0;
+    final reviews = widgets.indexWhere((item) => item.widget is ReviewsShelf);
+    final trailerAt = widgets.length.clamp(0, 2);
+    final themesAt = reviews < 0 ? widgets.length : reviews;
     final items = <Widget>[
       if (state.error.value != null) _errorCard(),
       for (final (i, item) in widgets.indexed) ...[
+        if (i == trailerAt) _trailers(false),
+        if (i == themesAt && state.isAnime) _themes(),
         KeyedSubtree(
           key: ValueKey('detail-$i-${item.title ?? item.type}'),
           child: DpadLane(
@@ -233,9 +241,9 @@ class _DetailScreenState extends BaseScreen<DetailScreen>
                 ),
           ),
         ),
-        if (i == insertAfter) _extra(),
       ],
-      if (widgets.isEmpty) _extra(),
+      if (trailerAt == widgets.length) _trailers(false),
+      if (reviews < 0 && state.isAnime) _themes(),
     ];
     return SliverList(
       delegate: SliverChildBuilderDelegate(
@@ -250,7 +258,27 @@ class _DetailScreenState extends BaseScreen<DetailScreen>
     );
   }
 
-  Widget _extra() {
+  void _selectTab(int index) {
+    final reset = index == 3 || state.tab.value == 3;
+    state.selectTab(index);
+    if (reset && state.scroll.hasClients) state.scroll.jumpTo(0);
+  }
+
+  Widget _trailers(bool gallery) {
+    if (find<OfflineMode>().isOffline.value || (!gallery && state.tab.value != 0)) {
+      return const SizedBox.shrink();
+    }
+    final media = state.host.media.value;
+    return TrailerGallery(
+      key: ValueKey('trailers-${media.id}-$gallery-${media.trailer}'),
+      media: media,
+      service: state.view.service,
+      expanded: gallery,
+      onExpand: () => _selectTab(3),
+    );
+  }
+
+  Widget _themes() {
     final media = state.host.media.value;
     if (find<OfflineMode>().isOffline.value) {
       return Column(children: [
@@ -260,21 +288,10 @@ class _DetailScreenState extends BaseScreen<DetailScreen>
           ThemeSongs(title: getString.endings, songs: media.anime!.ed!),
       ]);
     }
-    final trailer = media.trailer;
-    return Column(
-      children: [
-        if (state.isAnime)
-          ThemesSection(
-            key: ValueKey('themes-${media.id}'),
-            service: state.view.service,
-            media: media,
-          ),
-        if (TrailerSection.supports(trailer))
-          TrailerSection(
-            key: ValueKey('trailer-${media.id}-$trailer'),
-            url: trailer!,
-          ),
-      ],
+    return ThemesSection(
+      key: ValueKey('themes-${media.id}'),
+      service: state.view.service,
+      media: media,
     );
   }
 

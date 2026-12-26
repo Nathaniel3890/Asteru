@@ -39,6 +39,8 @@ jobs:
       - name: Check modified Dart code
         run: |
           flutter analyze --no-fatal-infos --no-fatal-warnings --no-pub \
+            lib/Screen/Detail/Trailer/TrailerCatalog.dart lib/Screen/Detail/Trailer/TrailerGallery.dart \
+            lib/Screen/Detail/DetailScreen.dart lib/Screen/Detail/DetailState.dart \
             lib/Api/Updater/AppUpdater.dart lib/Screen/Settings/Categories/UpdateSettings.dart \
             lib/Api/Services/Anilist/Data/Notification.dart \
             lib/Api/Services/Anilist/Queries/GetSocialData.dart \

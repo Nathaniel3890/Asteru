@@ -1,3 +1,4 @@
+import 'package:dartotsu/Screen/Detail/Trailer/TrailerCatalog.dart';
 import 'package:dartotsu/Api/Updater/AppUpdater.dart';
 import 'dart:io';
 import 'dart:convert';
@@ -15,6 +16,26 @@ import 'package:dartotsu/Screen/Detail/Components/ThemesState.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('trailers use publication date, deduplicate and exclude unrelated videos', () {
+    final clips = animePromos({
+      'promo': [
+        {'title':'PV 1','trailer':{'youtube_id':'a1234567890','published_at':'2025-01-01'}},
+        {'title':'PV 2','trailer':{'url':'https://youtu.be/b1234567890','published_at':'2026-01-01'}},
+        {'title':'Private','trailer':{'youtube_id':'c1234567890','privacy_status':'private'}},
+        null, {'trailer':{}},
+      ],
+      'music_videos': [{'title':'not a preview'}],
+    });
+    final result = newestPromos(clips, 'https://www.youtube.com/watch?v=a1234567890');
+    expect(result.map((p) => p.title), ['PV 2', 'PV 1']);
+    expect(newestPromos([], 'https://youtu.be/b1234567890').single.id, 'b1234567890');
+  });
+  test('manga trailers require a matching title, manga label and publisher', () {
+    expect(mangaMatch('Example', 'Example | Official Manga Trailer', 'VIZ Media'), isTrue);
+    expect(mangaMatch('Example', 'Example Anime Trailer', 'VIZ Media'), isFalse);
+    expect(mangaMatch('Example', 'Examples Manga Trailer', 'VIZ Media'), isFalse);
+    expect(mangaMatch('Example', 'Example Manga Trailer', 'Fans'), isFalse);
+  });
   test('compare numeric release versions without Git commit ancestry', () {
     expect(newerRelease('0.3.0', 'v0.3.0'), isFalse);
     expect(newerRelease('0.3.0+100', 'v0.3.1'), isTrue);

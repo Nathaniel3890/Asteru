@@ -78,6 +78,7 @@ class DetailState extends ScreenState {
     if (tab.value == index) return;
     if (!visited.contains(index)) visited.add(index);
     tab.value = index;
+    if (index == 3) return; // Keep the last reading or viewing tab on reopen.
     MediaRecords.of(view.service, media).tab = index;
     MediaRecords.save(view.service, media);
   }
