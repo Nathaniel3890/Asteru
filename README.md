@@ -6,13 +6,25 @@ An Android preview based on [Dartotsu 1.2.2](https://github.com/aayush2622/Darto
 
 ### Try the preview
 
-**[Download Asteru 0.1.0 for Android (ARM64 APK)](https://github.com/Nathaniel3890/Asteru/releases/download/v0.1.0/Asteru-0.1.0-arm64.apk)** · [Release notes and checksum](https://github.com/Nathaniel3890/Asteru/releases/tag/v0.1.0)
+**[Download Asteru 0.2.0 for Android (ARM64 APK)](https://github.com/Nathaniel3890/Asteru/releases/download/v0.2.0/Asteru-0.2.0-arm64.apk)** · [Release notes and checksum](https://github.com/Nathaniel3890/Asteru/releases/tag/v0.2.0)
 
 The package is `dev.nathaniel3890.asteru`. It keeps its own local data. Asteru and Dartotsu can both handle some sign-in links, so choose Asteru when Android asks.
 
-Each CI build uses a temporary signing key. Export any local data before switching builds. A future build with a different key requires uninstalling the earlier Asteru preview first. Never uninstall Dartotsu to try Asteru.
+**Upgrading from 0.1.0** requires a reinstall because each preview uses a new temporary signing key.
 
-### What's different
+1. Open **Settings → General → Backup and restore → Back up** in the old preview. Save the file outside the app. Check your tracked progress online and save any local files you want to keep separately. The preferences backup does not include downloaded media.
+2. Uninstall the old Asteru preview, install the new APK and use **Restore** in the same menu. Sign in again as needed. Leave any separate Dartotsu installation in place.
+
+### New in 0.2.0
+
+- **Subtitles** · The built-in player starts explicitly labeled hard-sub streams with extra subtitles off. Pick a track to enable it for that stream. The next regular stream follows your usual language settings. Generic “Sub” labels are ambiguous and keep the standard behavior.
+- **Theme songs** · Look near the top of **Info** for openings and endings. Asteru can display song names even if clips are unavailable. If neither source responds, use the retry icon.
+- **Progress** · Sign in to AniList and MyAnimeList. New AniList episode, chapter and completion saves in Asteru go to the matching MAL entry by default. Manage this in **Settings → Account → Sync lists → Options → AniList → MyAnimeList progress**. The progress switch skips private entries, incognito mode and titles without an exact MAL ID. It preserves higher progress, scores and notes. Existing full sync rules take precedence if configured. Edits made outside Asteru require a separate list sync.
+- **Calendar** · Select **My list only** to hide untracked releases. Asteru remembers the selection.
+- **Stories** · Tap the right or left third to go forward or back. Double-tap the center to like a post. Press and hold to pause.
+- **Settings and identity** · Removed contributor promotions and donation prompts. Login, Discord presence text, sharing and the Android widget now use Asteru branding. Services can still display their registered application name on external sign-in or activity screens.
+
+### Other features
 
 - **Themes** · The Info tab shows up to two openings and two endings at once. Expand the list for more. Use the note for audio, play for video, or the menu for alternate clips. Availability depends on the title, tracker mapping and AnimeThemes. MyAnimeList song text fills gaps when available.
 - **Reviews** · Swipe across previews, tap the author avatar to open a profile, or tap the header for the full list. Signed-in accounts can vote where supported.
@@ -21,6 +33,8 @@ Each CI build uses a temporary signing key. Export any local data before switchi
 - **Adaptive Anime4K** · Open the player shader menu, install the optional Anime4K pack, then select **MID-END → Asteru • Adaptive**. It starts with three filters. Two consecutive three-second samples with at least three reported display drops each reduce the filter count, first to two and then to one. Selecting the preset again restores all three. The source resolution is untouched. Existing fixed presets remain available. This mode depends on mpv reporting frame drops.
 
 ### Development
+
+For local builds run `python3 scripts/asteru_brand.py` before `flutter pub get` and `flutter gen-l10n` to apply the Asteru name across translations. Existing app links and backup identifiers are retained for compatibility.
 
 See the [feature audit and device checks](FEATURES.md) for inherited behavior, limits and testing instructions.
 
