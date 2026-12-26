@@ -1,0 +1,21 @@
+name: Check Android signing tools
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/signing-check.yml']
+permissions:
+  contents: read
+jobs:
+  tools:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Prepare Android signing CLI for independent verification
+        run: |
+          dir=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          cp "$dir/lib/apksigner.jar" .
+          sha256sum apksigner.jar
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-signing-check
+          path: apksigner.jar
+          retention-days: 1
