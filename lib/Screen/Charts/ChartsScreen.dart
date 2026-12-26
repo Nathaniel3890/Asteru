@@ -1,3 +1,4 @@
+import '../../Utils/Function.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -7,7 +8,6 @@ import '../../Core/Services/Api/AniTrendz.dart';
 import '../../Core/Services/MediaService.dart';
 import '../../Core/State/State.dart';
 import '../../Core/ThemeManager/LanguageSwitcher.dart';
-import '../../Utils/Animation/WidgetAnimations.dart';
 import '../../Utils/Extensions/ContextExtensions.dart';
 import '../../Utils/Extensions/Responsive.dart';
 import '../../Widgets/Components/AppBars.dart';
@@ -81,6 +81,7 @@ class _ChartsScreenState extends BaseScreen<ChartsScreen>
             child: ScrollConfig(
               context,
               child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
                 padding: EdgeInsets.fromLTRB(
                   Dimens.pagePad,
                   0,
@@ -88,6 +89,14 @@ class _ChartsScreenState extends BaseScreen<ChartsScreen>
                   Dimens.gapXl * 2,
                 ),
                 children: [
+                  if (error != null && week != null)
+                    ListTile(
+                      title: Text(error),
+                      trailing: IconButton(
+                        onPressed: () => unawaited(state.load(force: true)),
+                        icon: const Icon(Icons.refresh_rounded),
+                      ),
+                    ),
                   if (week != null) _header(context, week),
                   if (loading && week == null)
                     Skeletonizer(
@@ -121,19 +130,23 @@ class _ChartsScreenState extends BaseScreen<ChartsScreen>
                       title: getString.trendzEmpty,
                     )
                   else if (week != null)
-                    for (final (i, e) in week.entries.indexed)
+                    for (final e in week.entries)
                       _tile(
                         context,
                         e,
                         state.chart.value == TrendzChart.anime,
-                      ).animateStagger(i),
+                      ),
                   SizedBox(height: Dimens.gap),
                   Center(
-                    child: Text(
-                      getString.trendzCredit,
+                    child: TextButton.icon(
+                      onPressed: () => unawaited(openLinkInBrowser(state.chart.value.url)),
+                      icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                      label: Text(
+                      'View on Anime Trending',
                       style: context.textTheme.labelSmall?.copyWith(
                         color: scheme.onSurfaceVariant,
                       ),
+                    ),
                     ),
                   ),
                 ],
@@ -147,26 +160,22 @@ class _ChartsScreenState extends BaseScreen<ChartsScreen>
 
   Widget _header(BuildContext context, TrendzWeek week) {
     final scheme = context.colorScheme;
-    final season = week.season.isEmpty
-        ? ''
-        : week.season[0].toUpperCase() + week.season.substring(1);
     return Padding(
       padding: EdgeInsets.only(bottom: Dimens.gap),
       child: Row(
         children: [
           Expanded(
             child: Text(
-              getString.trendzWeek(week.week, season),
+              getString.trendzWeek(week.week, week.date),
               style: context.textTheme.titleSmall?.copyWith(
                 fontWeight: FontWeight.w700,
               ),
             ),
           ),
-          Text(
-            getString.trendzVotes('${week.votes}'),
-            style: context.textTheme.labelMedium?.copyWith(
-              color: scheme.onSurfaceVariant,
-            ),
+          IconButton(
+            tooltip: 'Refresh rankings',
+            onPressed: () => unawaited(state.load(force: true)),
+            icon: const Icon(Icons.refresh_rounded),
           ),
         ],
       ),

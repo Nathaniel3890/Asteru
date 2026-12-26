@@ -85,7 +85,7 @@ extension on AnilistQueries {
 
   Future<List<ServiceNotification>> _activityAlerts() async {
     if (userId() == null) return const [];
-    final data = await client.query(_queryUnreadAlerts);
+    final data = await client.query(anilistUnreadQuery);
     final unread =
         ((data['Viewer'] as Map<String, dynamic>?)?['unreadNotificationCount']
                 as num?)
@@ -97,9 +97,9 @@ extension on AnilistQueries {
         const [];
     return list
         .cast<Map<String, dynamic>>()
+        .take(unread)
         .map(parseAnilistNotification)
         .whereType<ServiceNotification>()
-        .take(unread)
         .toList();
   }
 
@@ -465,10 +465,10 @@ __typename
   $anilistActivityLikes
 }''';
 
-final _queryUnreadAlerts = _queryNotifications
+final anilistUnreadQuery = _queryNotifications
     .replaceFirst(
       r'query ($page: Int, $reset: Boolean) {',
-      'query {\n  Viewer { unreadNotificationCount }',
+      'query {\n  Viewer { id unreadNotificationCount }',
     )
     .replaceFirst(r'page: $page', 'page: 1')
     .replaceFirst(

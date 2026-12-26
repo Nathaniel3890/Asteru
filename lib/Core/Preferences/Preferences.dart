@@ -126,7 +126,7 @@ class PrefName {
   );
   static const activityAlerts = Pref(
     'activityAlerts',
-    false,
+    true,
     PrefLocation.COMMON,
   );
   static const activityPollMinutes = Pref(

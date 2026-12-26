@@ -1,3 +1,8 @@
+import 'dart:io';
+import '../../Preferences/PrefManager.dart';
+import '../../NotificationManager/NotificationManager.dart';
+import '../../State/State.dart';
+import '../../../Utils/Functions/SnackBar.dart';
 import 'package:flutter/material.dart';
 
 import '../../../Model/Setting.dart';
@@ -18,20 +23,31 @@ List<Setting> notificationAlertSettings(
   if (alerts == null) return const [];
   final poll = view.pollPref;
   final mutedPref = view.mutedPref;
+  final androidAniList = Platform.isAndroid && alerts == PrefName.activityAlerts;
   final on = alerts.rx.value;
   final muted = mutedKinds(view);
   return [
     Setting.switchType(
       name: getString.systemNotifications,
-      description: getString.systemNotificationsDescFor(serviceName),
+      description: androidAniList
+          ? 'Show new episodes and activity from AniList even when Asteru is closed.'
+          : getString.systemNotificationsDescFor(serviceName),
       icon: Icons.notifications_active_rounded,
       isChecked: on,
-      onSwitchChange: (v) => alerts.rx.value = v,
+      onSwitchChange: (v) async {
+        if (v && androidAniList && !await find<NotificationManager>().requestPermission()) {
+          snackString(getString.notificationsTestDenied);
+          return;
+        }
+        alerts.rx.value = v;
+      },
     ),
     if (poll != null)
       Setting.slider(
         name: getString.notificationsPollTitle,
-        description: getString.notificationsPollDesc(poll.rx.value),
+        description: androidAniList
+            ? 'Every ${poll.rx.value} min in the app. Android checks in the background about every ${poll.rx.value.clamp(15, 60)} min when online. Battery restrictions can delay alerts.'
+            : getString.notificationsPollDesc(poll.rx.value),
         icon: Icons.schedule_rounded,
         isVisible: on,
         minValue: 1,

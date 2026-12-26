@@ -84,6 +84,15 @@ class PrefManager {
     }
   }
 
+  // A WorkManager isolate reads the existing settings store directly. Avoid
+  // foreground permission prompts, schema migrations and stale memory caches.
+  static Future<void> openForAlerts(String directory) async {
+    dartotsuPreferences = await _open('DartotsuSettings', directory);
+  }
+
+  static T alertSetting<T>(Pref<T> pref) =>
+      (_kv.getByKeySync(pref.storageKey)?.value as T?) ?? pref.defaultValue;
+
   static Future<Isar> _open(String name, String directory) {
     return Isar.open(
       [KeyValueSchema, ...DartotsuExtensionBridge.isarSchema],

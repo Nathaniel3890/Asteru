@@ -1,3 +1,10 @@
+import 'dart:io';
+import 'dart:convert';
+import 'package:flutter/widgets.dart' show Locale;
+import 'package:dartotsu/l10n/app_localizations.dart';
+import 'package:dartotsu/Core/Services/Api/AniTrendz.dart';
+import 'package:dartotsu/Core/Services/AniListBackground.dart';
+import 'package:dartotsu/Api/Services/Anilist/Queries.dart' show anilistUnreadQuery;
 import 'package:dartotsu/Api/Services/Anilist/ProgressMirror.dart';
 import 'package:dartotsu/Screen/Calendar/CalendarState.dart';
 import 'package:dartotsu/Screen/Detail/Watch/Components/StreamGroups.dart';
@@ -7,6 +14,71 @@ import 'package:dartotsu/Screen/Detail/Components/ThemesState.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('all chart tabs decode split records and tolerate malformed rows', () {
+    for (final chart in TrendzChart.values) {
+      final key = switch (chart) {
+        TrendzChart.anime => 'anime',
+        TrendzChart.couple => 'ship',
+        _ => 'character',
+      };
+      final payload = jsonEncode({
+        'data': [
+          null,
+          {'rank_current': 1, key: {'name': 'A } "title"', 'subtext': 'Studio'},
+           'last_position': '4', 'peak_position': 1, 'top10_count': 5},
+          {'rank_current': 2, 'unranked': true, key: {'name': 'Skip'}},
+        ],
+        'slug': chart.slug, 'week': 5, 'chartDate': '2026-12-20',
+      });
+      String chunk(String s) => '<script>self.__next_f.push(${jsonEncode([1,s])})</script>';
+      final html = chunk(payload.substring(0, 37)) + chunk(payload.substring(37));
+      final result = parseTrendzPage((chart, html))!;
+      expect(result.entries.single.name, 'A } "title"');
+      expect(result.entries.single.change, 3);
+      expect(result.week, '5');
+      expect(parseTrendzPage((chart, '<html>Unavailable</html>')), isNull);
+    }
+  });
+  final live = Platform.environment['ASTERU_CHARTS'];
+  if (live != null) {
+    for (final chart in TrendzChart.values) {
+      test('published ${chart.slug} chart contains real rankings', () {
+        final html = File('$live/${chart.slug}.html').readAsStringSync();
+        final result = parseTrendzPage((chart, html))!;
+        expect(result.entries.first.position, 1);
+        expect(result.entries.length, greaterThan(1));
+        expect(result.date, isNotEmpty);
+        print('${chart.slug} ${result.date} - ${result.entries.length} ranked entries');
+      });
+    }
+  }
+  test('background timing and read-only unread query', () {
+    expect(backgroundInterval(4).inMinutes, 15);
+    expect(backgroundInterval(30).inMinutes, 30);
+    expect(anilistUnreadQuery, contains('resetNotificationCount: false'));
+    expect(anilistUnreadQuery, isNot(contains(r'$reset')));
+    expect(anilistUnreadQuery, contains('Viewer { id unreadNotificationCount }'));
+  });
+  test('alerts work without a widget tree and respect unread count, mutes and IDs', () {
+    final strings = lookupAppLocalizations(const Locale('en'));
+    final events = unreadAniList({
+      'Viewer': {'unreadNotificationCount': 3},
+      'Page': {'notifications': [
+        {'__typename':'AiringNotification', 'id': 51, 'episode': 6,
+          'createdAt': 200, 'media': {'id': 8, 'title': {'userPreferred':'Example'}}},
+        {'__typename':'ActivityLikeNotification', 'id': 52, 'createdAt': 200},
+        {'__typename':'FollowingNotification', 'id': 53, 'createdAt': 200},
+        {'__typename':'FollowingNotification', 'id': 54, 'createdAt': 100},
+      ]},
+    }, strings);
+    expect(events.length, 3);
+    expect(events.first.title, 'Example');
+    expect(events.first.mediaId, '8');
+    expect(events.first.detail, contains('6'));
+    expect(newAlerts([...events,...events], {'53'}, {'like'}).single.id, '51');
+    expect(newAlerts(events, {'51','52','53'}, {}), isEmpty);
+    expect(newAlerts(events, {}, {}).length, 3);
+  });
   test('only explicit hard-sub labels disable automatic subtitles', () {
     for (final s in ['[HardSub]', '1080p HARD-SUBBED', 'Hard subs', 'HSub',
         'burned-in subtitles', '720p_hard_sub', 'Burnt in captions']) {

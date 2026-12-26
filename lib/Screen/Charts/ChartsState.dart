@@ -25,7 +25,7 @@ class ChartsState extends ScreenState {
     final run = ++_run;
     loading.value = true;
     error.value = null;
-    if (force) week.value = null;
+    week.value = AniTrendz.cached(chart.value);
     try {
       final result = await AniTrendz.chart(chart.value, force: force);
       if (run != _run) return;
@@ -37,8 +37,9 @@ class ChartsState extends ScreenState {
         logLevel: LogLevel.warning,
         tag: 'CHARTS',
       );
-      week.value = null;
-      error.value = '$e';
+      error.value = week.value == null
+          ? 'Couldn’t load this week’s rankings.'
+          : 'Refresh failed. Showing the last loaded chart.';
     } finally {
       if (run == _run) loading.value = false;
     }

@@ -1,7 +1,10 @@
+import '../../../../l10n/app_localizations.dart';
 import '../../../../Core/Services/ServiceNotification.dart';
 import '../../../../Core/ThemeManager/LanguageSwitcher.dart';
 
-ServiceNotification? parseAnilistNotification(Map<String, dynamic> json) {
+ServiceNotification? parseAnilistNotification(Map<String, dynamic> json,
+    {AppLocalizations? language}) {
+  final strings = language ?? getString;
   final type = json['__typename'] as String?;
   final id = (json['id'] as num?)?.toInt() ?? 0;
   final createdAt = DateTime.fromMillisecondsSinceEpoch(
@@ -10,7 +13,7 @@ ServiceNotification? parseAnilistNotification(Map<String, dynamic> json) {
 
   String title(Map<String, dynamic>? media) =>
       (media?['title'] as Map?)?['userPreferred'] as String? ??
-      getString.notificationATitle;
+      strings.notificationATitle;
   String? cover(Map<String, dynamic>? media) =>
       (media?['coverImage'] as Map?)?['large'] as String?;
   String? avatar(Map<String, dynamic>? user) =>
@@ -29,25 +32,25 @@ ServiceNotification? parseAnilistNotification(Map<String, dynamic> json) {
       final episode = (json['episode'] as num?)?.toInt();
       return ServiceNotification(
         id: '$id',
-        text: getString.notificationAired('$episode', title(media)),
+        text: strings.notificationAired('$episode', title(media)),
         imageUrl: cover(media),
         createdAt: createdAt,
         mediaId: (media?['id'] as num?)?.toInt().toString(),
         kind: NotificationKind.airing,
         title: title(media),
-        detail: getString.notificationAiredDetail('$episode'),
+        detail: strings.notificationAiredDetail('$episode'),
         mediaIsAnime: true,
       );
     case 'RelatedMediaAdditionNotification':
       return ServiceNotification(
         id: '$id',
-        text: getString.notificationAdded(title(media)),
+        text: strings.notificationAdded(title(media)),
         imageUrl: cover(media),
         createdAt: createdAt,
         mediaId: (media?['id'] as num?)?.toInt().toString(),
         kind: NotificationKind.media,
         title: title(media),
-        detail: getString.notificationAddedDetail,
+        detail: strings.notificationAddedDetail,
         mediaIsAnime: isAnime(media),
       );
     case 'FollowingNotification':
@@ -57,7 +60,7 @@ ServiceNotification? parseAnilistNotification(Map<String, dynamic> json) {
     case 'ActivityReplyNotification':
     case 'ActivityLikeNotification':
     case 'ActivityReplyLikeNotification':
-      final name = user?['name'] as String? ?? getString.notificationSomeone;
+      final name = user?['name'] as String? ?? strings.notificationSomeone;
       final context = (json['context'] as String? ?? '').trim();
       return ServiceNotification(
         id: '$id',

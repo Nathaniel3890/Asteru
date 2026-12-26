@@ -27,7 +27,18 @@ class NotificationManager extends AppController {
   int _nextId =
       10000 + DateTime.now().millisecondsSinceEpoch ~/ 1000 % 1000000000;
 
-  Future<void> initialize() async {
+  Future<String?> launchPayload() async {
+    if (!Platform.isAndroid) return null;
+    final details = await _plugin.getNotificationAppLaunchDetails();
+    return details?.didNotificationLaunchApp == true
+        ? details?.notificationResponse?.payload : null;
+  }
+
+  Future<bool> androidAllowed() async =>
+      await _plugin.resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>()?.areNotificationsEnabled() ?? false;
+
+  Future<void> initialize({bool background = false}) async {
     if (_ready) return;
     const darwin = DarwinInitializationSettings(
       requestAlertPermission: false,
@@ -36,7 +47,7 @@ class NotificationManager extends AppController {
     );
     await _plugin.initialize(
       settings: InitializationSettings(
-        android: const AndroidInitializationSettings('@mipmap/ic_launcher'),
+        android: const AndroidInitializationSettings('ic_stat_asteru'),
         iOS: darwin,
         macOS: darwin,
         linux: LinuxInitializationSettings(
@@ -58,6 +69,10 @@ class NotificationManager extends AppController {
         tapped.value = null;
       },
     );
+    if (background) {
+      _ready = true;
+      return;
+    }
     permissionGranted.value = await requestPermission();
     _ready = true;
     unawaited(_sweepImages());
@@ -137,6 +152,7 @@ class NotificationManager extends AppController {
     String? imageUrl,
     int? id,
     String? payload,
+    bool aniList = false,
   }) async {
     if (!_ready) await initialize();
     final image = await _fetch(imageUrl);
@@ -146,9 +162,9 @@ class NotificationManager extends AppController {
       tag: 'NOTIFICATION',
     );
     final android = AndroidNotificationDetails(
-      _channel.channelId,
-      _channel.channelName,
-      channelDescription: _channel.channelDescription,
+      aniList ? 'asteru_anilist' : _channel.channelId,
+      aniList ? 'AniList' : _channel.channelName,
+      channelDescription: aniList ? 'New episodes and activity' : _channel.channelDescription,
       importance: Importance.high,
       priority: Priority.high,
       subText: subtitle,

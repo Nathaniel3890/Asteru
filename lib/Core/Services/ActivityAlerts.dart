@@ -1,3 +1,6 @@
+import 'dart:io';
+import '../../Api/Services/Anilist/Prefs.dart';
+import 'AniListBackground.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -32,7 +35,18 @@ class ActivityAlerts extends AppController {
   void start() {
     if (_started) return;
     _started = true;
-    _tapSub = onChange(find<NotificationManager>().tapped, _tapped);
+    final manager = find<NotificationManager>();
+    _tapSub = onChange(manager.tapped, _tapped);
+    if (Platform.isAndroid) {
+      unawaited(_openLaunch(manager));
+      void schedule() => AniListBackground.schedule();
+      _watched.addAll([
+        onChange(AnilistPref.token.rx, (_) => schedule()),
+        onChange(PrefName.activityAlerts.rx, (_) => schedule()),
+        onChange(PrefName.activityPollMinutes.rx, (_) => schedule()),
+      ]);
+      schedule();
+    }
     for (final s in _services) {
       final view = s.notificationView!;
       _watched.add(
@@ -46,6 +60,14 @@ class ActivityAlerts extends AppController {
     }
     _schedule();
     unawaited(poll());
+  }
+
+  Future<void> _openLaunch(NotificationManager manager) async {
+    try {
+      _tapped(await manager.launchPayload());
+    } catch (e, st) {
+      logError('ActivityAlerts', e, st);
+    }
   }
 
   void _schedule() {
@@ -158,6 +180,9 @@ class ActivityAlerts extends AppController {
     NotificationScreenView view,
   ) async {
     try {
+      final androidAniList = Platform.isAndroid && service.id == 'anilist';
+      final account = service.auth?.user.value?.id;
+      final token = androidAniList ? AnilistPref.token.value : '';
       final alerts = await view.unread();
       logger(
         '${service.name} poll: ${alerts.length} unread',
@@ -166,6 +191,13 @@ class ActivityAlerts extends AppController {
       final shown = service.auth?.user.value?.unreadNotifications ?? 0;
       if (alerts.isNotEmpty || shown > 0) unawaited(_refreshBadge(service));
       if (alerts.isEmpty) return;
+      if (androidAniList) {
+        if (account != null && token.isNotEmpty && account == service.auth?.user.value?.id) {
+          await AniListBackground.deliver(find<NotificationManager>(),
+              account, token, alerts, getString);
+        }
+        return;
+      }
       int stamp(ServiceNotification n) => n.createdAt.millisecondsSinceEpoch;
       final newest = alerts.map(stamp).reduce((a, b) => a > b ? a : b);
       final last = PrefManager.getCustomVal<int>(_key(service.id)) ?? 0;
