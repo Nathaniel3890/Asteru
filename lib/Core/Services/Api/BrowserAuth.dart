@@ -21,7 +21,7 @@ String authRedirect(String name, {String scheme = 'dartotsu'}) =>
     _desktop ? 'http://localhost:$kAuthPort/$name' : '$scheme://$name';
 
 const _forwardPage =
-    '''<!doctype html><meta charset="utf-8"><title>Dartotsu</title>
+    '''<!doctype html><meta charset="utf-8"><title>Asteru</title>
 <body style="font-family:sans-serif;text-align:center;margin-top:20vh">
 <p id="m">Finishing sign-in…</p>
 <script>
@@ -31,9 +31,9 @@ else { document.getElementById('m').textContent = 'No sign-in data was received.
 </script>''';
 
 const _donePage =
-    '''<!doctype html><meta charset="utf-8"><title>Dartotsu</title>
+    '''<!doctype html><meta charset="utf-8"><title>Asteru</title>
 <body style="font-family:sans-serif;text-align:center;margin-top:20vh">
-<p>Signed in. You can close this tab and return to Dartotsu.</p>''';
+<p>Signed in. You can close this tab and return to Asteru.</p>''';
 
 Future<List<HttpServer>> _bind() async {
   final v4 = await HttpServer.bind(InternetAddress.loopbackIPv4, kAuthPort);

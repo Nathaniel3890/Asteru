@@ -114,7 +114,7 @@ class SyncChannel {
 
   RemoteFile _fromRoot(Map<String, dynamic> root) {
     if (root['app'] != 'Dartotsu') {
-      throw const FormatException('Not a Dartotsu settings file');
+      throw const FormatException('Incompatible settings file');
     }
     final entries = (root['entries'] as Map).cast<String, dynamic>();
     var stale = false;

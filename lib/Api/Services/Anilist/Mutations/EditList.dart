@@ -16,7 +16,7 @@ mutation (
     private: \$private, hiddenFromStatusLists: \$hidden, scoreRaw: \$scoreRaw, status: \$status,
     startedAt: \$startedAt, completedAt: \$completedAt, customLists: \$customLists
   ) {
-    id status progress
+    id status progress private media { idMal type episodes chapters }
   }
 }''';
 
@@ -35,7 +35,12 @@ mutation (
       if (completed?.year != null) 'completedAt': _fuzzy(completed!),
     };
 
-    await client.query(query, variables: variables, showErrors: true);
+    final savedBy = userId();
+    final data = await client.query(query, variables: variables, showErrors: true);
+    final saved = data['SaveMediaListEntry'];
+    if (saved is Map && savedBy != null && !media.isListPrivate) {
+      unawaited(ProgressMirror.queue(saved, () => userId() == savedBy));
+    }
     _signalRefresh();
   }
 }

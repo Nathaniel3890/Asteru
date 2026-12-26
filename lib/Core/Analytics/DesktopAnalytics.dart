@@ -77,7 +77,7 @@ class DesktopAnalytics {
       final request = await _client.postUrl(uri);
       request.headers.set(
         HttpHeaders.userAgentHeader,
-        'Dartotsu/${_version ?? ''} (${Platform.operatingSystem})',
+        'Asteru/${_version ?? ''} (${Platform.operatingSystem})',
       );
       final response = await request.close().timeout(
         const Duration(seconds: 15),

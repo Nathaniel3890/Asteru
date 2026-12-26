@@ -39,7 +39,13 @@ String hosterTitle(v.Video video) {
       : label;
 }
 
-final _hard = RegExp(r'\bhard[\s_-]?sub(?:bed|s)?\b|\bhsub\b');
+// An unqualified "sub" is not enough evidence to hide a subtitle track.
+final _hard = RegExp(
+  r'(?:^|[^a-z])(?:hard[\s_-]*sub(?:bed|s|titles?)?|h[\s_-]*sub|burn(?:ed|t)[\s_-]*in[\s_-]*(?:subs?|captions?|subtitles?))(?![a-z])',
+  caseSensitive: false,
+);
+bool hasBurnedSubs(String label) => _hard.hasMatch(label);
+
 final _soft = RegExp(r'\bsoft[\s_-]?sub(?:bed|s)?\b|\bssub\b');
 final _dub = RegExp(r'\bdub(?:bed|s)?\b');
 final _sub = RegExp(r'\bsub(?:bed|s|title[sd]?)?\b');
@@ -47,7 +53,7 @@ final _raw = RegExp(r'\braw\b');
 
 StreamKind streamKindOf(v.Video video) {
   final text = '${video.title ?? ''} ${video.quality}'.toLowerCase();
-  if (_hard.hasMatch(text)) return StreamKind.hardSub;
+  if (hasBurnedSubs(text) || hasBurnedSubs(hosterOf(video) ?? '')) return StreamKind.hardSub;
   if (_soft.hasMatch(text)) return StreamKind.softSub;
   if (_dub.hasMatch(text)) return StreamKind.dub;
   if (_sub.hasMatch(text)) return StreamKind.sub;

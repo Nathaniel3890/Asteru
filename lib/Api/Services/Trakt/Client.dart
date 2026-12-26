@@ -11,7 +11,7 @@ import 'Prefs.dart';
 
 const traktApi = 'https://api.trakt.tv';
 const traktAuthUrl = 'https://auth.trakt.tv';
-const traktAppName = 'Dartotsu';
+const traktAppName = 'Asteru';
 const _defaultClientId = 'gMkRIMvbNw8ie4wGwQtT101vsenOVV4R0VGQu_AH_mw';
 
 String get traktClientId {

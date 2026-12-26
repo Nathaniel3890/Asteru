@@ -260,6 +260,13 @@ class SyncHeader extends StatelessWidget {
       children: [
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
+          title: const Text('AniList → MyAnimeList progress'),
+          subtitle: const Text('Send episodes, chapters and completions saved here to MAL. Skips private entries and keeps higher progress. Full sync settings are separate.'),
+          value: PrefName.malProgress.rx.value,
+          onChanged: (v) => PrefName.malProgress.rx.value = v,
+        ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
           title: Text(getString.syncAuto),
           subtitle: Text(getString.syncAutoDesc),
           value: PrefName.syncAuto.rx.value,

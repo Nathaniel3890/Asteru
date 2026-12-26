@@ -130,7 +130,7 @@ class AniSkip {
             'https://api.aniskip.com/v2/skip-times/$malId/$episode',
             data: {
               'skipType': type,
-              'providerName': 'Dartotsu',
+              'providerName': 'Asteru',
               'startTime': double.parse(start.toStringAsFixed(3)),
               'endTime': double.parse(end.toStringAsFixed(3)),
               'episodeLength': double.parse(lengthSeconds.toStringAsFixed(3)),

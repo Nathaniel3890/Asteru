@@ -43,7 +43,7 @@ class StoryViewerState extends ScreenState {
     unawaited(
       pages.animateToPage(
         index,
-        duration: animDuration(420),
+        duration: animDuration(165),
         curve: Curves.easeOutCubic,
       ),
     );

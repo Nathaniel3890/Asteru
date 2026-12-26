@@ -58,7 +58,7 @@ class DiscordPreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final name = profile?.displayName ?? 'Dartotsu user';
+    final name = profile?.displayName ?? 'Asteru user';
     final accent = profile?.accentColor == null
         ? _D.blurple
         : Color(0xFF000000 | profile!.accentColor!);

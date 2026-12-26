@@ -1,3 +1,5 @@
+import '../../Core/Preferences/PrefManager.dart';
+import '../../Api/Services/MyAnimeList/Auth.dart' show malAuth;
 import 'dart:async';
 
 import '../../Api/Discord/DiscordPresence.dart';
@@ -18,6 +20,47 @@ class CalendarState extends ScreenState {
   final loading = true.live;
   final failed = false.live;
   final day = 0.live;
+  final listOnly = PrefName.listCalendar.rx;
+  final listLoading = false.live;
+  final listFailed = false.live;
+  final membership = Live<Set<String>>(<String>{});
+  int _request = 0;
+
+  void toggleList(bool value) {
+    listOnly.value = value;
+    unawaited(_loadList());
+  }
+
+  Future<void> _loadList() async {
+    final request = ++_request;
+    listFailed.value = false;
+    listLoading.value = false;
+    membership.value = <String>{};
+    if (!listOnly.value) return;
+    final active = service;
+    if (!active.isLoggedIn) {
+      membership.value = {
+        for (final anime in [true, false])
+          for (final m in active.localStore(anime: anime).read()) m.id,
+      };
+      return;
+    }
+    // AniList calendar items carry the viewer's own mediaListEntry.
+    // MAL's schedule is public and needs the authenticated library join.
+    if (active.id != 'mal') return;
+    listLoading.value = true;
+    try {
+      final library = await malAuth.queries.library(anime: true);
+      if (mounted && request == _request) {
+        membership.value = {for (final m in library) m.id};
+      }
+    } catch (_) {
+      if (mounted && request == _request) listFailed.value = true;
+    } finally {
+      if (mounted && request == _request) listLoading.value = false;
+    }
+  }
+
   final filter = CalendarFilter.all.live;
 
   static DateTime dayOf(DateTime t) => DateTime(t.year, t.month, t.day);
@@ -45,9 +88,12 @@ class CalendarState extends ScreenState {
 
   List<CalendarEntry> get selectedEntries {
     final selected = _day(day.value);
+    final only = listOnly.value;
+    final ids = membership.value;
     return [
       for (final e in entries)
-        if (dayOf(e.airingAt) == selected && _shown(e)) e,
+        if (dayOf(e.airingAt) == selected && _shown(e) &&
+            (!only || calendarMember(e.media.id, e.media.userListId, e.media.userStatus, ids))) e,
     ];
   }
 
@@ -65,6 +111,7 @@ class CalendarState extends ScreenState {
   }
 
   Future<void> load() async {
+    unawaited(_loadList());
     await _sub?.cancel();
     loading.value = true;
     failed.value = false;
@@ -93,3 +140,7 @@ class CalendarState extends ScreenState {
   @override
   void onClose() => unawaited(_sub?.cancel());
 }
+
+bool calendarMember(String id, int? entryId, String? status, Set<String> ids) =>
+    ids.contains(id) || (entryId ?? 0) > 0 ||
+    (status != null && status.isNotEmpty && status != 'NONE');

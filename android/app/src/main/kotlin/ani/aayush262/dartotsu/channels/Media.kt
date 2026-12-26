@@ -33,7 +33,7 @@ private fun Activity.saveToDownloads(source: File, name: String, mime: String): 
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, name)
             put(MediaStore.MediaColumns.MIME_TYPE, mime)
-            put(MediaStore.MediaColumns.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/Dartotsu")
+            put(MediaStore.MediaColumns.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/Asteru")
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
         val resolver = contentResolver
@@ -50,9 +50,9 @@ private fun Activity.saveToDownloads(source: File, name: String, mime: String): 
         }
         val shown = resolver.query(uri, arrayOf(MediaStore.MediaColumns.DISPLAY_NAME), null, null, null)
             ?.use { if (it.moveToFirst()) it.getString(0) else null } ?: name
-        return "${Environment.DIRECTORY_DOWNLOADS}/Dartotsu/$shown"
+        return "${Environment.DIRECTORY_DOWNLOADS}/Asteru/$shown"
     }
-    val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Dartotsu")
+    val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Asteru")
     dir.mkdirs()
     var target = File(dir, name)
     var i = 2

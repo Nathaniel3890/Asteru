@@ -119,25 +119,25 @@ AnimeThemesResult? parseAnimeThemes(Map<String, dynamic> json) {
         videos.add(
           ThemeVideo(
             link: v['link'] as String,
-            resolution: (v['resolution'] as num?)?.toInt() ?? 0,
+            resolution: int.tryParse('${v['resolution']}') ?? 0,
             clean: v['nc'] == true,
-            source: v['source'] as String?,
-            tags: v['tags'] as String?,
-            audio: audio is Map ? audio['link'] as String? : null,
+            source: v['source']?.toString(),
+            tags: v['tags']?.toString(),
+            audio: audio is Map ? audio['link']?.toString() : null,
           ),
         );
       }
-      if (videos.isEmpty) continue;
+
       entries.add(
         ThemeEntry(
-          episodes: e['episodes'] as String?,
+          episodes: e['episodes']?.toString(),
           nsfw: e['nsfw'] == true,
           spoiler: e['spoiler'] == true,
           videos: videos,
         ),
       );
     }
-    if (entries.isEmpty) continue;
+    if (entries.isEmpty && (song['title'] ?? '').toString().trim().isEmpty) continue;
     themes.add(
       AnimeTheme(
         type: '${t['type'] ?? ''}',
@@ -176,7 +176,10 @@ class AnimeThemes {
   static Future<AnimeThemesResult?> forAnilist(int id) {
     if (_cache.containsKey(id)) return Future.value(_cache[id]);
     return _pending[id] ??= _fetch(id)
-        .then((r) => _cache[id] = r)
+        .then((r) {
+          if (r != null && r.themes.isNotEmpty) _cache[id] = r;
+          return r;
+        })
         .whenComplete(() {
           _pending.remove(id);
         });
@@ -190,8 +193,6 @@ class AnimeThemes {
       'include':
           'animethemes.animethemeentries.videos.audio,'
           'animethemes.song.artists',
-      'fields[video]': 'id,basename,link,tags,resolution,nc,source',
-      'fields[audio]': 'id,basename,link',
     };
     final net = find<NetworkManager>();
     var res = await net.get('https://api.animethemes.moe/anime', query: query);

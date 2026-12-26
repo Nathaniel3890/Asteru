@@ -174,6 +174,8 @@ class PrefName {
   );
   static const appLockDelay = Pref('appLockDelay', 1, PrefLocation.PROTECTED);
   static const syncOnEdit = Pref('syncOnEdit', false, PrefLocation.COMMON);
+  static const malProgress = Pref('asteruMalProgress', true, PrefLocation.COMMON);
+  static const listCalendar = Pref('asteruListCalendar', false, PrefLocation.COMMON);
   static const syncAuto = Pref('syncAuto', false, PrefLocation.COMMON);
   static const syncConfirm = Pref('syncConfirm', true, PrefLocation.COMMON);
   static const syncPrivate = Pref('syncPrivate', 'ask', PrefLocation.COMMON);

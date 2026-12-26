@@ -1,3 +1,6 @@
+import '../../../Api/Services/MyAnimeList/Auth.dart' show malAuth;
+import '../../../Api/Services/Anilist/Data/Media.dart' show AnilistMedia;
+import '../../../Core/Services/Api/IdMapper.dart';
 import 'dart:async';
 
 import 'package:dartotsu_extension_bridge/Models/Video.dart' as v;
@@ -26,20 +29,49 @@ class ThemesState extends ScreenState {
   @override
   void onInit() => unawaited(_load());
 
+  final fallbackOp = <String>[].live;
+  final fallbackEd = <String>[].live;
+  final failed = false.live;
+
+  Future<void> retry() async {
+    if (!loading.value) await _load();
+  }
+
   Future<void> _load() async {
+    loading.value = true;
+    failed.value = false;
     try {
-      final id = await CommentsTarget.resolve(service, media);
-      if (id != null) result.value = await AnimeThemes.forAnilist(id);
-    } catch (e, st) {
-      logger(
-        e is StateError
-            ? 'AnimeThemes failed: $e'
-            : 'AnimeThemes failed: $e\n$st',
-        logLevel: LogLevel.warning,
-        tag: 'THEMES',
-      );
+      final id = await CommentsTarget.resolve(service, media)
+          .timeout(const Duration(seconds: 6));
+      if (id != null) {
+        result.value = await AnimeThemes.forAnilist(id)
+            .timeout(const Duration(seconds: 7));
+      }
+    } catch (e) {
+      failed.value = true;
+      logger('Theme clips unavailable: $e', tag: 'THEMES');
+    }
+    try {
+      if (!mounted) return;
+      final needOp = group(true).isEmpty && (media.anime?.op?.isEmpty ?? true);
+      final needEd = group(false).isEmpty && (media.anime?.ed?.isEmpty ?? true);
+      if (!needOp && !needEd) return;
+      final direct = media is AnilistMedia ? (media as AnilistMedia).idMal : null;
+      final mal = media.malId ?? direct ??
+          (service.id == 'mal' ? int.tryParse(media.id.split('/').last) : null) ??
+          (await IdMapper.resolve(service, media).timeout(const Duration(seconds: 6))).mal;
+      if (mal == null || mal <= 0 || !mounted) return;
+      final data = await malAuth.client.get('/anime/$mal',
+          query: {'fields': 'opening_themes,ending_themes'})
+          .timeout(const Duration(seconds: 8));
+      if (!mounted) return;
+      fallbackOp.value = songText(data['opening_themes']);
+      fallbackEd.value = songText(data['ending_themes']);
+    } catch (e) {
+      failed.value = true;
+      logger('Theme song metadata unavailable: $e', tag: 'THEMES');
     } finally {
-      loading.value = false;
+      if (mounted) loading.value = false;
     }
   }
 
@@ -85,4 +117,10 @@ class ThemesState extends ScreenState {
 List<AnimeTheme> previewThemes(List<AnimeTheme> themes, bool opening, bool expanded) {
   final all = themes.where((t) => t.isOpening == opening);
   return (expanded ? all : all.take(2)).toList();
+}
+
+List<String> songText(Object? items) {
+  if (items is! List) return const [];
+  return items.map((e) => e is Map ? e['text'] : e).whereType<String>()
+      .map((s) => s.trim()).where((s) => s.isNotEmpty).toSet().toList();
 }

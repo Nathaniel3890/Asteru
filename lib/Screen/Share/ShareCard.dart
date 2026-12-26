@@ -84,7 +84,7 @@ class _Footer extends StatelessWidget {
       ),
       const SizedBox(width: 6),
       const Text(
-        'Dartotsu',
+        'Asteru',
         style: TextStyle(
           color: _text,
           fontWeight: FontWeight.w600,

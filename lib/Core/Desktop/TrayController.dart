@@ -134,7 +134,7 @@ class TrayController extends AppController {
       });
       if (icon != null) tray.icon = icon;
       tray
-        ..setTooltip('Dartotsu')
+        ..setTooltip('Asteru')
         ..setContextMenu(menu)
         ..setContextMenuTrigger(native.ContextMenuTrigger.rightClicked)
         ..setVisible(true);

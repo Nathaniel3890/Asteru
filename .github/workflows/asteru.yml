@@ -6,6 +6,9 @@ on:
     paths:
       - 'lib/**'
       - 'android/**'
+      - 'scripts/asteru_brand.py'
+      - 'assets/translations/**'
+      - 'assets/images/logo.png'
       - 'test/asteru/**'
       - 'pubspec.*'
       - '.github/workflows/asteru.yml'
@@ -29,11 +32,57 @@ jobs:
           sudo apt-get update -y
           sudo apt-get install -y --no-install-recommends ninja-build libgtk-3-dev libx11-dev libxi-dev libsecret-1-dev libmpv-dev libwebkit2gtk-4.1-dev
           echo "hash=$(git rev-parse --short HEAD)" > .env
+          python3 scripts/asteru_brand.py
           flutter pub get
           flutter gen-l10n
       - name: Check modified Dart code
         run: |
-          flutter analyze --no-fatal-infos --no-fatal-warnings --no-pub lib/Screen/Navbar.dart lib/Screen/Settings/Categories/AppearanceSettings.dart lib/Screen/Detail/Components/ThemesSection.dart lib/Screen/Review/ReviewsShelf.dart lib/Screen/MainScreen.dart lib/Screen/Detail/DetailScreen.dart lib/Screen/Player/Engine/PlayerEngine.dart lib/Screen/Player/Components/ShaderSheet.dart lib/Utils/Functions/NavigateToScreen.dart
+          flutter analyze --no-fatal-infos --no-fatal-warnings --no-pub \
+            lib/Api/Discord/DiscordPresence.dart \
+            lib/Api/Services/Anilist/Data/Mapper.dart \
+            lib/Api/Services/Anilist/Mutations.dart \
+            lib/Api/Services/Anilist/Mutations/EditList.dart \
+            lib/Api/Services/Anilist/ProgressMirror.dart \
+            lib/Api/Services/MangaUpdates/Client.dart \
+            lib/Api/Services/Trakt/Client.dart \
+            lib/Core/Analytics/DesktopAnalytics.dart \
+            lib/Core/Desktop/TrayController.dart \
+            lib/Core/NetworkManager/NetworkManager.dart \
+            lib/Core/NotificationManager/NotificationManager.dart \
+            lib/Core/Preferences/Preferences.dart \
+            lib/Core/Services/Api/AnimeThemes.dart \
+            lib/Core/Services/Api/BrowserAuth.dart \
+            lib/Core/Services/Api/Chiaki.dart \
+            lib/Core/Services/Model/Media.dart \
+            lib/Core/SettingsSync/GithubAuth.dart \
+            lib/Core/SettingsSync/SyncChannel.dart \
+            lib/Logger.dart \
+            lib/Screen/Calendar/CalendarScreen.dart \
+            lib/Screen/Calendar/CalendarState.dart \
+            lib/Screen/Detail/Components/ThemesSection.dart \
+            lib/Screen/Detail/Components/ThemesState.dart \
+            lib/Screen/Detail/DetailScreen.dart \
+            lib/Screen/Detail/Watch/Components/StreamGroups.dart \
+            lib/Screen/MainScreen.dart \
+            lib/Screen/Navbar.dart \
+            lib/Screen/Player/Components/ShaderSheet.dart \
+            lib/Screen/Player/Engine/AniSkip.dart \
+            lib/Screen/Player/Engine/Mpris.dart \
+            lib/Screen/Player/Engine/PipWindow.dart \
+            lib/Screen/Player/Engine/PlayerEngine.dart \
+            lib/Screen/Player/Engine/TrackSelector.dart \
+            lib/Screen/Player/PlayerState.dart \
+            lib/Screen/Review/ReviewsShelf.dart \
+            lib/Screen/Settings/Categories/AboutSettings.dart \
+            lib/Screen/Settings/Categories/AppearanceSettings.dart \
+            lib/Screen/Settings/Discord/Components/DiscordPreview.dart \
+            lib/Screen/Settings/SettingsState.dart \
+            lib/Screen/Settings/Sync/Components/SyncHeader.dart \
+            lib/Screen/Settings/Widgets/ListTransferState.dart \
+            lib/Screen/Share/ShareCard.dart \
+            lib/Screen/Social/Stories/StoryViewer.dart \
+            lib/Screen/Social/Stories/StoryViewerState.dart \
+            lib/Utils/Functions/NavigateToScreen.dart
       - name: Test Asteru
         run: flutter test --no-pub test/asteru/asteru_test.dart
   apk:
@@ -62,6 +111,7 @@ jobs:
           sudo mkdir -p "$ANDROID_HOME/cmake/3.18.1/bin"
           sudo ln -sf "$(command -v ninja)" "$ANDROID_HOME/cmake/3.18.1/bin/ninja"
           echo "hash=$(git rev-parse --short HEAD)" > .env
+          python3 scripts/asteru_brand.py
           flutter pub get
           flutter gen-l10n
       - name: Create a temporary test key
@@ -80,7 +130,7 @@ jobs:
           set -euo pipefail
           tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
           mkdir -p out
-          cp build/app/outputs/flutter-apk/app-release.apk out/Asteru-0.1.0-arm64.apk
+          cp build/app/outputs/flutter-apk/app-release.apk out/Asteru-0.2.0-arm64.apk
           cd out
           "$tools/apksigner" verify --verbose --print-certs *.apk
           "$tools/aapt" dump badging *.apk > "$RUNNER_TEMP/badging"
@@ -94,3 +144,39 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 30
+
+  publish:
+    name: Publish and download-check the signed APK
+    needs: [checks, apk]
+    if: github.event_name == 'push' && github.repository == 'Nathaniel3890/Asteru' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[release 0.2.0]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Asteru-Android-arm64
+      - name: Verify, publish and independently download
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: Nathaniel3890/Asteru
+        run: |
+          set -euo pipefail
+          sha256sum -c SHA256SUMS
+          cat > notes.md <<'NOTES'
+          **Before installing** export local data from the previous preview and copy backups outside the app. This build uses a different temporary signing key. Uninstall only the previous Asteru preview before installing this APK, then restore your backup and sign back in.
+
+          - Hard-sub streams start with additional subtitles off. Select a track to turn them on.
+          - Find opening and ending songs higher on Info, including titles without clips.
+          - Sign in to both services to send new in-app AniList progress and completions to MAL. Manage this in Sync. Private entries are skipped.
+          - Select My list only in Calendar. Tap the right third of a story to advance immediately.
+          - Updated Asteru branding and removed contributor pop-ups. External authorization pages may retain the upstream application name.
+
+          ARM64 Android preview. Device playback and live account syncing still need on-device testing.
+          NOTES
+          gh release create v0.2.0 Asteru-0.2.0-arm64.apk SHA256SUMS --target "$GITHUB_SHA" --latest --title "Asteru 0.2.0 · Android preview" --notes-file notes.md
+          curl -fsSL --retry 5 --retry-all-errors "https://github.com/$GH_REPO/releases/download/v0.2.0/Asteru-0.2.0-arm64.apk" -o public.apk
+          echo "$(cut -d' ' -f1 SHA256SUMS)  public.apk" | sha256sum -c -
+          cat SHA256SUMS

@@ -118,7 +118,7 @@ class Logger {
     if (file != null) {
       try {
         _sink = file.openWrite(mode: FileMode.append)
-          ..writeln('[Dartotsu] Logger initialized\n')
+          ..writeln('[Asteru] Logger initialized\n')
           ..writeln(await _collectDeviceInfo());
       } catch (e) {
         _sink = null;

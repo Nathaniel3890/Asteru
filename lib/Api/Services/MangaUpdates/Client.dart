@@ -55,7 +55,7 @@ class MangaUpdatesClient {
 
   Map<String, String> _headers({bool json = false}) => {
     'Accept': 'application/json',
-    'User-Agent': 'Dartotsu/1.0',
+    'User-Agent': 'Asteru/1.0',
     if (json) 'Content-Type': 'application/json',
     if (hasToken) 'Authorization': 'Bearer ${_token()}',
   };

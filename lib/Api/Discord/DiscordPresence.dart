@@ -5,8 +5,8 @@ import 'Linked/DiscordLink.dart';
 import 'Mobile/TokenManager.dart';
 
 const discordLogo =
-    'https://cdn.discordapp.com/emojis/1305525420938100787.gif?size=128&animated=true&name=dartotsu';
-const discordRepo = 'https://github.com/aayush2622/Dartotsu';
+    'https://raw.githubusercontent.com/Nathaniel3890/Asteru/main/assets/images/logo.png';
+const discordRepo = 'https://github.com/Nathaniel3890/Asteru';
 
 enum PresenceKind { browsing, viewing, reading, watching }
 
@@ -145,7 +145,7 @@ class DiscordPresence {
   const DiscordPresence({
     this.kind = PresenceKind.browsing,
     this.type = PresenceType.playing,
-    this.name = 'Dartotsu',
+    this.name = 'Asteru',
     required this.details,
     this.state,
     this.largeImage = discordLogo,
@@ -159,14 +159,14 @@ class DiscordPresence {
     this.sensitive = false,
     this.statusDisplay = 0,
     this.vars = const {},
-    this.buttons = const [PresenceButton('Open Dartotsu', discordRepo)],
+    this.buttons = const [PresenceButton('Open Asteru', discordRepo)],
   });
 
   factory DiscordPresence.browsing(String details, {String? state}) =>
       DiscordPresence(
         details: details,
         state: state,
-        largeText: 'Dartotsu',
+        largeText: 'Asteru',
         start: _session,
         vars: {'title': details, 'state': state ?? '', 'unit': ''},
       );
@@ -180,7 +180,7 @@ class DiscordPresence {
     largeText: media.mainName,
     cover: media.cover,
     smallImage: discordLogo,
-    smallText: 'Dartotsu',
+    smallText: 'Asteru',
     start: _session,
     vars: {
       'title': media.mainName,
@@ -207,7 +207,7 @@ class DiscordPresence {
       largeText: media.mainName,
       cover: media.cover,
       smallImage: discordLogo,
-      smallText: 'Dartotsu',
+      smallText: 'Asteru',
       start: since,
       live: true,
       vars: {
@@ -251,7 +251,7 @@ class DiscordPresence {
       largeText: media.mainName,
       cover: media.cover,
       smallImage: discordLogo,
-      smallText: paused ? 'Paused' : 'Dartotsu',
+      smallText: paused ? 'Paused' : 'Asteru',
       start: paused ? null : start,
       end: paused || durationSeconds == null
           ? null
@@ -275,7 +275,7 @@ class DiscordPresence {
   static List<PresenceButton> _buttons(Media media, String label) => [
     if (media.shareLink.startsWith('http'))
       PresenceButton(label, media.shareLink),
-    const PresenceButton('Open Dartotsu', discordRepo),
+    const PresenceButton('Open Asteru', discordRepo),
   ];
 
   static String _clock(int seconds) {

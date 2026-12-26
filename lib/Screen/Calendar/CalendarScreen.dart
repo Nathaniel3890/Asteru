@@ -72,6 +72,18 @@ class _CalendarScreenState extends BaseScreen<CalendarScreen>
               ),
             );
           }),
+          Watch(() => Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: Dimens.gap),
+              child: FilterChip(
+                selected: state.listOnly.value,
+                onSelected: state.toggleList,
+                avatar: const Icon(Icons.bookmark_border_rounded, size: 18),
+                label: const Text('My list only'),
+              ),
+            ),
+          )),
           Watch(() {
             if (!state.hasBothKinds) return const SizedBox.shrink();
             return Padding(
@@ -101,7 +113,8 @@ class _CalendarScreenState extends BaseScreen<CalendarScreen>
               onRefresh: state.load,
               child: Watch(() {
                 final loading = state.loading.value;
-                final failed = state.failed.value;
+                final failed = state.failed.value || (state.listOnly.value && state.listFailed.value);
+                if (state.listOnly.value && state.listLoading.value) return _skeleton();
                 final items = state.selectedEntries;
                 if (loading && state.entries.isEmpty) return _skeleton();
                 if (items.isEmpty) {
@@ -115,7 +128,9 @@ class _CalendarScreenState extends BaseScreen<CalendarScreen>
                             icon: Icons.event_busy_rounded,
                             title: failed
                                 ? getString.calendarFailed
-                                : getString.calendarEmpty,
+                                : state.listOnly.value
+                                    ? 'No releases from your list on this day.'
+                                    : getString.calendarEmpty,
                             failed: failed,
                             onAction: failed ? state.load : null,
                           ),

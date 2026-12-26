@@ -4,7 +4,7 @@ description: "Asteru for Android, based on Dartotsu 1.2.2"
 publish_to: 'none'
 
 # Application version and build number
-version: 0.1.0+1
+version: 0.2.0+2
 
 # Dart SDK constraints
 environment:

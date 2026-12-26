@@ -1,3 +1,4 @@
+import '../Detail/Watch/Components/StreamGroups.dart' show streamKindOf, StreamKind;
 import '../../Core/Cast/CastService.dart';
 import '../../Core/Downloads/DownloadEngine.dart';
 import '../../Utils/Functions/DisplayMode.dart';
@@ -808,6 +809,8 @@ class PlayerState extends ScreenState {
       tag: 'PLAYER',
     );
     try {
+      await engine.beginSubtitlePolicy(hardSub: streamKindOf(chosen) == StreamKind.hardSub);
+      if (generation != _generation || _closed) return;
       await engine.open(
         chosen.url,
         headers: chosen.headers,
@@ -843,11 +846,15 @@ class PlayerState extends ScreenState {
   }
 
   Future<void> _afterOpen(v.Video chosen, int generation) async {
+    final current = engine;
+    final epoch = current.streamEpoch;
+    bool stale() => _closed || generation != _generation ||
+        current != engine || current.streamEpoch != epoch;
     await engine.untilLoaded(
       () => generation != _generation,
       timeout: const Duration(seconds: 15),
     );
-    if (generation != _generation) return;
+    if (stale()) return;
     final own = <SkipStamp>[
       for (final t
           in settings.disableSkips
@@ -865,7 +872,7 @@ class PlayerState extends ScreenState {
       TrackSelector(
         engine,
         settings,
-        () => _closed || generation != _generation,
+        stale,
       ).run(chosen),
     );
     unawaited(_verifyAudio(generation));
@@ -1225,7 +1232,7 @@ class PlayerState extends ScreenState {
         if (t.file != null && t.file!.isNotEmpty)
           CastSubtitle(t.file!, t.label ?? 'Subtitles'),
     ];
-    final wanted = settings.showSubtitle && chosen != null
+    final wanted = !engine.suppressSubs && settings.showSubtitle && chosen != null
         ? TrackSelector.preferredExternal(chosen, settings.subtitleLanguage)
         : null;
     final active = wanted == null

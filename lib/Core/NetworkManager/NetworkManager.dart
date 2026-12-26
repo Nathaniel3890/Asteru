@@ -408,7 +408,7 @@ class NetworkManager extends AppController implements BridgeNetwork {
   static String _buildUserAgent() {
     final platform = Platform.operatingSystem;
     final os = Platform.operatingSystemVersion.split(' ').first;
-    return 'Dartotsu ($platform $os)';
+    return 'Asteru ($platform $os)';
   }
 
   @override

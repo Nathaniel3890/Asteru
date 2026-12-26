@@ -83,9 +83,13 @@ class TrackSelector {
   ];
 
   Future<void> _subtitle(v.Video video) async {
+    if (!engine.allowAutoSubs) {
+      if (engine.suppressSubs) await engine.noSubtitle();
+      return;
+    }
     if (!settings.showSubtitle) {
       if (engine.activeSubtitle.value != null) {
-        await engine.chooseSubtitle(null);
+        await engine.chooseSubtitle(null, automatic: true);
       }
       return;
     }
@@ -133,11 +137,11 @@ class TrackSelector {
   }
 
   Future<void> _addExternal(v.Track track, String wanted) =>
-      engine.addSubtitle(track.file!, track.label ?? wanted);
+      engine.addSubtitle(track.file!, track.label ?? wanted, automatic: true);
 
   Future<void> _useEmbedded(PlayerTrack track) async {
     if (engine.activeSubtitle.value == track.id) return;
-    await engine.chooseSubtitle(track.id);
+    await engine.chooseSubtitle(track.id, automatic: true);
     await _confirm('sid', track.id, () => engine.setSubtitle(track.id));
   }
 
@@ -148,7 +152,9 @@ class TrackSelector {
   ) async {
     await Future<void>.delayed(const Duration(milliseconds: 800));
     if (cancelled()) return;
-    if (await engine.currentTrack(property) != id) await apply();
+    final current = await engine.currentTrack(property);
+    if (cancelled() || (property == 'sid' && !engine.allowAutoSubs)) return;
+    if (current != id) await apply();
   }
 }
 

@@ -141,7 +141,7 @@ class Chiaki {
     final body = await _cache.fetch('order/$malId', () async {
       final res = await find<NetworkManager>().get(
         chiakiOrderUrl(malId),
-        headers: const {'User-Agent': 'Dartotsu'},
+        headers: const {'User-Agent': 'Asteru'},
         decodeJson: false,
       );
       if (!res.isOk) {

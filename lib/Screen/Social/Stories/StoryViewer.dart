@@ -237,20 +237,30 @@ class _StoryGroupPageState extends State<_StoryGroupPage>
     );
   }
 
-  double _lastTapX = 0;
+  final _centerClock = Stopwatch();
+  Offset? _centerTap;
 
   Widget _tapZones(double width) {
-    bool middle(double x) => x >= width / 3 && x <= width * 2 / 3;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
+      // A global double tap recognizer delays every edge tap. Recognize
+      // pairs in the center only, after the regular tap wins the gesture.
       onTapUp: (d) {
-        final x = d.localPosition.dx;
-        if (middle(x)) return;
-        x < width / 3 ? state.previous() : state.next();
-      },
-      onDoubleTapDown: (d) => _lastTapX = d.localPosition.dx,
-      onDoubleTap: () {
-        if (middle(_lastTapX)) state.doubleTapLike();
+        final pos = d.localPosition;
+        if (pos.dx < width / 3 || pos.dx > width * 2 / 3) {
+          _centerTap = null;
+          pos.dx < width / 3 ? state.previous() : state.next();
+          return;
+        }
+        final last = _centerTap;
+        if (last != null && _centerClock.elapsedMilliseconds <= 300 &&
+            (last - pos).distance < 48) {
+          _centerTap = null;
+          state.doubleTapLike();
+        } else {
+          _centerTap = pos;
+          _centerClock..reset()..start();
+        }
       },
       onLongPressStart: (_) => state.holdNow(),
       onLongPressEnd: (_) => state.release(),
@@ -293,7 +303,7 @@ class _StoryGroupPageState extends State<_StoryGroupPage>
     final url =
         a.media?.banner ?? a.media?.cover ?? a.user?.banner ?? a.user?.avatar;
     return AnimatedSwitcher(
-      duration: animDuration(400),
+      duration: animDuration(130),
       child: KeyedSubtree(
         key: ValueKey('bg-${a.id}'),
         child: Stack(
@@ -338,7 +348,7 @@ class _StoryGroupPageState extends State<_StoryGroupPage>
       top: top + 86,
       bottom: bottom + 96,
       child: AnimatedSwitcher(
-        duration: animDuration(340),
+        duration: animDuration(125),
         switchInCurve: Curves.easeOutCubic,
         transitionBuilder: (child, animation) => FadeTransition(
           opacity: animation,

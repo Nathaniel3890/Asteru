@@ -100,6 +100,38 @@ class PlayerEngine {
   final subtitleLines = <String>[].live;
   final subtitleTracks = <PlayerTrack>[].live;
   final audioTracks = <PlayerTrack>[].live;
+  // This flag belongs to this stream, never to global or per-title settings.
+  bool _suppressSubs = false;
+  bool _manualSub = false;
+  int _streamEpoch = 0;
+  int get streamEpoch => _streamEpoch;
+  bool get allowAutoSubs => !_suppressSubs && !_manualSub;
+  bool get suppressSubs => _suppressSubs;
+
+  Future<void> beginSubtitlePolicy({required bool hardSub}) async {
+    _streamEpoch++;
+    _manualSub = false;
+    _suppressSubs = hardSub;
+    subtitleLines.value = [];
+    activeSubtitle.value = null;
+    _subtitleCodec = null;
+    await _syncAss();
+    // Also prevent mpv from choosing an embedded default before the delayed
+    // track picker runs. Restore normal track selection on the next source.
+    try {
+      await native?.setProperty('sid', hardSub ? 'no' : 'auto');
+    } catch (e) {
+      logger('Could not set initial subtitle track: $e', tag: 'PLAYER');
+    }
+  }
+
+  void _manualSubtitle(bool enabled) {
+    _manualSub = true;
+    _suppressSubs = !enabled;
+    if (!enabled) subtitleLines.value = [];
+    unawaited(_syncAss());
+  }
+
   final activeSubtitle = Live<String?>(null);
   final activeAudio = Live<String?>(null);
   final videoVariants = <VideoVariant>[].live;
@@ -225,6 +257,7 @@ class PlayerEngine {
       s.completed.listen((v) => completed.value = v),
       s.rate.listen((v) => rate.value = v),
       s.subtitle.listen((v) {
+        if (_suppressSubs) return;
         final lines = [
           for (final l in v)
             if (l.trim().isNotEmpty) l,
@@ -288,7 +321,7 @@ class PlayerEngine {
       }),
       s.track.listen((t) {
         activeVariant.value = t.video.id;
-        _syncActive(activeSubtitle, t.subtitle.id, 'sid');
+        if (!_suppressSubs) _syncActive(activeSubtitle, t.subtitle.id, 'sid');
         _subtitleCodec = t.subtitle.codec?.toLowerCase();
         unawaited(_syncAss());
         _syncActive(activeAudio, t.audio.id, 'aid');
@@ -304,7 +337,7 @@ class PlayerEngine {
     unawaited(() async {
       try {
         final current = await native?.getProperty(property);
-        if (_disposed || current == null) return;
+        if (_disposed || current == null || (property == 'sid' && _suppressSubs)) return;
         live.value = current == 'no' || current == 'false' || current.isEmpty
             ? null
             : current;
@@ -435,7 +468,7 @@ class PlayerEngine {
 
   Future<void> _syncAss() async {
     final styled = _subtitleCodec == 'ass' || _subtitleCodec == 'ssa';
-    final active = settings.useLibass && styled;
+    final active = !_suppressSubs && settings.useLibass && styled;
     assActive.value = active;
     try {
       await native?.setProperty('sub-visibility', active ? 'yes' : 'no');
@@ -950,8 +983,11 @@ class PlayerEngine {
     }
   }
 
-  Future<void> addSubtitle(String uri, String title) =>
-      player.setSubtitleTrack(SubtitleTrack.uri(uri, title: title));
+  Future<void> addSubtitle(String uri, String title, {bool automatic = false}) async {
+    if (automatic && !allowAutoSubs) return;
+    if (!automatic) _manualSubtitle(true);
+    await player.setSubtitleTrack(SubtitleTrack.uri(uri, title: title));
+  }
 
   Future<void> noSubtitle() => player.setSubtitleTrack(SubtitleTrack.no());
 
@@ -969,7 +1005,9 @@ class PlayerEngine {
     return duration.value > Duration.zero;
   }
 
-  Future<void> chooseSubtitle(String? id) async {
+  Future<void> chooseSubtitle(String? id, {bool automatic = false}) async {
+    if (automatic && !allowAutoSubs) return;
+    if (!automatic) _manualSubtitle(id != null);
     activeSubtitle.value = id;
     if (id == null) {
       await noSubtitle();

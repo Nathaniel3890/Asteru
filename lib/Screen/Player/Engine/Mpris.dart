@@ -109,7 +109,7 @@ class MprisService extends DBusObject {
     'CanQuit': const DBusBoolean(false),
     'CanRaise': const DBusBoolean(false),
     'HasTrackList': const DBusBoolean(false),
-    'Identity': const DBusString('Dartotsu'),
+    'Identity': const DBusString('Asteru'),
     'DesktopEntry': const DBusString('dartotsu'),
     'SupportedUriSchemes': DBusArray.string(['http', 'https', 'file']),
     'SupportedMimeTypes': DBusArray.string([]),

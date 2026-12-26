@@ -84,6 +84,7 @@ AnilistMedia mapAnilistMedia(Map<String, dynamic> json, {String? relation}) {
     timeUntilAiring: (airing?['timeUntilAiring'] as num?)?.toInt(),
     shareLink: 'https://anilist.co/${isAnime ? 'anime' : 'manga'}/$id',
   );
+  media.malId = media.idMal;
   _applyEntry(media, entry);
   return media;
 }

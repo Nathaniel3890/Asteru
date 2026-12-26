@@ -13,7 +13,6 @@ import '../../Core/Services/MediaServiceController.dart';
 import '../../Core/Services/Model/Media.dart';
 import '../../Widgets/Components/BaseScreen.dart';
 import '../../Utils/Extensions/ContextExtensions.dart';
-import '../Review/ReviewsShelf.dart';
 import '../../Api/Services/MyAnimeList/Screens/ThemeSongs.dart';
 import '../../Utils/Extensions/IntExtensions.dart';
 import '../../Utils/Extensions/Responsive.dart';
@@ -211,14 +210,10 @@ class _DetailScreenState extends BaseScreen<DetailScreen>
   Widget _infoSliver() {
     if (!state.ready.value) return SliverToBoxAdapter(child: _skeleton());
     final widgets = state.widgets.toList();
-    final reviewIndex = widgets.indexWhere((item) =>
-        item.type == ScreenWidgetType.extra && item.widget is ReviewsShelf);
-    final insertAfter = reviewIndex < 0
-        ? widgets.lastIndexWhere(_isTags)
-        : reviewIndex - 1;
+    // Keep songs near the synopsis even on trackers without review widgets.
+    final insertAfter = widgets.length > 1 ? 1 : 0;
     final items = <Widget>[
       if (state.error.value != null) _errorCard(),
-      if (insertAfter < 0 && reviewIndex == 0) _extra(),
       for (final (i, item) in widgets.indexed) ...[
         KeyedSubtree(
           key: ValueKey('detail-$i-${item.title ?? item.type}'),
@@ -240,7 +235,7 @@ class _DetailScreenState extends BaseScreen<DetailScreen>
         ),
         if (i == insertAfter) _extra(),
       ],
-      if (insertAfter < 0 && reviewIndex < 0) _extra(),
+      if (widgets.isEmpty) _extra(),
     ];
     return SliverList(
       delegate: SliverChildBuilderDelegate(
@@ -253,14 +248,6 @@ class _DetailScreenState extends BaseScreen<DetailScreen>
         childCount: items.length,
       ),
     );
-  }
-
-  bool _isTags(ScreenWidget item) {
-    if (item.type != ScreenWidgetType.data) return false;
-    final title = (item.title ?? '').toLowerCase();
-    return const {'genres', 'tags'}.contains(title) ||
-        title == getString.genres.toLowerCase() ||
-        title == getString.tags.toLowerCase();
   }
 
   Widget _extra() {
@@ -276,16 +263,16 @@ class _DetailScreenState extends BaseScreen<DetailScreen>
     final trailer = media.trailer;
     return Column(
       children: [
-        if (TrailerSection.supports(trailer))
-          TrailerSection(
-            key: ValueKey('trailer-${media.id}-$trailer'),
-            url: trailer!,
-          ),
         if (state.isAnime)
           ThemesSection(
             key: ValueKey('themes-${media.id}'),
             service: state.view.service,
             media: media,
+          ),
+        if (TrailerSection.supports(trailer))
+          TrailerSection(
+            key: ValueKey('trailer-${media.id}-$trailer'),
+            url: trailer!,
           ),
       ],
     );

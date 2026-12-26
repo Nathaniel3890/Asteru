@@ -177,7 +177,7 @@ class Media {
       userProgress: kept.contains('userProgress')
           ? values['userProgress']
           : null,
-      shareLink: 'https://github.com/aayush2622/Dartotsu',
+      shareLink: 'https://github.com/Nathaniel3890/Asteru',
     );
   }
 }

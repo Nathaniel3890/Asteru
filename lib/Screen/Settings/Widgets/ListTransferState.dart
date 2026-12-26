@@ -92,7 +92,7 @@ class ExportListsState extends ScreenState {
       if (share.value) {
         final dir = await StorageManager.getTmpDirectory();
         final file = await ExternalListService.save(dir!.path, format, bytes);
-        shareFile(file.path, 'Dartotsu library');
+        shareFile(file.path, 'Asteru library');
       } else {
         final dir = await StorageManager.getDirectory(
           subPath: 'exports',

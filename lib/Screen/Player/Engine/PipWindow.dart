@@ -35,7 +35,7 @@ class _Delegate with fw.WindowControllerDelegate {
 class PipWindow {
   PipWindow._();
 
-  static const title = 'Dartotsu PiP';
+  static const title = 'Asteru PiP';
   static const _width = 420.0;
   static const _margin = 24.0;
   static const _smallest = Size(240, 135);

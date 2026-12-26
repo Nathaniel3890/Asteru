@@ -9,7 +9,6 @@ import '../../../Core/State/State.dart';
 import '../../../Core/ThemeManager/LanguageSwitcher.dart';
 import '../../../Utils/Extensions/ContextExtensions.dart';
 import '../../../Utils/Extensions/Responsive.dart';
-import '../../../Widgets/Components/Clickable.dart';
 import '../../../Widgets/Components/ScreenState.dart';
 import '../../../Widgets/Components/SectionCard.dart';
 import 'ThemesState.dart';
@@ -37,10 +36,12 @@ class _ThemesSectionState extends State<ThemesSection>
     final scheme = context.colorScheme;
     final openings = state.group(true);
     final endings = state.group(false);
-    final op = widget.media.anime?.op ?? const <String>[];
-    final ed = widget.media.anime?.ed ?? const <String>[];
+    final op = (widget.media.anime?.op?.isNotEmpty ?? false)
+        ? widget.media.anime!.op! : state.fallbackOp.value;
+    final ed = (widget.media.anime?.ed?.isNotEmpty ?? false)
+        ? widget.media.anime!.ed! : state.fallbackEd.value;
     final hasClips = openings.isNotEmpty || endings.isNotEmpty;
-    if (!hasClips && op.isEmpty && ed.isEmpty) return const SizedBox.shrink();
+    final empty = !hasClips && op.isEmpty && ed.isEmpty;
     final pad = EdgeInsets.symmetric(horizontal: Dimens.pagePad);
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Padding(
@@ -56,6 +57,22 @@ class _ThemesSectionState extends State<ThemesSection>
               : null,
         ),
       ),
+      if (empty)
+        Padding(
+          padding: pad,
+          child: state.loading.value
+              ? const LinearProgressIndicator()
+              : Row(children: [
+                  Expanded(child: Text(state.failed.value
+                      ? 'Couldn’t load opening and ending songs.'
+                      : 'No theme songs listed for this title.')),
+                  IconButton(
+                    onPressed: state.retry,
+                    tooltip: 'Retry theme songs',
+                    icon: const Icon(Icons.refresh_rounded),
+                  ),
+                ]),
+        ),
       for (final (title, group, fallback) in [
         (getString.openings, openings, op),
         (getString.endings, endings, ed),
@@ -133,7 +150,7 @@ class _ThemesSectionState extends State<ThemesSection>
           icon: const Icon(Icons.music_note_rounded),
           onPressed: () => unawaited(state.play(theme, audio: true)),
         ),
-      IconButton.filled(
+      if (versions.isNotEmpty) IconButton.filled(
         tooltip: getString.themesPlayVideo,
         icon: const Icon(Icons.play_arrow_rounded),
         onPressed: () => unawaited(state.play(theme)),
@@ -158,7 +175,7 @@ class _ThemesSectionState extends State<ThemesSection>
         clipBehavior: Clip.antiAlias,
         color: scheme.surfaceContainerHigh,
         child: InkWell(
-          onTap: () => unawaited(state.play(theme)),
+          onTap: versions.isEmpty ? null : () => unawaited(state.play(theme)),
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
             child: LayoutBuilder(builder: (context, box) {

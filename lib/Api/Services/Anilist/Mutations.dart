@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'ProgressMirror.dart';
 import '../../../Core/Preferences/Incognito.dart';
 import '../../../Core/Services/Api/Mutations.dart';
 import '../../../Core/Services/Api/Progress.dart';
