@@ -4,16 +4,17 @@
 
 An Android preview based on [Dartotsu 1.2.2](https://github.com/aayush2622/Dartotsu/tree/6c9e6a671b999878b260e0eebb08fc2f8edd57b2), with anime details inspired by [Dantotsu](https://git.rebelonion.dev/rebelonion/Dantotsu).
 
-### Try the preview
+### Install Asteru
 
-**[Download Asteru 0.2.1 for Android (ARM64 APK)](https://github.com/Nathaniel3890/Asteru/releases/download/v0.2.1/Asteru-0.2.1-arm64.apk)** · [Release notes and checksum](https://github.com/Nathaniel3890/Asteru/releases/tag/v0.2.1)
+**[Asteru 0.3.0 for Android (ARM64 APK)](https://github.com/Nathaniel3890/Asteru/releases/download/v0.3.0/Asteru-0.3.0-arm64.apk)** · [Release notes and checksum](https://github.com/Nathaniel3890/Asteru/releases/tag/v0.3.0)
 
-The package is `dev.nathaniel3890.asteru`. It keeps its own local data. Asteru and Dartotsu can both handle some sign-in links, so choose Asteru when Android asks.
+**Already on 0.3.0 or newer?** Install future stable updates directly over Asteru. Android asks you to confirm installation. Settings, accounts and app data stay in place. Read release notes in **Settings → About → What's new** or select **Check now** for the latest update. Automatic checks run on launch and when returning after four hours.
 
-**Upgrading from an earlier preview** requires a reinstall because each preview uses a new temporary signing key.
+**Moving from 0.2.1 or earlier?** The stable package `dev.nathaniel3890.asteru.stable` installs alongside the preview. Open **Settings → General → Backup and restore → Back up** in the preview. Save the file outside the app. Install the new APK and restore your preferences from the same menu. Sign in again, check your data and save any downloaded media separately before removing the old preview.
 
-1. Open **Settings → General → Backup and restore → Back up** in the old preview. Save the file outside the app. Check your tracked progress online and save any local files you want to keep separately. The preferences backup does not include downloaded media.
-2. Uninstall the old Asteru preview, install the new APK and use **Restore** in the same menu. Sign in again as needed. Leave any separate Dartotsu installation in place.
+### Releasing an update
+
+Increment both the version and Android build number in `pubspec.yaml`. Add the release notes in `releases/<version>.md`. Push a commit with `[release <version>]` in its message or dispatch Asteru Android on main. The signing job uses the private `ASTERU_ANDROID_SIGNING` repository secret and verifies the permanent certificate, package ID and version before publication. Keep the original key backed up privately. Never commit it.
 
 ### New in 0.2.1
 
@@ -45,7 +46,7 @@ For local builds run `python3 scripts/asteru_brand.py` before `flutter pub get` 
 
 See the [feature audit and device checks](FEATURES.md) for inherited behavior, limits and testing instructions.
 
-The [workflow](.github/workflows/asteru.yml) documents SDK setup, tests, test signing, compilation and package verification. See [upstream notes](UPSTREAM.md) and the [UPL license](LICENSE.md). This independent fork includes modified code from Dartotsu and retains its upstream attribution. Android Firebase telemetry is disabled. App update checks target this repository. No streaming content or extension repositories are included.
+The [workflow](.github/workflows/asteru.yml) documents SDK setup, tests, release signing, compilation and package verification. See [upstream notes](UPSTREAM.md) and the [UPL license](LICENSE.md). This independent fork includes modified code from Dartotsu and retains its upstream attribution. Android Firebase telemetry is disabled. App update checks target this repository. No streaming content or extension repositories are included.
 
 ### Device checks
 
