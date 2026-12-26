@@ -1,4 +1,4 @@
-# Asteru 0.2.0 feature audit
+# Asteru 0.2.1 feature audit
 
 The starting point is [Dartotsu v1.2.2](https://github.com/aayush2622/Dartotsu/tree/6c9e6a671b999878b260e0eebb08fc2f8edd57b2). This is a source review. Results on a device also depend on the active tracker, account, installed extensions and media.
 
@@ -13,6 +13,12 @@ The starting point is [Dartotsu v1.2.2](https://github.com/aayush2622/Dartotsu/t
 | Reader and scrolling | [Reader](lib/Screen/Reader/Engine/ReaderSettings.dart) includes configurable page preloading. | Retained existing scrolling physics and reader preload behavior. |
 | Tracking and discovery | [Account sync](lib/Screen/Settings/Sync/Data/SyncController.dart), [search filters](lib/Screen/Search/Components/SearchFilterSheet.dart), [profile statistics](lib/Screen/Social/Components/ProfileStatsTab.dart), [custom lists](lib/Api/Services/Anilist/Screens/Settings.dart), [list-based recommendations](lib/Api/Services/Anilist/Queries/GetHomePageData.dart) and a [rolling seven-day schedule](lib/Screen/Calendar/CalendarState.dart) already exist. Support varies by service. | A persistent **My list only** filter narrows the calendar. The [progress mirror](lib/Api/Services/Anilist/ProgressMirror.dart) sends in-app AniList progress and completions to the exact MAL ID when both accounts are connected. |
 | Appearance | [Appearance](lib/Screen/Settings/Categories/AppearanceSettings.dart) includes AMOLED black, accent colors, high refresh rate and card customization. AniList has editable home sections. | Added a flat tab bar option. No forced refresh rate or color override. |
+
+## Charts and notifications
+
+The previous chart API returned HTTP 404 for every tab. The [chart reader](lib/Core/Services/Api/AniTrendz.dart) now extracts the matching ranking data from the current public pages, with the chart slug and date checked in automated tests. Changes to the site can affect parsing.
+
+[Background notifications](lib/Core/Services/AniListBackground.dart) use Android WorkManager and require connectivity. The worker reads the current session from app storage, requests the latest page without marking anything read, and shares per-account notification IDs with the running app to prevent duplicate alerts. Signing out or turning off system notifications cancels scheduled checks. Existing muted categories remain muted. More than four new alerts are grouped.
 
 ## Compare builds on Android
 

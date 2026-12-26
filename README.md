@@ -6,16 +6,23 @@ An Android preview based on [Dartotsu 1.2.2](https://github.com/aayush2622/Darto
 
 ### Try the preview
 
-**[Download Asteru 0.2.0 for Android (ARM64 APK)](https://github.com/Nathaniel3890/Asteru/releases/download/v0.2.0/Asteru-0.2.0-arm64.apk)** · [Release notes and checksum](https://github.com/Nathaniel3890/Asteru/releases/tag/v0.2.0)
+**[Download Asteru 0.2.1 for Android (ARM64 APK)](https://github.com/Nathaniel3890/Asteru/releases/download/v0.2.1/Asteru-0.2.1-arm64.apk)** · [Release notes and checksum](https://github.com/Nathaniel3890/Asteru/releases/tag/v0.2.1)
 
 The package is `dev.nathaniel3890.asteru`. It keeps its own local data. Asteru and Dartotsu can both handle some sign-in links, so choose Asteru when Android asks.
 
-**Upgrading from 0.1.0** requires a reinstall because each preview uses a new temporary signing key.
+**Upgrading from an earlier preview** requires a reinstall because each preview uses a new temporary signing key.
 
 1. Open **Settings → General → Backup and restore → Back up** in the old preview. Save the file outside the app. Check your tracked progress online and save any local files you want to keep separately. The preferences backup does not include downloaded media.
 2. Uninstall the old Asteru preview, install the new APK and use **Restore** in the same menu. Sign in again as needed. Leave any separate Dartotsu installation in place.
 
-### New in 0.2.0
+### New in 0.2.1
+
+- **Anime charts** · The four tabs read the current weekly charts from Anime Trending. Each chart shows its publication date. Refresh to check for a new week. If a refresh fails, the last loaded rankings remain visible for this session. Tap **View on Anime Trending** to open the original page.
+- **Background AniList notifications** · Sign in, grant Android notification permission and check **Settings → Notifications → AniList → System notifications**. Enable **Airing notifications** in your AniList account and leave **Airing** enabled in the app. Other categories include related titles, follows, messages, mentions, replies and likes.
+- **Timing** · Android schedules checks while online, normally every 15 minutes or the longer interval you picked. Battery restrictions and force stopping the app can delay or prevent delivery. Opening the app also checks for new activity. Checks leave the AniList unread count intact.
+- **Testing** · Open Notifications and hold the sliders icon to send a test alert. This checks Android notification permissions and display. To test background delivery, leave Asteru, wait for a new AniList event and keep it unread until the next check.
+
+### Added in 0.2.0
 
 - **Subtitles** · The built-in player starts explicitly labeled hard-sub streams with extra subtitles off. Pick a track to enable it for that stream. The next regular stream follows your usual language settings. Generic “Sub” labels are ambiguous and keep the standard behavior.
 - **Theme songs** · Look near the top of **Info** for openings and endings. Asteru can display song names even if clips are unavailable. If neither source responds, use the retry icon.
