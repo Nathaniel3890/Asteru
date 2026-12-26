@@ -1,0 +1,15 @@
+name: Check catalog link metadata
+on:
+  push:
+    paths: ['.github/workflows/catalog-check.yml']
+permissions: {}
+jobs:
+  catalog:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Inspect public catalog metadata fields
+        run: |
+          for include in animethemes.song.resources animethemes.resources animethemes.animethemeentries.resources; do
+            curl -sSL --max-time 12 -G https://api.animethemes.moe/anime --data-urlencode 'filter[has]=resources' --data-urlencode 'filter[site]=AniList' --data-urlencode 'filter[external_id]=154587' --data-urlencode "include=$include" -o result -w "$include %{http_code}\n" || continue
+            jq -c '{error:.message, theme:(.anime[0].animethemes[0] | keys?),resources:[.anime[0].animethemes[]? | .. | objects | .resources? // empty | .[] | {site,link}]}' result | cut -c1-900 || true
+          done
