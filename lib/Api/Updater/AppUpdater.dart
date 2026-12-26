@@ -5,7 +5,11 @@ import 'dart:io';
 
 import 'package:archive/archive_io.dart';
 import 'package:device_info_plus/device_info_plus.dart';
-import 'package:install_plugin/install_plugin.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import 'package:crypto/crypto.dart';
+import 'package:flutter/services.dart' show MethodChannel;
+import 'package:flutter/widgets.dart' show AppLifecycleListener;
+import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as path;
 import 'package:rhttp/rhttp.dart';
 
@@ -47,12 +51,8 @@ class UpdateInfo {
 
 class AppUpdater extends AppController {
   static const _mainRepo = 'Nathaniel3890/Asteru';
-  static const _alphaRepo = 'Nathaniel3890/Asteru';
-
   NetworkManager get _network => find();
   bool get _checkForUpdates => PrefName.checkForUpdates.value;
-
-  UpdateChannel get _channel => PrefManager.watch(PrefName.updateChannel).value;
 
   bool get _isNixManaged =>
       Platform.isLinux && Platform.resolvedExecutable.contains('/nix/store/');
@@ -62,77 +62,73 @@ class AppUpdater extends AppController {
     return Platform.isLinux && appImage != null && appImage.isNotEmpty;
   }
 
-  /// Checks for application updates by comparing the current version hash
-  /// with the latest release on GitHub. If an update is available, it shows
-  /// a bottom sheet with update details and options to download and install.
-  /// [force]: If true, forces the update check regardless of user settings.
+  AppLifecycleListener? _listener;
+  DateTime? _lastCheck;
+  bool _checking = false;
+  String? _offered;
+
+  @override
+  void onInit() {
+    super.onInit();
+    _listener = AppLifecycleListener(onResume: () {
+      if (_lastCheck == null || DateTime.now().difference(_lastCheck!) >= const Duration(hours: 4)) {
+        unawaited(checkForUpdate());
+      }
+    });
+  }
+
+  @override
+  void onClose() {
+    _listener?.dispose();
+    super.onClose();
+  }
+
+  Future<List<UpdateInfo>> history() async {
+    final res = await _network.get(
+      'https://api.github.com/repos/$_mainRepo/releases?per_page=15',
+    ).timeout(const Duration(seconds: 15));
+    if (!res.isOk || res.data is! List) throw StateError('Cannot load releases');
+    return [
+      for (final entry in (res.data as List).whereType<Map>())
+        if (entry['draft'] != true && entry['prerelease'] != true)
+          UpdateInfo.fromRelease(entry),
+    ];
+  }
+
   Future<void> checkForUpdate({bool force = false}) async {
+    if (_checking || busy || _sheetOpen || (!force && !_checkForUpdates)) return;
+    _checking = true;
     try {
-      await _check(force);
+      final installed = (await PackageInfo.fromPlatform()).version;
+      final data = await _fetchLatestRelease(force: force).timeout(const Duration(seconds: 15));
+      if (data == null) return;
+      final release = data['tag_name'] as String;
+      final newer = newerRelease(installed, release);
+      _lastCheck = DateTime.now();
+      if (!newer) {
+        if (force) snackString(getString.updateUpToDate);
+        return;
+      }
+      if (!force && (_offered == release || PrefName.skippedUpdates.value.contains(release))) return;
+      if (Platform.isAndroid && await _pickAsset(data['assets'] as List? ?? const []) == null) {
+        if (force) snackString(getString.updateNoAsset);
+        return;
+      }
+      await _showUpdateBottomSheet(data);
+      if (_sheetOpen) _offered = release;
     } catch (e, st) {
       logError('AppUpdater', e, st);
       if (force) snackString(getString.updateCheckFailed);
+    } finally {
+      _checking = false;
     }
-  }
-
-  Future<void> _check(bool force) async {
-    if (!_checkForUpdates && !force) return;
-    var hash = await loadEnv("hash");
-
-    if (hash == null) {
-      if (force) snackString("Hash not found");
-      return;
-    }
-
-    final data = await _fetchLatestRelease(force: force);
-    if (data == null) return;
-
-    final release = data["tag_name"];
-
-    if (release == hash) {
-      if (force) snackString(getString.updateUpToDate);
-      return;
-    }
-
-    if (!force && PrefName.skippedUpdates.value.contains(release)) return;
-
-    final compare = await _network.get(
-      'https://api.github.com/repos/$_mainRepo/compare/$release...$hash',
-    );
-    final compareData = compare.data;
-    final isUpdate = compareData is Map && compareData['status'] == 'behind';
-    if (!isUpdate) {
-      if (force) snackString(getString.updateUpToDate);
-      return;
-    }
-
-    unawaited(_showUpdateBottomSheet(data));
   }
 
   Future<Map?> _fetchLatestRelease({required bool force}) async {
-    switch (_channel) {
-      case UpdateChannel.stable:
-        final response = await _network.get(
-          'https://api.github.com/repos/$_mainRepo/releases/latest',
-        );
-        return _unwrapRelease(response, force: force);
-      case UpdateChannel.alpha:
-        final response = await _network.get(
-          'https://api.github.com/repos/$_alphaRepo/releases/latest',
-        );
-        return _unwrapRelease(response, force: force);
-      case UpdateChannel.prerelease:
-        final response = await _network.get(
-          'https://api.github.com/repos/$_mainRepo/releases',
-        );
-        if (response.statusCode != 200 ||
-            response.data is! List ||
-            (response.data as List).isEmpty) {
-          if (force) snackString(getString.updateNoReleases);
-          return null;
-        }
-        return (response.data as List).first as Map;
-    }
+    final response = await _network.get(
+      'https://api.github.com/repos/$_mainRepo/releases/latest',
+    );
+    return _unwrapRelease(response, force: force);
   }
 
   Map? _unwrapRelease(
@@ -257,7 +253,7 @@ class AppUpdater extends AppController {
       _fail(getString.updateNoAsset);
       return;
     }
-    if (Platform.isAndroid) return _downloadAndInstallApk(url);
+    if (Platform.isAndroid) return _downloadAndInstallApk(url, asset!['digest'] as String?);
     if (Platform.isLinux || Platform.isWindows || Platform.isMacOS) {
       return _selfUpdateDesktop(url);
     }
@@ -311,15 +307,8 @@ class AppUpdater extends AppController {
     final assets = a.cast<Map<String, dynamic>>();
     if (Platform.isAndroid) {
       final abi = await _getDeviceABI();
-      if (abi != null) {
-        final match = assets.firstWhereOrNull(
-          (a) => (a['name'] as String).contains('Android_$abi'),
-        );
-        if (match != null) return match;
-      }
-      return assets.firstWhereOrNull(
-        (a) => (a['name'] as String).endsWith('.apk'),
-      );
+      if (abi != 'arm64-v8a') return null;
+      return assets.firstWhereOrNull((a) => isAsteruApk(a['name']));
     }
     final platformExtensions = {
       Platform.isWindows: ['.exe', '.msi'],
@@ -352,11 +341,15 @@ class AppUpdater extends AppController {
     return preferred.firstWhereOrNull((abi) => abis.contains(abi));
   }
 
-  Future<void> _downloadAndInstallApk(String apkUrl) async {
+  Future<void> _downloadAndInstallApk(String apkUrl, String? digest) async {
     try {
-      final packageName = path.basenameWithoutExtension(apkUrl);
-      final tempDir = await StorageManager.getTmpDirectory();
-      final filePath = '${tempDir!.path}/$packageName.apk';
+      if (!apkUrl.startsWith('https://github.com/$_mainRepo/releases/download/') ||
+          digest == null || !digest.startsWith('sha256:')) {
+        throw StateError('Unverified update source');
+      }
+      final dir = Directory(path.join((await getTemporaryDirectory()).path, 'updates'));
+      await dir.create(recursive: true);
+      final filePath = path.join(dir.path, 'asteru.apk');
       final file = File(filePath);
       _cancelToken = _network.newCancelToken();
       phase.value = UpdatePhase.downloading;
@@ -368,26 +361,15 @@ class AppUpdater extends AppController {
       );
       if (_cancelled) return;
 
-      phase.value = UpdatePhase.installing;
-      final result = await InstallPlugin.installApk(
-        file.path,
-        appId: packageName,
-      );
-
-      if (result['isSuccess'] != true) {
-        final message = '${result['errorMessage'] ?? 'APK install failed'}';
-        if (message.toLowerCase().contains('cancel')) {
-          logger('APK install cancelled by the user', tag: 'UPDATER');
-          _finish();
-          snackString(getString.updateInstallCancelled);
-          return;
-        }
-        throw message;
-      }
-
-      if (await file.exists()) {
+      final actual = await sha256.bind(file.openRead()).first;
+      if (_cancelled) return;
+      if ('sha256:$actual' != digest) {
         await file.delete();
+        throw StateError('Download incomplete or corrupted. Please retry.');
       }
+      phase.value = UpdatePhase.installing;
+      // Keep the APK in private cache until Android finishes reading it.
+      await const MethodChannel('asteru/updates').invokeMethod<void>('install');
       _finish();
     } catch (e, st) {
       if (_cancelled) return;
@@ -611,4 +593,21 @@ class AppUpdater extends AppController {
 
     exit(0);
   }
+}
+
+bool isAsteruApk(Object? name) => name is String &&
+    RegExp(r'^Asteru-\d+\.\d+\.\d+-arm64\.apk$').hasMatch(name);
+
+bool newerRelease(String installed, String tag) {
+  List<int> parts(String value) {
+    final match = RegExp(r'^v?(\d+)\.(\d+)\.(\d+)(?:\+\d+)?$').firstMatch(value);
+    if (match == null) throw const FormatException('Invalid Asteru version');
+    return [for (var i = 1; i <= 3; i++) int.parse(match[i]!)];
+  }
+  final from = parts(installed);
+  final to = parts(tag);
+  for (var i = 0; i < 3; i++) {
+    if (to[i] != from[i]) return to[i] > from[i];
+  }
+  return false;
 }

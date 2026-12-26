@@ -19,6 +19,8 @@ import ani.aayush262.dartotsu.pip.PipController
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 
+class UpdateProvider : androidx.core.content.FileProvider()
+
 class MainActivity : FlutterActivity() {
     private val volumeKeys = VolumeKeys()
     private val pip = PipController(this)
@@ -39,6 +41,23 @@ class MainActivity : FlutterActivity() {
         registerAuth(messenger)
         registerOrientation(messenger)
         registerLinks(messenger)
+        io.flutter.plugin.common.MethodChannel(messenger, "asteru/updates").setMethodCallHandler { call, result ->
+            if (call.method != "install") {
+                result.notImplemented()
+                return@setMethodCallHandler
+            }
+            try {
+                val file = java.io.File(cacheDir, "updates/asteru.apk")
+                val uri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.updates", file)
+                val install = android.content.Intent(android.content.Intent.ACTION_VIEW)
+                    .setDataAndType(uri, "application/vnd.android.package-archive")
+                    .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                startActivity(install)
+                result.success(null)
+            } catch (e: Exception) {
+                result.error("install", e.message, null)
+            }
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

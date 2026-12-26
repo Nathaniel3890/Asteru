@@ -1,3 +1,4 @@
+import 'package:dartotsu/Api/Updater/AppUpdater.dart';
 import 'dart:io';
 import 'dart:convert';
 import 'package:flutter/widgets.dart' show Locale;
@@ -14,6 +15,19 @@ import 'package:dartotsu/Screen/Detail/Components/ThemesState.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('compare numeric release versions without Git commit ancestry', () {
+    expect(newerRelease('0.3.0', 'v0.3.0'), isFalse);
+    expect(newerRelease('0.3.0+100', 'v0.3.1'), isTrue);
+    expect(newerRelease('0.9.8', 'v0.10.0'), isTrue);
+    expect(newerRelease('1.0.0', 'v0.99.0'), isFalse);
+    expect(() => newerRelease('0.3.0', 'nightly'), throwsFormatException);
+  });
+  test('only select a versioned Asteru ARM64 release APK', () {
+    expect(isAsteruApk('Asteru-0.3.1-arm64.apk'), isTrue);
+    expect(isAsteruApk('Asteru-0.3.1-arm64.apk.zip'), isFalse);
+    expect(isAsteruApk('Asteru-0.3.1-x86.apk'), isFalse);
+    expect(isAsteruApk('other.apk'), isFalse);
+  });
   test('all chart tabs decode split records and tolerate malformed rows', () {
     for (final chart in TrendzChart.values) {
       final key = switch (chart) {

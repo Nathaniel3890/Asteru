@@ -47,7 +47,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "dev.nathaniel3890.asteru"
+        applicationId = "dev.nathaniel3890.asteru.stable"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode

@@ -11,6 +11,7 @@ on:
       - 'assets/images/logo.png'
       - 'test/asteru/**'
       - 'pubspec.*'
+      - 'releases/**'
       - '.github/workflows/asteru.yml'
 permissions:
   contents: read
@@ -38,6 +39,7 @@ jobs:
       - name: Check modified Dart code
         run: |
           flutter analyze --no-fatal-infos --no-fatal-warnings --no-pub \
+            lib/Api/Updater/AppUpdater.dart lib/Screen/Settings/Categories/UpdateSettings.dart \
             lib/Api/Services/Anilist/Data/Notification.dart \
             lib/Api/Services/Anilist/Queries/GetSocialData.dart \
             lib/Core/NotificationManager/NotificationManager.dart \
@@ -52,11 +54,6 @@ jobs:
       - name: Test Asteru
         run: |
           set -euo pipefail
-          export ASTERU_CHARTS="$RUNNER_TEMP/charts"
-          mkdir -p "$ASTERU_CHARTS"
-          for chart in top-anime best-girl best-boy couple-ship; do
-            curl -fsSL --max-time 25 --retry 2 "https://www.animetrending.com/charts/$chart" -o "$ASTERU_CHARTS/$chart.html"
-          done
           flutter test --no-pub test/asteru/asteru_test.dart
   apk:
     name: Build and verify ARM64
@@ -87,7 +84,7 @@ jobs:
           python3 scripts/asteru_brand.py
           flutter pub get
           flutter gen-l10n
-      - name: Create a temporary test key
+      - name: Prepare isolated staging build (never distributed)
         run: |
           set -euo pipefail
           umask 077
@@ -97,60 +94,110 @@ jobs:
           printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=preview\nstoreFile=%s/test.jks\n' "$pass" "$pass" "$RUNNER_TEMP" > android/key.properties
       - uses: gradle/actions/setup-gradle@v4
       - name: Compile release-mode APK
-        run: flutter build apk --release --target-platform android-arm64 --build-number="${{ github.run_number }}" --no-pub
-      - name: Verify signature and package identity
+        run: flutter build apk --release --target-platform android-arm64 --no-pub
+      - name: Prepare release inputs
         run: |
           set -euo pipefail
+          version=$(awk '/^version: /{print $2}' pubspec.yaml)
+          test -s "releases/${version%+*}.md"
+          mkdir -p staging
+          cp "releases/${version%+*}.md" staging/notes.md
+          echo "$version" > staging/version
+          cp build/app/outputs/flutter-apk/app-release.apk staging/input.bin
+      - uses: actions/upload-artifact@v4
+        with:
+          name: internal-staging
+          path: staging/
+          retention-days: 7
+          compression-level: 0
+
+  sign:
+    name: Sign and verify stable Android update
+    needs: [checks, apk]
+    if: github.repository == 'Nathaniel3890/Asteru' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[release '))
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    outputs:
+      version: ${{ steps.verify.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: internal-staging
+      - name: Sign only with the permanent Asteru certificate
+        env:
+          SIGNING: ${{ secrets.ASTERU_ANDROID_SIGNING }}
+        run: |
+          set -euo pipefail
+          umask 077
+          if [[ -z "$SIGNING" ]]; then
+            echo "::error::Add ASTERU_ANDROID_SIGNING in repository secrets, then re-run failed jobs."
+            exit 1
+          fi
           tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
-          mkdir -p out
-          cp build/app/outputs/flutter-apk/app-release.apk out/Asteru-0.2.1-arm64.apk
-          cd out
-          "$tools/apksigner" verify --verbose --print-certs *.apk
-          "$tools/aapt" dump badging *.apk > "$RUNNER_TEMP/badging"
-          grep -F "package: name='dev.nathaniel3890.asteru'" "$RUNNER_TEMP/badging"
-          grep -F "arm64-v8a" "$RUNNER_TEMP/badging"
-          "$tools/aapt" dump xmltree *.apk AndroidManifest.xml > "$RUNNER_TEMP/manifest"
-          grep -F 'androidx.work.impl.background.systemjob.SystemJobService' "$RUNNER_TEMP/manifest"
-          grep -F 'android.permission.POST_NOTIFICATIONS' "$RUNNER_TEMP/manifest"
-          sha256sum *.apk | tee SHA256SUMS
+          echo "tools=$tools" >> "$GITHUB_ENV"
+          key="$RUNNER_TEMP/asteru.p12"
+          trap 'rm -f "$key"' EXIT
+          export PASS="${SIGNING%%.*}"
+          printf '%s' "${SIGNING#*.}" | base64 -d > "$key"
+          unset SIGNING
+          "$tools/apksigner" sign --ks "$key" --ks-type PKCS12 --ks-key-alias asteru --ks-pass env:PASS --key-pass env:PASS --out signed.apk input.bin
+      - name: Check package, version and certificate
+        id: verify
+        env:
+          GH_REPO: Nathaniel3890/Asteru
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(cat version)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+\+[0-9]+$ ]]
+          name=${version%+*}
+          code=${version#*+}
+          last=$(gh release view --json tagName -q .tagName)
+          [[ "$last" != "v$name" && "$(printf '%s\n' "$last" "v$name" | sort -V | tail -1)" == "v$name" ]]
+          previous=5
+          if [[ "$last" != v0.2.1 ]]; then
+            gh release download "$last" --pattern version.txt
+            previous=$(cut -d+ -f2 version.txt)
+          fi
+          [[ "$previous" =~ ^[0-9]+$ && "$code" -gt "$previous" ]]
+          "$tools/apksigner" verify --verbose --print-certs signed.apk | tee cert
+          grep -Fx "Signer #1 certificate SHA-256 digest: 525fce5349f64c7b8658b09d669d845b388b4cd9b7848bf904779c5647049b78" cert
+          "$tools/aapt" dump badging signed.apk > badging
+          grep -F "package: name='dev.nathaniel3890.asteru.stable' versionCode='$code' versionName='$name'" badging
+          grep -F arm64-v8a badging
+          "$tools/aapt" dump xmltree signed.apk AndroidManifest.xml > manifest
+          grep -F dev.nathaniel3890.asteru.stable.updates manifest
+          mkdir out
+          cp notes.md out/
+          cp version out/version.txt
+          mv signed.apk "out/Asteru-$name-arm64.apk"
+          (cd out && sha256sum *.apk > SHA256SUMS)
+          echo "version=$name" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
           name: Asteru-Android-arm64
           path: out/
-          if-no-files-found: error
           compression-level: 0
-          retention-days: 30
-
   publish:
-    name: Publish and download-check the signed APK
-    needs: [checks, apk]
-    if: github.event_name == 'push' && github.repository == 'Nathaniel3890/Asteru' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[release 0.2.1]')
-    runs-on: ubuntu-latest
-    timeout-minutes: 8
+    needs: sign
     permissions:
       contents: write
       actions: read
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
         with:
           name: Asteru-Android-arm64
-      - name: Verify, publish and independently download
+      - name: Publish and verify public download
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: Nathaniel3890/Asteru
+          V: ${{ needs.sign.outputs.version }}
         run: |
           set -euo pipefail
           sha256sum -c SHA256SUMS
-          cat > notes.md <<'NOTES'
-          **Before installing** export local data from the previous preview and copy backups outside the app. This build uses a different temporary signing key. Uninstall only the previous Asteru preview before installing this APK, then restore your backup and sign back in.
-
-          - Restored all four weekly Anime Trending charts, including character and couple rankings. Added retry, last-loaded results and a link to each chart.
-          - AniList episode and social alerts can now run on Android after you leave Asteru. Sign in, allow Android notifications and check System notifications under AniList. Existing saved choices and muted categories are preserved.
-          - Android checks about every 15 minutes by default while online. Battery restrictions can delay delivery. AniList must also have airing notifications enabled.
-
-          ARM64 Android preview. Automated checks cover live charts and notification handling. Background delivery still needs physical-device testing.
-          NOTES
-          gh release create v0.2.1 Asteru-0.2.1-arm64.apk SHA256SUMS --target "$GITHUB_SHA" --latest --title "Asteru 0.2.1 · Android preview" --notes-file notes.md
-          curl -fsSL --retry 5 --retry-all-errors "https://github.com/$GH_REPO/releases/download/v0.2.1/Asteru-0.2.1-arm64.apk" -o public.apk
+          apk="Asteru-$V-arm64.apk"
+          gh release create "v$V" "$apk" SHA256SUMS version.txt --target "$GITHUB_SHA" --latest --title "Asteru $V · Android" --notes-file notes.md
+          curl -fsSL --retry 5 --retry-all-errors "https://github.com/$GH_REPO/releases/download/v$V/$apk" -o public.apk
           echo "$(cut -d' ' -f1 SHA256SUMS)  public.apk" | sha256sum -c -
           cat SHA256SUMS

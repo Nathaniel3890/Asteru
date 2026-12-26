@@ -159,7 +159,6 @@ class _ChartsScreenState extends BaseScreen<ChartsScreen>
   }
 
   Widget _header(BuildContext context, TrendzWeek week) {
-    final scheme = context.colorScheme;
     return Padding(
       padding: EdgeInsets.only(bottom: Dimens.gap),
       child: Row(
