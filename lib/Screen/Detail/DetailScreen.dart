@@ -283,9 +283,9 @@ class _DetailScreenState extends BaseScreen<DetailScreen>
     if (find<OfflineMode>().isOffline.value) {
       return Column(children: [
         if (media.anime?.op?.isNotEmpty ?? false)
-          ThemeSongs(title: getString.openings, songs: media.anime!.op!),
+          ThemeSongs(title: getString.openings, anime: media.mainName, opening: true, songs: media.anime!.op!),
         if (media.anime?.ed?.isNotEmpty ?? false)
-          ThemeSongs(title: getString.endings, songs: media.anime!.ed!),
+          ThemeSongs(title: getString.endings, anime: media.mainName, opening: false, songs: media.anime!.ed!),
       ]);
     }
     return ThemesSection(

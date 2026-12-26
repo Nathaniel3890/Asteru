@@ -1,3 +1,4 @@
+import 'ThemeLinks.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -91,7 +92,8 @@ class _ThemesSectionState extends State<ThemesSection>
             ]),
           )
         else if (fallback.isNotEmpty)
-          ThemeSongs(title: title, songs: fallback),
+          ThemeSongs(title: title, songs: fallback, anime: widget.media.mainName,
+              opening: title == getString.openings),
       if (hasClips)
         Padding(
           padding: pad,
@@ -186,7 +188,18 @@ class _ThemesSectionState extends State<ThemesSection>
                   badge, const SizedBox(width: 10), Expanded(child: info),
                   if (!stackButtons) controls,
                 ]),
-                if (stackButtons) Align(alignment: Alignment.centerRight, child: controls),
+                Row(children: [
+                  ThemeLinks(track: ThemeTrack(
+                    anime: widget.media.mainName,
+                    title: theme.title,
+                    artist: theme.artists.join(', '),
+                    opening: theme.isOpening,
+                    number: state.label(theme),
+                  )),
+                  if (stackButtons) Expanded(child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal, reverse: true, child: controls,
+                  )),
+                ]),
               ]);
             }),
           ),

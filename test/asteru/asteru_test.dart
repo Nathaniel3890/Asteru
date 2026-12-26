@@ -1,3 +1,4 @@
+import 'package:dartotsu/Screen/Detail/Components/ThemeLinks.dart';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:dartotsu/Core/NotificationManager/AlertImage.dart';
@@ -19,6 +20,35 @@ import 'package:dartotsu/Screen/Detail/Components/ThemesState.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  const song = ThemeTrack(anime: 'Sky & Sea', title: 'Wave (波)', artist: 'A+B',
+      opening: true, number: 'OP2');
+  test('theme links encode titles, artist punctuation and opening number', () {
+    expect(song.search(ThemeService.apple).queryParameters['term'], 'Wave A+B');
+    expect(song.search(ThemeService.spotify).pathSegments.last, 'Wave A+B');
+    expect(song.search(ThemeService.youtube).queryParameters['search_query'],
+        'Sky & Sea Opening 2 Wave creditless');
+    const ending = ThemeTrack(anime: '青い空', title: '月', artist: '', opening: false, number: '3');
+    expect(ending.videoQuery, contains('青い空 Ending 3 月'));
+  });
+  test('direct themes require a matching artist and track', () {
+    expect(song.appleId({'results': [
+      {'kind': 'song', 'trackId': 1, 'trackName': 'Wave', 'artistName': 'Other'},
+      {'kind': 'song', 'trackId': 2, 'trackName': 'Wave (Remix)', 'artistName': 'A+B'},
+      {'kind': 'song', 'trackId': 3, 'trackName': 'Wave', 'artistName': 'A+B'},
+    ]}), 3);
+    expect(song.appleId(null), isNull);
+    expect(spotifyTrack('https://open.spotify.com/track/1234567890123456789012?si=test')?.query, '');
+    expect(spotifyTrack('https://example.org/track/1234567890123456789012'), isNull);
+    expect(spotifyTrack('https://open.spotify.com/album/1234567890123456789012'), isNull);
+  });
+  test('theme videos prefer the matching TV cut', () {
+    const length = Duration(seconds: 90);
+    expect(song.matchesCut('Sky & Sea | OP2 | Wave', length), isTrue);
+    expect(song.matchesCut('Sky & Sea | ED2 | Wave', length), isFalse);
+    expect(song.matchesCut('Sky & Sea | OP1 | Wave', length), isFalse);
+    expect(song.matchesCut('Sky & Sea | OP2 | Wave Cover', length), isFalse);
+    expect(song.matchesCut('Sky & Sea | OP2 | Wave', const Duration(minutes: 4)), isFalse);
+  });
   TestWidgetsFlutterBinding.ensureInitialized();
   test('headless alerts retain the right artwork for media and activity', () {
     final events = unreadAniList({

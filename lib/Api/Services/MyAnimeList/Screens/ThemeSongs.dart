@@ -1,3 +1,4 @@
+import '../../../../Screen/Detail/Components/ThemeLinks.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../Core/State/State.dart';
@@ -34,9 +35,11 @@ _Song _parse(String raw, int index) {
 class ThemeSongs extends StatelessWidget {
   final String title;
   final List<String> songs;
+  final String anime;
+  final bool opening;
   final _expanded = false.live;
 
-  ThemeSongs({super.key, required this.title, required this.songs});
+  ThemeSongs({super.key, required this.title, required this.songs, required this.anime, required this.opening});
 
   static const _limit = 4;
 
@@ -103,6 +106,13 @@ class ThemeSongs extends StatelessWidget {
                                     color: scheme.onSurfaceVariant,
                                   ),
                                 ),
+                              ThemeLinks(track: ThemeTrack(
+                                anime: anime,
+                                title: song.title,
+                                artist: song.artist ?? '',
+                                opening: opening,
+                                number: song.number ?? '',
+                              )),
                             ],
                           ),
                         ),
