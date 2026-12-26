@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+import 'package:dartotsu/Core/NotificationManager/AlertImage.dart';
 import 'package:dartotsu/Screen/Detail/Trailer/TrailerCatalog.dart';
 import 'package:dartotsu/Api/Updater/AppUpdater.dart';
 import 'dart:io';
@@ -16,6 +19,44 @@ import 'package:dartotsu/Screen/Detail/Components/ThemesState.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  test('headless alerts retain the right artwork for media and activity', () {
+    final events = unreadAniList({
+      'Viewer': {'unreadNotificationCount': 3},
+      'Page': {'notifications': [
+        {'__typename':'AiringNotification', 'id': 1, 'episode': 5,
+          'media': {'id': 2, 'coverImage': {'large': 'poster', 'medium': 'small'},
+                    'bannerImage': 'banner'}},
+        {'__typename':'RelatedMediaAdditionNotification', 'id': 2,
+          'media': {'id': 3, 'coverImage': {'medium': 'fallback'}}},
+        {'__typename':'ActivityReplyNotification', 'id': 3,
+          'user': {'avatar': {'large': 'profile'}}},
+      ]},
+    }, lookupAppLocalizations(const Locale('en')));
+    expect(events.map((n) => n.imageUrl), ['poster', 'fallback', 'profile']);
+    expect(events.first.bannerUrl, 'banner');
+    expect(events.last.bannerUrl, isNull);
+    expect(anilistUnreadQuery, contains('bannerImage'));
+  });
+  test('image decoding works without the foreground UI and caps bitmap size', () async {
+    final bytes = await File('assets/images/logo.png').readAsBytes();
+    final thumb = await resizeArtwork(bytes, 96);
+    expect(thumb, isNotNull);
+    final codec = await ui.instantiateImageCodec(thumb!);
+    final frame = await codec.getNextFrame();
+    expect(frame.image.width, 96);
+    expect(frame.image.height, 96);
+    frame.image.dispose();
+    codec.dispose();
+  });
+  test('missing, malformed and oversized artwork fall back to text', () async {
+    expect(allowedArtwork(Uri.parse('https://s4.anilist.co/file/avatar.jpg')), isTrue);
+    expect(allowedArtwork(Uri.parse('https://anilist.co.example.com/foo')), isFalse);
+    expect(await loadArtwork(null), isNull);
+    expect(await loadArtwork('http://s4.anilist.co/image.jpg'), isNull);
+    expect(await resizeArtwork(Uint8List.fromList([1, 2, 3]), 192), isNull);
+    expect(await resizeArtwork(Uint8List(4 * 1024 * 1024), 192), isNull);
+  });
   test('trailers use publication date, deduplicate and exclude unrelated videos', () {
     final clips = animePromos({
       'promo': [

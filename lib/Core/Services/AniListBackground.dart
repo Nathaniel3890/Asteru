@@ -102,8 +102,7 @@ class AniListBackground {
       final locale = AppLocalizations.supportedLocales.firstWhere(
           (l) => l.languageCode == code, orElse: () => const Locale('en'));
       final strings = lookupAppLocalizations(locale);
-      await deliver(manager, id, token, unreadAniList(data, strings), strings,
-          background: true);
+      await deliver(manager, id, token, unreadAniList(data, strings), strings);
     } finally {
       await PrefManager.dartotsuPreferences.close();
     }
@@ -130,8 +129,7 @@ class AniListBackground {
   // Both isolates claim IDs in one transaction. A timestamp alone can lose
   // distinct events arriving in the same second. Release claims on failure.
   static Future<void> deliver(NotificationManager manager, int account, String token,
-      List<ServiceNotification> alerts, AppLocalizations strings,
-      {bool background = false}) async {
+      List<ServiceNotification> alerts, AppLocalizations strings) async {
     if (alerts.isEmpty || !await manager.androidAllowed()) return;
     bool active() => token == PrefManager.alertSetting(AnilistPref.token) &&
         PrefManager.alertSetting(PrefName.activityAlerts);
@@ -157,6 +155,8 @@ class AniListBackground {
       if (!active()) return;
       if (claimed.length > 4) {
         await manager.show(
+          imageUrl: claimed.map((n) => n.imageUrl ?? n.bannerUrl).whereType<String>().firstOrNull,
+          stillActive: active,
           title: strings.notificationsNewCount(claimed.length),
           subtitle: 'AniList',
           body: claimed.take(4).map((n) => '• ${n.text}').join('\n'),
@@ -171,7 +171,10 @@ class AniListBackground {
           title: n.title ?? 'AniList',
           subtitle: 'AniList',
           body: n.detail ?? n.text,
-          imageUrl: background ? null : n.imageUrl,
+          imageUrl: n.imageUrl,
+          bannerUrl: n.bannerUrl,
+          mediaPreview: n.mediaId != null,
+          stillActive: active,
           id: int.tryParse(n.id)?.toSigned(32),
           aniList: true,
           payload: 'notif:${jsonEncode({

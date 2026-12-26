@@ -24,15 +24,15 @@ query ($page: Int, $reset: Boolean) {
   Page(page: $page, perPage: 30) {
     notifications(resetNotificationCount: $reset) {
       __typename
-      ... on AiringNotification { id type episode createdAt media { id type title { userPreferred } coverImage { large } } }
-      ... on RelatedMediaAdditionNotification { id type createdAt media { id type title { userPreferred } coverImage { large } } }
-      ... on FollowingNotification { id type userId context createdAt user { id name avatar { large } } }
-      ... on ActivityMessageNotification { id type userId activityId context createdAt user { id name avatar { large } } }
-      ... on ActivityMentionNotification { id type userId activityId context createdAt user { id name avatar { large } } }
-      ... on ActivityReplyNotification { id type userId activityId context createdAt user { id name avatar { large } } }
-      ... on ActivityReplySubscribedNotification { id type userId activityId context createdAt user { id name avatar { large } } }
-      ... on ActivityLikeNotification { id type userId activityId context createdAt user { id name avatar { large } } }
-      ... on ActivityReplyLikeNotification { id type userId activityId context createdAt user { id name avatar { large } } }
+      ... on AiringNotification { id type episode createdAt media { id type title { userPreferred } coverImage { large medium } bannerImage } }
+      ... on RelatedMediaAdditionNotification { id type createdAt media { id type title { userPreferred } coverImage { large medium } bannerImage } }
+      ... on FollowingNotification { id type userId context createdAt user { id name avatar { large medium } } }
+      ... on ActivityMessageNotification { id type userId activityId context createdAt user { id name avatar { large medium } } }
+      ... on ActivityMentionNotification { id type userId activityId context createdAt user { id name avatar { large medium } } }
+      ... on ActivityReplyNotification { id type userId activityId context createdAt user { id name avatar { large medium } } }
+      ... on ActivityReplySubscribedNotification { id type userId activityId context createdAt user { id name avatar { large medium } } }
+      ... on ActivityLikeNotification { id type userId activityId context createdAt user { id name avatar { large medium } } }
+      ... on ActivityReplyLikeNotification { id type userId activityId context createdAt user { id name avatar { large medium } } }
     }
   }
 }

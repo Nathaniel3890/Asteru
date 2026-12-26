@@ -89,6 +89,9 @@ class ActivityAlerts extends AppController {
     subtitle: service.name,
     body: n.detail ?? n.text,
     imageUrl: n.imageUrl,
+    aniList: service.id == 'anilist',
+    bannerUrl: n.bannerUrl,
+    mediaPreview: n.mediaId != null,
     payload: canOpenNotification(n)
         ? '$_payload${jsonEncode({'s': service.id, 'm': n.mediaId, 'u': n.userId, 'a': n.activityId, 'i': n.imageUrl, 't': n.title, 'k': n.mediaIsAnime})}'
         : null,

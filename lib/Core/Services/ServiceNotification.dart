@@ -13,6 +13,7 @@ class ServiceNotification {
   final String id;
   final String text;
   final String? imageUrl;
+  final String? bannerUrl;
   final DateTime createdAt;
   final String? mediaId;
   final String? userId;
@@ -27,6 +28,7 @@ class ServiceNotification {
     required this.id,
     required this.text,
     this.imageUrl,
+    this.bannerUrl,
     required this.createdAt,
     this.mediaId,
     this.userId,

@@ -1,3 +1,4 @@
+import 'AlertImage.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -153,38 +154,58 @@ class NotificationManager extends AppController {
     int? id,
     String? payload,
     bool aniList = false,
+    String? bannerUrl,
+    bool mediaPreview = false,
+    bool Function()? stillActive,
   }) async {
     if (!_ready) await initialize();
-    final image = await _fetch(imageUrl);
-    logger(
-      'Show "$title" · $body${subtitle == null ? '' : ' [$subtitle]'}'
-      '${image == null ? '' : ' +image'}',
-      tag: 'NOTIFICATION',
-    );
-    final android = AndroidNotificationDetails(
-      aniList ? 'asteru_anilist' : _channel.channelId,
-      aniList ? 'AniList' : _channel.channelName,
-      channelDescription: aniList ? 'New episodes and activity' : _channel.channelDescription,
-      importance: Importance.high,
-      priority: Priority.high,
-      subText: subtitle,
-      largeIcon: image == null ? null : FilePathAndroidBitmap(image),
-      styleInformation: BigTextStyleInformation(
-        body,
-        contentTitle: title,
-        summaryText: subtitle,
-      ),
-    );
+    final illustrated = Platform.isAndroid && aniList;
+    final image = illustrated ? null : await _fetch(imageUrl);
+    final art = illustrated ? await Future.wait([
+      loadArtwork(imageUrl, maxSide: mediaPreview ? 320 : 192),
+      loadArtwork(mediaPreview ? bannerUrl : null, maxSide: 560),
+    ]) : const <ByteArrayAndroidBitmap?>[null, null];
+    if (stillActive != null && !stillActive()) return;
+    final picture = mediaPreview ? (art[1] ?? art[0]) : null;
+    final alertId = id ?? ++_nextId;
+    AndroidNotificationDetails android({bool withArtwork = true}) =>
+        AndroidNotificationDetails(
+          aniList ? 'asteru_anilist' : _channel.channelId,
+          aniList ? 'AniList' : _channel.channelName,
+          channelDescription: aniList ? 'New episodes and activity' : _channel.channelDescription,
+          importance: Importance.high,
+          priority: Priority.high,
+          subText: subtitle,
+          largeIcon: !withArtwork ? null : image != null
+              ? FilePathAndroidBitmap(image) : art[0] ?? art[1],
+          styleInformation: withArtwork && picture != null
+              ? BigPictureStyleInformation(picture, contentTitle: title,
+                  summaryText: body, hideExpandedLargeIcon: true)
+              : BigTextStyleInformation(body, contentTitle: title, summaryText: subtitle),
+        );
+    if (illustrated) {
+      try {
+        await _plugin.show(id: alertId, title: title, body: body,
+            notificationDetails: NotificationDetails(android: android()), payload: payload);
+      } catch (_) {
+        if (art[0] == null && art[1] == null) rethrow;
+        if (stillActive != null && !stillActive()) return;
+        await _plugin.show(id: alertId, title: title, body: body,
+            notificationDetails: NotificationDetails(android: android(withArtwork: false)),
+            payload: payload);
+      }
+      return;
+    }
     final darwin = DarwinNotificationDetails(
       subtitle: subtitle,
       attachments: image == null ? null : [DarwinNotificationAttachment(image)],
     );
     await _plugin.show(
-      id: id ?? ++_nextId,
+      id: alertId,
       title: title,
       body: body,
       notificationDetails: NotificationDetails(
-        android: android,
+        android: android(),
         iOS: darwin,
         macOS: darwin,
         linux: LinuxNotificationDetails(

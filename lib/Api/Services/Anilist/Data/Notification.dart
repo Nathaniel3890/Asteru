@@ -14,10 +14,15 @@ ServiceNotification? parseAnilistNotification(Map<String, dynamic> json,
   String title(Map<String, dynamic>? media) =>
       (media?['title'] as Map?)?['userPreferred'] as String? ??
       strings.notificationATitle;
-  String? cover(Map<String, dynamic>? media) =>
-      (media?['coverImage'] as Map?)?['large'] as String?;
-  String? avatar(Map<String, dynamic>? user) =>
-      (user?['avatar'] as Map?)?['large'] as String?;
+  String? artwork(Object? source) {
+    if (source is Map) {
+      for (final size in ['large', 'medium']) {
+        final url = source[size];
+        if (url is String && url.trim().isNotEmpty) return url.trim();
+      }
+    }
+    return null;
+  }
 
   bool? isAnime(Map<String, dynamic>? media) {
     final kind = media?['type'] as String?;
@@ -33,7 +38,8 @@ ServiceNotification? parseAnilistNotification(Map<String, dynamic> json,
       return ServiceNotification(
         id: '$id',
         text: strings.notificationAired('$episode', title(media)),
-        imageUrl: cover(media),
+        imageUrl: artwork(media?['coverImage']),
+        bannerUrl: media?['bannerImage'] as String?,
         createdAt: createdAt,
         mediaId: (media?['id'] as num?)?.toInt().toString(),
         kind: NotificationKind.airing,
@@ -45,7 +51,8 @@ ServiceNotification? parseAnilistNotification(Map<String, dynamic> json,
       return ServiceNotification(
         id: '$id',
         text: strings.notificationAdded(title(media)),
-        imageUrl: cover(media),
+        imageUrl: artwork(media?['coverImage']),
+        bannerUrl: media?['bannerImage'] as String?,
         createdAt: createdAt,
         mediaId: (media?['id'] as num?)?.toInt().toString(),
         kind: NotificationKind.media,
@@ -65,7 +72,7 @@ ServiceNotification? parseAnilistNotification(Map<String, dynamic> json,
       return ServiceNotification(
         id: '$id',
         text: '$name $context'.trim(),
-        imageUrl: avatar(user),
+        imageUrl: artwork(user?['avatar']),
         createdAt: createdAt,
         userId:
             (json['userId'] as num?)?.toInt().toString() ??

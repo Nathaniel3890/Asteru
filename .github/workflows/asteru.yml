@@ -44,6 +44,7 @@ jobs:
             lib/Api/Updater/AppUpdater.dart lib/Screen/Settings/Categories/UpdateSettings.dart \
             lib/Api/Services/Anilist/Data/Notification.dart \
             lib/Api/Services/Anilist/Queries/GetSocialData.dart \
+            lib/Core/NotificationManager/AlertImage.dart lib/Core/Services/ServiceNotification.dart \
             lib/Core/NotificationManager/NotificationManager.dart \
             lib/Core/Preferences/PrefManager.dart \
             lib/Core/Preferences/Preferences.dart \
