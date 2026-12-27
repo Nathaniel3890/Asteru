@@ -192,6 +192,7 @@ class _ThemesSectionState extends State<ThemesSection>
                   ThemeLinks(track: ThemeTrack(
                     anime: widget.media.mainName,
                     title: theme.title,
+                    appleResourceId: theme.appleResourceId,
                     artist: theme.artists.join(', '),
                     opening: theme.isOpening,
                     number: state.label(theme),

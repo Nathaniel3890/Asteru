@@ -47,6 +47,7 @@ class AnimeTheme {
   final String slug;
   final String title;
   final List<String> artists;
+  final int? appleResourceId;
   final List<ThemeEntry> entries;
 
   const AnimeTheme({
@@ -54,6 +55,7 @@ class AnimeTheme {
     required this.slug,
     required this.title,
     this.artists = const [],
+    this.appleResourceId,
     this.entries = const [],
   });
 
@@ -101,6 +103,19 @@ class AnimeThemesResult {
   String get page => 'https://animethemes.moe/anime/$slug';
 }
 
+int? _appleId(Object? resources) {
+  if (resources is! List) return null;
+  for (final row in resources.whereType<Map>()) {
+    final link = Uri.tryParse(row['link']?.toString() ?? '');
+    if (link == null || link.scheme != 'https' || link.host != 'music.apple.com') continue;
+    final path = link.pathSegments;
+    if (path.length < 3 || !const {'album', 'song'}.contains(path[1])) continue;
+    final id = int.tryParse(link.queryParameters['i'] ?? path.last);
+    if (id != null && id > 0) return id;
+  }
+  return null;
+}
+
 AnimeThemesResult? parseAnimeThemes(Map<String, dynamic> json) {
   final list = json['anime'];
   if (list is! List || list.isEmpty) return null;
@@ -143,6 +158,7 @@ AnimeThemesResult? parseAnimeThemes(Map<String, dynamic> json) {
         type: '${t['type'] ?? ''}',
         slug: '${t['slug'] ?? ''}',
         title: '${song['title'] ?? ''}',
+        appleResourceId: _appleId(song['resources']),
         artists: [
           for (final a in (song['artists'] as List? ?? const []))
             if (a is Map && a['name'] is String) a['name'] as String,
@@ -192,10 +208,15 @@ class AnimeThemes {
       'filter[external_id]': '$id',
       'include':
           'animethemes.animethemeentries.videos.audio,'
-          'animethemes.song.artists',
+          'animethemes.song.artists,animethemes.song.resources',
     };
     final net = find<NetworkManager>();
     var res = await net.get('https://api.animethemes.moe/anime', query: query);
+    if (res.statusCode == 400 || res.statusCode == 422) {
+      // Older AnimeThemes deployments may not allow nested resources.
+      query['include'] = 'animethemes.animethemeentries.videos.audio,animethemes.song.artists';
+      res = await net.get('https://api.animethemes.moe/anime', query: query);
+    }
     for (
       var attempt = 1;
       attempt <= 2 && _transient(res.statusCode);

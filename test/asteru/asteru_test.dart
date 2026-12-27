@@ -1,3 +1,4 @@
+import 'package:dartotsu/Screen/Detail/Components/AppleCatalog.dart';
 import 'package:dartotsu/Core/NotificationManager/NotificationManager.dart';
 import 'package:dartotsu/Core/Services/ServiceNotification.dart';
 import 'package:flutter/material.dart' as material;
@@ -34,6 +35,17 @@ class _RecordingManager extends Fake implements NotificationManager {
     cards.add((id, body, imageUrl, bannerUrl,
         jsonDecode(payload!.substring('notif:'.length))['m']));
   }
+}
+
+class _AmbiguousTrack extends ThemeTrack {
+  const _AmbiguousTrack() : super(anime: 'Show', title: 'Sky', artist: 'Artist',
+      opening: true, number: 'OP1');
+
+  @override
+  Future<AppleResults> appleSongs({String? manual}) async => AppleResults(null, [
+    AppleSong(2, 'Other recording', 'Performer', 'Single',
+        Uri.parse('https://music.apple.com/us/album/test/1?i=2')),
+  ]);
 }
 
 void main() {
@@ -107,13 +119,106 @@ void main() {
     const ending = ThemeTrack(anime: '青い空', title: '月', artist: '', opening: false, number: '3');
     expect(ending.videoQuery, contains('青い空 Ending 3 月'));
   });
-  test('direct themes require a matching artist and track', () {
-    expect(song.appleId({'results': [
-      {'kind': 'song', 'trackId': 1, 'trackName': 'Wave', 'artistName': 'Other'},
-      {'kind': 'song', 'trackId': 2, 'trackName': 'Wave (Remix)', 'artistName': 'A+B'},
-      {'kind': 'song', 'trackId': 3, 'trackName': 'Wave', 'artistName': 'A+B'},
-    ]}), 3);
-    expect(song.appleId(null), isNull);
+  Map<String, dynamic> catalogRow(int id, String name, String singer) => {
+    'kind': 'song', 'trackId': id, 'trackName': name, 'artistName': singer,
+    'collectionId': 123, 'trackViewUrl': 'https://music.apple.com/us/album/test-album/123?i=$id&uo=4',
+  };
+
+  test('Apple preserves the album slug and selected song, rejecting covers and remixes', () async {
+    final results = await findAppleSongs(title: song.title, artist: song.artist,
+        query: song.query, request: (uri) async {
+      expect(uri.queryParameters['term'], 'Wave A+B');
+      return {'results': [
+        catalogRow(1, 'Wave', 'Other'),
+        catalogRow(2, 'Wave (Remix)', 'A+B'),
+        catalogRow(3, 'Wave', 'A+B'),
+      ]};
+    });
+    expect(results.match!.link.toString(), 'https://music.apple.com/us/album/test-album/123?i=3');
+  });
+
+  test('Apple never forwards an unrelated host, album only or wrong song ID', () {
+    final row = catalogRow(4, 'Wave', 'A+B');
+    for (final url in [
+      'https://music.apple.com.evil.example/us/album/name/123?i=4',
+      'https://music.apple.com/us/album/name/123?i=2',
+      'https://music.apple.com/us/album/name/123',
+    ]) {
+      row['trackViewUrl'] = url;
+      expect(AppleSong.parse(row)?.link.toString(), 'https://music.apple.com/us/album/123?i=4');
+    }
+    row.remove('collectionId');
+    expect(AppleSong.parse(row), isNull);
+    expect(AppleSong.parse({'kind': 'song', 'trackId': 123}), isNull);
+  });
+
+  test('the four localized themes resolve to specific US recordings', () async {
+    for (final (name, artist, id) in [
+      ('Saku (咲く)', 'Cidergirl (サイダーガール)', '6806963628'),
+      ('Doko ni mo Ikenai Mama (どこにもいけないまま)', 'aruma', '6815485144'),
+      ('Sugar Salt (シュガーソルト)', 'Masayoshi Ooishi', '6810886177'),
+      ('Hatsukoi Reply (初恋リプライ)', 'HoneyWorks feat. Sara Hoshikawa', '6810162494'),
+    ]) {
+      final track = ThemeTrack(anime: '', title: name, artist: artist, opening: false, number: '1');
+      final link = await track.resolve(ThemeService.apple);
+      expect(link?.host, 'music.apple.com');
+      expect(link?.path, startsWith('/us/album/'));
+      expect(link?.queryParameters['i'], id);
+    }
+  });
+
+  test('only choose a confirmed song, otherwise return choices or an error', () async {
+    final results = await findAppleSongs(title: 'Saku', artist: 'Other', query: 'Saku Other',
+      request: (_) async => {'results': [catalogRow(8, 'Saku', 'Cover band')]});
+    expect(results.match, isNull);
+    expect(results.songs.single.id, 8);
+    final manual = await findAppleSongs(title: 'Saku', artist: 'Cidergirl', query: 'Saku Cidergirl',
+      manual: 'test', request: (_) async => {'results': [catalogRow(9, 'Saku', 'Cidergirl')]});
+    expect(manual.match, isNull);
+    expect(manual.songs.single.id, 9);
+    final failed = await findAppleSongs(title: 'unavailable', artist: '', query: 'test',
+      request: (_) async => throw const SocketException('offline'));
+    expect(failed.failed, isTrue);
+    expect(failed.match, isNull);
+  });
+
+  test('localized names and linked album metadata still select a single track', () async {
+    final result = await findAppleSongs(title: 'Sky (空)', artist: 'Star (星)', query: 'Sky Star',
+      resourceId: 123, request: (uri) async {
+        expect(uri.path, '/lookup');
+        return {'results': [catalogRow(11, 'Moon', 'Star'), catalogRow(12, '空', '星')]};
+      });
+    expect(result.match?.id, 12);
+  });
+
+  test('translated tracks require a matching US catalog ID', () async {
+    final result = await findAppleSongs(title: 'Sky (空)', artist: 'Star (星)', query: 'Sky Star',
+        request: (uri) async {
+      if (uri.queryParameters['country'] == 'JP') {
+        return {'results': [catalogRow(15, '空', '星')]};
+      }
+      if (uri.path == '/lookup') {
+        expect(uri.queryParameters['id'], '15');
+        return {'results': [catalogRow(20, 'Wrong', 'Wrong'), catalogRow(15, 'Firmament', 'Star')]};
+      }
+      return {'results': []};
+    });
+    expect(result.match?.title, 'Firmament');
+  });
+
+  testWidgets('uncertain Apple matches stay in Asteru with copy and browser actions', (tester) async {
+    await tester.pumpWidget(const material.MaterialApp(
+      home: material.Scaffold(body: ThemeLinks(track: _AmbiguousTrack())),
+    ));
+    await tester.tap(find.text('Open in'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Apple Music'));
+    await tester.pumpAndSettle();
+    expect(find.text('Other recording'), findsOneWidget);
+    expect(find.byTooltip('Copy song link'), findsOneWidget);
+    expect(find.byTooltip('Open song in browser'), findsOneWidget);
+  });
+  test('Spotify uses only a valid track URL', () {
     expect(spotifyTrack('https://open.spotify.com/track/1234567890123456789012?si=test')?.query, '');
     expect(spotifyTrack('https://example.org/track/1234567890123456789012'), isNull);
     expect(spotifyTrack('https://open.spotify.com/album/1234567890123456789012'), isNull);
@@ -276,13 +381,15 @@ void main() {
       'anime': [
         {'animethemes': [
           {'type': 'ED', 'slug': 'ED1', 'song': {'title': 'Outro'}},
-          {'type': 'OP', 'slug': 'OP1', 'song': {'title': 'Intro'},
+          {'type': 'OP', 'slug': 'OP1', 'song': {'title': 'Intro',
+             'resources': [{'link': 'https://music.apple.com/jp/album/123'}]},
            'animethemeentries': [{'episodes': '1-8', 'videos': []}]},
         ]},
       ],
     });
     expect(result!.themes.map((e) => e.title), ['Intro', 'Outro']);
     expect(result.themes.first.best, isNull);
+    expect(result.themes.first.appleResourceId, 123);
     expect(result.themes.first.episodes, '1-8');
     expect(songText([{'text': ' Song '}, null, '', 'Song', 'Next']), ['Song', 'Next']);
   });

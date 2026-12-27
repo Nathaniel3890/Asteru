@@ -1,3 +1,5 @@
+import 'AppleCatalog.dart';
+import '../../../Utils/Functions/CopyToClip.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -16,6 +18,7 @@ String _plain(String s) => s.toLowerCase()
 String _short(String s) => s.replaceFirst(RegExp(r'\s+[（(][^()（）]+[）)]$'), '').trim();
 
 class ThemeTrack {
+  final int? appleResourceId;
   final String anime;
   final String title;
   final String artist;
@@ -23,7 +26,7 @@ class ThemeTrack {
   final String number;
 
   const ThemeTrack({required this.anime, required this.title, required this.artist,
-      required this.opening, required this.number});
+      required this.opening, required this.number, this.appleResourceId});
 
   String get kind => opening ? 'Opening' : 'Ending';
   String get index => RegExp(r'\d+').firstMatch(number)?.group(0) ?? '';
@@ -43,19 +46,10 @@ class ThemeTrack {
     ThemeService.youtube => Uri.https('www.youtube.com', '/results', {'search_query': videoQuery}),
   };
 
-  int? appleId(Object? data) {
-    final rows = data is Map ? data['results'] : null;
-    final song = _plain(_short(title));
-    final singer = _plain(_short(artist));
-    if (rows is! List || song.isEmpty || singer.isEmpty) return null;
-    for (final row in rows.whereType<Map>()) {
-      final id = row['trackId'];
-      if (id is int && id > 0 && row['kind'] == 'song' &&
-          _plain('${row['trackName']}') == song &&
-          _plain('${row['artistName']}') == singer) return id;
-    }
-    return null;
-  }
+  Future<AppleResults> appleSongs({String? manual}) => findAppleSongs(
+    title: title, artist: artist, query: query, resourceId: appleResourceId,
+    manual: manual, request: _catalog,
+  );
 
   bool matchesCut(String candidate, Duration? length) {
     if (length == null || length.inSeconds < 30 || length.inSeconds > 155) return false;
@@ -95,12 +89,8 @@ class ThemeTrack {
       }
     }
     if (title.trim().isEmpty || artist.trim().isEmpty) return null;
-    final id = appleId(await _catalog(Uri.https('itunes.apple.com', '/search', {
-      'term': query, 'entity': 'song', 'country': 'US', 'limit': '12',
-    })));
-    if (id == null) return null;
-    final apple = Uri.https('music.apple.com', '/us/song/$id');
-    if (service == ThemeService.apple) return apple;
+    final apple = (await appleSongs()).match?.link;
+    if (apple == null || service == ThemeService.apple) return apple;
     final mapping = await _catalog(Uri.https('api.song.link', '/v1-alpha.1/links',
         {'url': apple.toString(), 'userCountry': 'US'}));
     return spotifyTrack(mapping['linksByPlatform']?['spotify']?['url']);
@@ -146,9 +136,109 @@ class _Services extends StatefulWidget {
 
 class _ServicesState extends State<_Services> {
   ThemeService? busy;
+  AppleResults? results;
+  late final TextEditingController searchText;
+
+  @override
+  void initState() {
+    super.initState();
+    searchText = TextEditingController(text: widget.track.query);
+  }
+
+  @override
+  void dispose() {
+    searchText.dispose();
+    super.dispose();
+  }
+
+  Future<void> openApple(Uri link, {bool browser = false}) async {
+    for (final mode in [
+      if (!browser) LaunchMode.externalApplication,
+      LaunchMode.inAppBrowserView,
+    ]) {
+      try {
+        if (await launchUrl(link, mode: mode)) return;
+      } catch (_) {}
+      if (!mounted) return;
+    }
+    snackString('Couldn’t open Apple Music. Try copying the song link.');
+  }
+
+  Future<void> lookupApple({bool autoOpen = false}) async {
+    if (busy != null) return;
+    final term = searchText.text.trim();
+    if (!autoOpen && term.isEmpty) return;
+    FocusScope.of(context).unfocus();
+    setState(() => busy = ThemeService.apple);
+    final found = await widget.track.appleSongs(manual: autoOpen ? null : term)
+        .timeout(const Duration(seconds: 8),
+            onTimeout: () => const AppleResults(null, [], failed: true));
+    if (!mounted) return;
+    setState(() {
+      busy = null;
+      results = found;
+    });
+    // Keep the link available on return, even when Android reports a
+    // successful launch but Apple Music only displays its home tab.
+    final match = found.match;
+    if (autoOpen && match != null) await openApple(match.link);
+  }
+
+  Widget applePanel(AppleResults found) {
+    return SafeArea(child: SingleChildScrollView(child: Padding(
+      padding: EdgeInsets.fromLTRB(12, 0, 12, 16 + MediaQuery.viewInsetsOf(context).bottom),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Row(children: [
+          BackButton(onPressed: busy == null ? () => setState(() => results = null) : () {}),
+          Text('Apple Music', style: Theme.of(context).textTheme.titleLarge),
+        ]),
+        Padding(padding: const EdgeInsets.symmetric(vertical: 10), child: TextField(
+          controller: searchText,
+          textInputAction: TextInputAction.search,
+          onSubmitted: (_) => lookupApple(),
+          decoration: InputDecoration(
+            labelText: 'Search songs and artists',
+            suffixIcon: IconButton(tooltip: 'Search songs', icon: const Icon(Icons.search),
+                onPressed: busy == null ? () => lookupApple() : null),
+          ),
+        )),
+        if (busy != null)
+          const LinearProgressIndicator()
+        else if (found.songs.isEmpty)
+          Text(found.failed ? 'Apple Music couldn’t load. Try again or search in the browser.'
+              : 'No songs found. Try another title or artist.')
+        else if (found.match == null)
+          const Text('Choose a recording to open in Apple Music.'),
+        if (busy == null)
+          for (final song in found.songs)
+            ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+              title: Text(song.title),
+              subtitle: Text([song.artist, if (song.album.isNotEmpty) song.album].join(' · ')),
+              onTap: () => openApple(song.link),
+              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                IconButton(tooltip: 'Open song in browser', icon: const Icon(Icons.open_in_browser),
+                    onPressed: () => openApple(song.link, browser: true)),
+                IconButton(tooltip: 'Copy song link', icon: const Icon(Icons.copy_rounded),
+                    onPressed: () => copyToClipboard(song.link.toString())),
+              ]),
+            ),
+        TextButton.icon(
+          icon: const Icon(Icons.public),
+          label: const Text('Search Apple Music in browser'),
+          onPressed: () => openApple(Uri.https('music.apple.com', '/us/search',
+              {'term': searchText.text.trim()}), browser: true),
+        ),
+      ]),
+    )));
+  }
 
   Future<void> open(ThemeService service, {bool searchOnly = false}) async {
     if (busy != null) return;
+    if (service == ThemeService.apple) {
+      await lookupApple(autoOpen: !searchOnly);
+      return;
+    }
     setState(() => busy = service);
     final search = widget.track.search(service);
     Uri? match;
@@ -175,6 +265,8 @@ class _ServicesState extends State<_Services> {
 
   @override
   Widget build(BuildContext context) {
+    final found = results;
+    if (found != null) return applePanel(found);
     final t = widget.track;
     return SafeArea(child: SingleChildScrollView(child: Padding(
       padding: const EdgeInsets.fromLTRB(8, 0, 8, 16),
@@ -205,7 +297,7 @@ class _ServicesState extends State<_Services> {
                         ? () => open(service, searchOnly: true) : null),
           ),
         const Padding(padding: EdgeInsets.all(14),
-          child: Text('If a match isn’t available, the service opens search results.')),
+          child: Text('Tap the search icon to choose a different recording.')),
       ]),
     )));
   }
