@@ -6,15 +6,22 @@ An Android preview based on [Dartotsu 1.2.2](https://github.com/aayush2622/Darto
 
 ### Install Asteru
 
-**[Asteru 0.3.6 for Android (ARM64 APK)](https://github.com/Nathaniel3890/Asteru/releases/download/v0.3.6/Asteru-0.3.6-arm64.apk)** · [Release notes and checksum](https://github.com/Nathaniel3890/Asteru/releases/tag/v0.3.6)
+**[Asteru 0.3.7 for Android (ARM64 APK)](https://github.com/Nathaniel3890/Asteru/releases/download/v0.3.7/Asteru-0.3.7-arm64.apk)** · [Release notes and checksum](https://github.com/Nathaniel3890/Asteru/releases/tag/v0.3.7)
 
 **Already on 0.3.0 or newer?** Install future stable updates directly over Asteru. Android asks you to confirm installation. Settings, accounts and app data stay in place. Read release notes in **Settings → About → What's new** or select **Check now** for the latest update. Automatic checks run on launch and when returning after four hours.
 
 **Moving from 0.2.1 or earlier?** The stable package `dev.nathaniel3890.asteru.stable` installs alongside the preview. Open **Settings → General → Backup and restore → Back up** in the preview. Save the file outside the app. Install the new APK and restore your preferences from the same menu. Sign in again, check your data and save any downloaded media separately before removing the old preview.
 
+### New in 0.3.7
+
+- **Themes** · Asteru starts looking up songs when you open an anime. Recent titles can show saved song names while video details load. Find Opening and Ending above Reviews. Tap the note to open Apple Music, Spotify, YouTube, in-app audio or alternate versions when available. Tap play to watch the clip.
+- **Automatic episode details** · Descriptions appear as providers respond, even while the app is looking up other IDs. Auto respects your enabled sources and their priority. Episodes can match season or series numbering.
+- **Smoother browsing** · The default AniList feed loads the first two rows before the rest. Background updates wait while you scroll. The Info tab defers extra sections until the opening animation settles.
+- **From [Dartotsu alpha e25f791](https://github.com/aayush2622/Dartotsu/tree/e25f7917b40f2b5aaf54272b6ea81e6037c3252d)** · First title lookup fixes, safer video preview cleanup, AniList rankings and external links.
+
 ### New in 0.3.6
 
-- **Earlier results** · Auto loads the first two AniList feed rows and the remaining rows in parallel. Explicit One big and Split preferences are preserved. On Info, available stats and details appear as the rest loads.
+- **Earlier results** · Auto splits AniList feeds into two requests. Explicit One big and Split preferences are preserved. On Info, available stats and details appear as the rest loads.
 - **Fewer waits** · Identical AniList reads share a request. Browse and media search can reuse results for 45 seconds. Pull to refresh a feed at any time. Edits and account changes clear temporary results.
 - **Lists and calendar** · Favorites load in parallel with list entries. Two calendar pages now share a request. Feed snapshots are stored separately for each AniList account.
 
