@@ -52,6 +52,35 @@ void main() {
     ]);
   });
 
+  test('only adjacent episodes and same-user same-kind likes combine', () async {
+    Map<String, dynamic> episode(int id, int media, int number) => {
+      '__typename': 'AiringNotification', 'id': id, 'episode': number,
+      'media': {'id': media, 'coverImage': {'large': 'show$media'}},
+    };
+    Map<String, dynamic> like(int id, int user, {bool reply = false}) => {
+      '__typename': reply ? 'ActivityReplyLikeNotification' : 'ActivityLikeNotification',
+      'id': id, 'userId': user, 'activityId': id + 100, 'createdAt': id,
+      'user': {'avatar': {'large': 'person$user'}},
+    };
+    final alerts = unreadAniList({
+      'Viewer': {'unreadNotificationCount': 8},
+      'Page': {'notifications': [
+        like(8, 7), episode(7, 1, 6), like(6, 8), episode(5, 1, 4),
+        like(4, 7, reply: true), episode(3, 2, 5), like(2, 7), episode(1, 1, 3),
+      ]},
+    }, lookupAppLocalizations(const Locale('en')));
+    final cards = notificationCards(alerts);
+    expect(cards.length, 6);
+    expect(cards.last.first.activityId, '108');
+    expect(cardBody(cards.last), 'Liked 2 of your activities');
+    final manager = _RecordingManager();
+    final pending = alerts.map((n) => n.id).toSet();
+    await AniListBackground.postClaimed(manager, alerts, pending, () => true);
+    expect(pending, isEmpty);
+    expect(manager.cards.map((c) => c.$1), unorderedEquals([8, 7, 6, 5, 4, 3]));
+    expect(manager.cards, contains((5, 'Episodes 3–4 aired', 'show1', null, '1')));
+    expect(manager.cards.last.$3, 'person7');
+  });
   const song = ThemeTrack(anime: 'Sky & Sea', title: 'Wave (波)', artist: 'A+B',
       opening: true, number: 'OP2');
   for (final dark in [false, true]) {
@@ -61,7 +90,7 @@ void main() {
         theme: theme.copyWith(bottomSheetTheme: theme.bottomSheetTheme.copyWith(
           modalBackgroundColor: material.Colors.transparent,
         )),
-        home: const material.Scaffold(body: ThemeLinks(song)),
+        home: const material.Scaffold(body: ThemeLinks(track: song)),
       ));
       await tester.tap(find.text('Open in'));
       await tester.pumpAndSettle();

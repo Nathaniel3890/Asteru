@@ -56,6 +56,59 @@ List<ServiceNotification> newAlerts(List<ServiceNotification> items,
   ];
 }
 
+// Group only new events in this poll. Never infer identity from display names
+// or artwork, which may be missing or shared by unrelated events.
+List<List<ServiceNotification>> notificationCards(List<ServiceNotification> events) {
+  final cards = <List<ServiceNotification>>[];
+  final shows = <String, List<ServiceNotification>>{};
+  final likes = <(String, bool), List<ServiceNotification>>{};
+  for (final event in events) {
+    final media = event.mediaId;
+    final user = event.userId;
+    if (event.kind == NotificationKind.airing && media != null &&
+        media.isNotEmpty && event.episode != null) {
+      (shows[media] ??= []).add(event);
+    } else if (event.kind == NotificationKind.like && user != null && user.isNotEmpty) {
+      (likes[(user, event.replyLike)] ??= []).add(event);
+    } else {
+      cards.add([event]);
+    }
+  }
+  cards.addAll(likes.values);
+  for (final episodes in shows.values) {
+    episodes.sort((a, b) => a.episode!.compareTo(b.episode!));
+    var run = <ServiceNotification>[];
+    for (final event in episodes) {
+      if (run.isEmpty || event.episode != run.last.episode! + 1) {
+        run = [];
+        cards.add(run);
+      }
+      run.add(event);
+    }
+  }
+  // Use the newest event for the tap target. Preserve feed order for ties.
+  final order = {for (var i = 0; i < events.length; i++) events[i].id: i};
+  int newest(ServiceNotification a, ServiceNotification b) {
+    final time = b.createdAt.compareTo(a.createdAt);
+    return time != 0 ? time : order[a.id]!.compareTo(order[b.id]!);
+  }
+  for (final card in cards) {
+    card.sort(newest);
+  }
+  return cards..sort((a, b) => newest(b.first, a.first));
+}
+
+String cardBody(List<ServiceNotification> card) {
+  final n = card.first;
+  if (card.length == 1) return n.detail ?? n.text;
+  if (n.kind == NotificationKind.airing) {
+    final numbers = card.map((event) => event.episode!).toList()..sort();
+    return 'Episodes ${numbers.first}–${numbers.last} aired';
+  }
+  return n.replyLike ? 'Liked ${card.length} of your replies' :
+      'Liked ${card.length} of your activities';
+}
+
 class AniListBackground {
   static Future<void> _tail = Future<void>.value();
   static bool _initialized = false;
@@ -162,14 +215,15 @@ class AniListBackground {
 
   static Future<void> postClaimed(NotificationManager manager,
       List<ServiceNotification> claimed, Set<String> pending, bool Function() active) async {
-    for (final n in claimed.reversed) {
+    for (final card in notificationCards(claimed)) {
+      final n = card.first;
       if (!active()) return;
       await manager.show(
         title: n.title ?? 'AniList',
         subtitle: 'AniList',
-        body: n.detail ?? n.text,
-        imageUrl: n.imageUrl,
-        bannerUrl: n.bannerUrl,
+        body: cardBody(card),
+        imageUrl: card.map((e) => e.imageUrl).whereType<String>().firstOrNull,
+        bannerUrl: card.map((e) => e.bannerUrl).whereType<String>().firstOrNull,
         mediaPreview: n.mediaId != null,
         stillActive: active,
         id: int.tryParse(n.id)?.toSigned(32),
@@ -179,7 +233,7 @@ class AniListBackground {
           'i': n.imageUrl, 't': n.title, 'k': n.mediaIsAnime,
         })}',
       );
-      pending.remove(n.id);
+      pending.removeAll(card.map((e) => e.id));
     }
   }
 }

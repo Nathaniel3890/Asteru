@@ -15,6 +15,8 @@ class ServiceNotification {
   final String? imageUrl;
   final String? bannerUrl;
   final DateTime createdAt;
+  final int? episode;
+  final bool replyLike;
   final String? mediaId;
   final String? userId;
   final String? activityId;
@@ -30,6 +32,8 @@ class ServiceNotification {
     this.imageUrl,
     this.bannerUrl,
     required this.createdAt,
+    this.episode,
+    this.replyLike = false,
     this.mediaId,
     this.userId,
     this.activityId,
