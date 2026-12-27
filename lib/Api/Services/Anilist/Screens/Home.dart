@@ -14,7 +14,7 @@ class AnilistHomeView extends HomeScreenView {
     if (!anilistAuth.isLoggedIn) return super.screenStream();
     return sectionWidgets(
       anilistAuth.queries.homeJobs(),
-      parallel: AnilistPref.queryLoadMode.value == QueryLoadMode.sequential,
+      parallel: AnilistPref.queryLoadMode.value != QueryLoadMode.stacked,
       build: ScreenWidget.media,
     );
   }

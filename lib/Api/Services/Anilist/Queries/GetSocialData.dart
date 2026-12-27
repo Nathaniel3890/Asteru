@@ -36,7 +36,7 @@ extension on AnilistQueries {
   Future<SocialProfile?> _socialBundle({String? id, String? name}) async {
     final userId = id != null ? int.tryParse(id) : await _userIdByName(name!);
     if (userId == null) return null;
-    if (AnilistPref.queryLoadMode.value != QueryLoadMode.stacked) {
+    if (AnilistPref.queryLoadMode.value == QueryLoadMode.sequential) {
       final user = await _socialProfile(id: '$userId');
       if (user == null) return null;
       Future<T?> soft<T>(Future<T> Function() run) async {

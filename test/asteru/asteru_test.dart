@@ -1,3 +1,4 @@
+import 'loading.dart';
 import 'package:dartotsu/Screen/Detail/Components/AppleCatalog.dart';
 import 'package:dartotsu/Core/NotificationManager/NotificationManager.dart';
 import 'package:dartotsu/Core/Services/ServiceNotification.dart';
@@ -49,6 +50,7 @@ class _AmbiguousTrack extends ThemeTrack {
 }
 
 void main() {
+  group("Loading", loadingTests);
   test('six simultaneous alerts retain separate images and destinations', () async {
     final manager = _RecordingManager();
     final alerts = [

@@ -20,9 +20,8 @@ extension on AnilistQueries {
     final hidden = <String, Media>{};
 
     SectionJob job(List<String> wanted) => () async {
-      final gql = wanted
-          .expand((s) => _homeFragments(s, id, plannedSort)!)
-          .join('\n');
+      final gql = homeSelection(wanted, id, plannedSort,
+          excludeList: AnilistPref.excludeListActive);
       final chunk = await _parseSections('{$gql}', wanted);
 
       for (final media in chunk.remove(kHiddenMediaTitle) ?? const <Media>[]) {
@@ -41,12 +40,9 @@ extension on AnilistQueries {
       return chunk;
     };
 
-    if (AnilistPref.queryLoadMode.value == QueryLoadMode.stacked) {
-      return [job(sections), ?sequel];
-    }
     return [
-      for (var i = 0; i < sections.length; i += 2)
-        job(sections.sublist(i, min(i + 2, sections.length))),
+      for (final batch in feedBatches(sections, AnilistPref.queryLoadMode.value))
+        job(batch),
       ?sequel,
     ];
   }
@@ -63,6 +59,20 @@ extension on AnilistQueries {
     'continueAnime': anilistContinueOrder.read(anime: true),
     'continueManga': anilistContinueOrder.read(anime: false),
   });
+}
+
+String homeSelection(List<String> wanted, int id, String sort, {required bool excludeList}) {
+  final parts = <String>[];
+  for (final section in wanted) {
+    for (final field in _homeFragments(section, id, sort)!) {
+      if (field.startsWith('recommendedAnime:') &&
+          (excludeList || wanted.contains('Planned Anime'))) continue;
+      if (field.startsWith('recommendedManga:') &&
+          (excludeList || wanted.contains('Planned Manga'))) continue;
+      parts.add(field);
+    }
+  }
+  return parts.join('\n');
 }
 
 String _plannedSort(({String rowOrder, String titleLanguage}) prefs) =>
@@ -215,10 +225,10 @@ List<Media> _recommended(Map<String, dynamic> data, {bool newOnly = false}) {
   if (!newOnly) {
     for (final media in [
       ...anilistCollectionMedia(
-        data['recommendedAnime'] as Map<String, dynamic>?,
+        (data['recommendedAnime'] ?? data['plannedAnime']) as Map<String, dynamic>?,
       ),
       ...anilistCollectionMedia(
-        data['recommendedManga'] as Map<String, dynamic>?,
+        (data['recommendedManga'] ?? data['plannedManga']) as Map<String, dynamic>?,
       ),
     ]) {
       if (media.status == 'RELEASING' || media.status == 'FINISHED') {

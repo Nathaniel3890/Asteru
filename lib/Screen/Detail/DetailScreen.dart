@@ -213,7 +213,10 @@ class _DetailScreenState extends BaseScreen<DetailScreen>
   }
 
   Widget _infoSliver() {
-    if (!state.ready.value) return SliverToBoxAdapter(child: _skeleton());
+    final preview = !state.ready.value;
+    if (preview && (state.view.service.id != 'anilist' || state.widgets.isEmpty)) {
+      return SliverToBoxAdapter(child: _skeleton());
+    }
     final widgets = state.widgets.toList();
     final reviews = widgets.indexWhere((item) => item.widget is ReviewsShelf);
     final trailerAt = widgets.length.clamp(0, 2);
@@ -221,8 +224,8 @@ class _DetailScreenState extends BaseScreen<DetailScreen>
     final items = <Widget>[
       if (state.error.value != null) _errorCard(),
       for (final (i, item) in widgets.indexed) ...[
-        if (i == trailerAt) _trailers(false),
-        if (i == themesAt && state.isAnime) _themes(),
+        if (!preview && i == trailerAt) _trailers(false),
+        if (!preview && i == themesAt && state.isAnime) _themes(),
         KeyedSubtree(
           key: ValueKey('detail-$i-${item.title ?? item.type}'),
           child: DpadLane(
@@ -242,8 +245,9 @@ class _DetailScreenState extends BaseScreen<DetailScreen>
           ),
         ),
       ],
-      if (trailerAt == widgets.length) _trailers(false),
-      if (reviews < 0 && state.isAnime) _themes(),
+      if (preview) const LinearProgressIndicator(minHeight: 2),
+      if (!preview && trailerAt == widgets.length) _trailers(false),
+      if (!preview && reviews < 0 && state.isAnime) _themes(),
     ];
     return SliverList(
       delegate: SliverChildBuilderDelegate(

@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart' show compute;
+import 'Reads.dart';
 import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
@@ -36,6 +38,9 @@ class AnilistClient {
 
   final String Function() _tokenProvider;
   int _rateLimitResetEpoch = 0;
+  final _reads = AniListReads();
+
+  void clearReads() => _reads.clear();
 
   AnilistClient(this._tokenProvider);
 
@@ -99,11 +104,13 @@ class AnilistClient {
     String gql,
     Map<String, dynamic> variables,
     bool useToken,
+    String session,
   ) async {
     await _acquire();
     try {
       for (var attempt = 0; ; attempt++) {
         await _waitForWindow();
+        if (_tokenProvider() != session) throw AnilistException('Session changed');
         final nowSec = DateTime.now().millisecondsSinceEpoch ~/ 1000;
         final res = await _network.post(
           _endpoint,
@@ -111,6 +118,7 @@ class AnilistClient {
           data: {'query': gql.trim(), 'variables': variables},
           decodeJson: false,
         );
+        if (_tokenProvider() != session) throw AnilistException('Session changed');
         if (!_handle429(res, nowSec)) return res.data as String;
         if (attempt >= 2) {
           throw AnilistException('Rate limited, try again shortly');
@@ -121,15 +129,37 @@ class AnilistClient {
     }
   }
 
+  Future<T> read<T>(
+    String gql, {
+    required FutureOr<T> Function(String) decode,
+    Map<String, dynamic> variables = const {},
+    bool useToken = true,
+    bool reuse = false,
+    bool fresh = false,
+  }) {
+    final session = _tokenProvider();
+    return _reads.run<T>(
+      session: session, gql: gql, variables: variables, authenticated: useToken,
+      load: () => _send(gql, variables, useToken, session),
+      decode: decode, reuse: reuse, fresh: fresh,
+    );
+  }
+
   /// Decoded `data` node. Use for light queries and mutations.
   Future<Map<String, dynamic>> query(
     String gql, {
     Map<String, dynamic> variables = const {},
     bool useToken = true,
     bool showErrors = true,
+    bool reuse = false,
   }) async {
     try {
-      return anilistData(await _send(gql, variables, useToken));
+      return await read<Map<String, dynamic>>(
+        gql, variables: variables, useToken: useToken, reuse: reuse,
+        decode: (body) async => body.length > 32768
+            ? await compute(anilistData, body)
+            : anilistData(body),
+      );
     } on AnilistException {
       rethrow;
     } catch (e) {
@@ -145,5 +175,5 @@ class AnilistClient {
     String gql, {
     Map<String, dynamic> variables = const {},
     bool useToken = true,
-  }) => _send(gql, variables, useToken);
+  }) => read<String>(gql, variables: variables, useToken: useToken, decode: (body) => body);
 }

@@ -1,3 +1,4 @@
+import 'Data/User.dart';
 import 'Prefs.dart';
 import '../../../Core/Services/Model/Media.dart';
 import '../../../Core/Services/MediaService.dart';
@@ -19,7 +20,15 @@ const anilistServiceId = 'anilist';
 
 const anilistContinueOrder = ContinueOrder(anilistServiceId);
 
+String anilistFeedScope(ServiceUser? user) {
+  if (user is! AnilistUser) return 'guest';
+  return '${user.id}/${user.titleLanguage}/${user.rowOrder}/${user.adultContent}';
+}
+
 class AnilistService extends MediaService {
+  @override
+  String get feedScope => anilistFeedScope(_auth.isLoggedIn ? _auth.user.value : null);
+
   @override
   bool isHiddenMedia(Media media) =>
       super.isHiddenMedia(media) ||

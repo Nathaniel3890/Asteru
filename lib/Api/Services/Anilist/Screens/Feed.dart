@@ -53,7 +53,7 @@ class AnilistFeedView extends FeedScreenView {
     final feed = _of(type);
     return sectionWidgets(
       feed.jobs(),
-      parallel: AnilistPref.queryLoadMode.value == QueryLoadMode.sequential,
+      parallel: AnilistPref.queryLoadMode.value != QueryLoadMode.stacked,
       build: (title, media) => ScreenWidget.media(
         title,
         media,

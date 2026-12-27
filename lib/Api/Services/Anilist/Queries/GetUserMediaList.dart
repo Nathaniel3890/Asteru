@@ -9,13 +9,20 @@ extension on AnilistQueries {
     final id = userId ?? this.userId();
     if (id == null) return {};
 
-    final lists = await client.queryRaw(_queryUserLists(id, anime));
-    final favs = <String>[];
-    for (var page = 1; page <= 20; page++) {
-      final body = await client.queryRaw(_queryFavMedia(id, anime, page));
-      favs.add(body);
-      if (!body.contains('"hasNextPage":true')) break;
+    Future<List<String>> favourites() async {
+      final pages = <String>[];
+      for (var page = 1; page <= 20; page++) {
+        final body = await client.queryRaw(_queryFavMedia(id, anime, page));
+        pages.add(body);
+        if (!RegExp(r'"hasNextPage"\s*:\s*true').hasMatch(body)) break;
+      }
+      return pages;
     }
+
+    final (lists, favs) = await (
+      client.queryRaw(_queryUserLists(id, anime)),
+      favourites(),
+    ).wait;
 
     return compute(_parseUserLists, {
       'lists': lists,
@@ -101,8 +108,9 @@ Map<String, List<Media>> _parseUserLists(Map<String, dynamic> args) {
       if (node != null) favourites.add(mapAnilistMedia(node)..isFav = true);
     }
   }
+  final byId = {for (final media in all) media.id: media};
   for (final fav in favourites) {
-    final match = all.firstWhereOrNull((m) => m.id == fav.id);
+    final match = byId[fav.id];
     if (match != null) fav.userProgress = match.userProgress;
   }
   if (favourites.isNotEmpty) sorted['Favourites'] = favourites;

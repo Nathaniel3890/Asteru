@@ -32,8 +32,10 @@ class HomeFeed extends StatelessWidget {
     final view = service.homeView;
     final id = '${service.id}/home/${signedIn ? 'api' : 'local'}';
 
+    final scope = service.feedScope;
     return ScreenWidgetList(
-      key: ValueKey(id),
+      cacheScope: scope,
+      key: ValueKey(scope == null ? id : '$id/$scope'),
       header: Column(
         children: [
           const HomeHeader(),
@@ -63,7 +65,7 @@ class HomeFeed extends StatelessWidget {
       loader: signedIn ? view.screenStreamWithLocal : view.screenStream,
       isHidden: view.isHiddenSection,
       cacheId: id,
-      reloadOn: service.auth?.user.stream,
+      reloadOn: scope == null ? service.auth?.user.stream : null,
       onMediaTap: (m, tag) => openDetail(context, service, m, heroTag: tag),
       onMediaLongPress: (m) => showQuickListEditor(context, service, m),
     );

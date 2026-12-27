@@ -12,6 +12,7 @@ class DetailHost {
   final void Function(String query) search;
   final void Function({String? genre, String? tag}) filter;
   bool cached;
+  bool showPreview = true;
 
   DetailHost({
     required this.service,
@@ -26,7 +27,10 @@ class DetailHost {
   }) : media = media.live;
 
   void update(Media next) {
-    media.value = next;
-    media.refresh();
+    if (identical(media.peek, next)) {
+      media.refresh();
+    } else {
+      media.value = next;
+    }
   }
 }

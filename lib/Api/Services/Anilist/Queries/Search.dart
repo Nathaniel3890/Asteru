@@ -54,6 +54,7 @@ extension on AnilistQueries {
         _querySearchMedia(r.perPage ?? 30),
         variables: variables,
         showErrors: !MediaIndexClient.canServe(r),
+        reuse: true,
       );
       final page = data['Page'] as Map<String, dynamic>?;
       if (page == null) return null;

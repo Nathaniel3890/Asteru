@@ -5,7 +5,8 @@ extension on AnilistQueries {
     try {
       final body = await client.queryRaw(_queryMediaDetails(media));
       return await compute(_parseDetail, {'media': media, 'body': body});
-    } on AnilistException {
+    } on AnilistException catch (error) {
+      if (error.message.startsWith('Rate limited') || error.message == 'Session changed') rethrow;
       // adult content / auth quirk — retry anonymously
       try {
         final body = await client.queryRaw(

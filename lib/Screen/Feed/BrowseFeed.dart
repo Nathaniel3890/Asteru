@@ -36,7 +36,10 @@ class BrowseFeed extends StatelessWidget {
     if (view == null) {
       return NotImplemented(service: service.name, area: type.label);
     }
+    final scope = service.feedScope;
     return ScreenWidgetList(
+      key: scope == null ? null : ValueKey('${service.id}/${type.name}/$scope'),
+      cacheScope: scope,
       header: FeedHeader(
         title: service.feedLabel(type),
         onCalendar: service.calendarView != null
@@ -62,7 +65,7 @@ class BrowseFeed extends StatelessWidget {
       verticalTail: service.id != extensionServiceId,
       onChip: (chip) => view.chipMedia(type, chip),
       cacheId: '${service.id}/${type.name}',
-      reloadOn: service.auth?.user.stream,
+      reloadOn: scope == null ? service.auth?.user.stream : null,
       onMediaTap: (m, tag) => openDetail(context, service, m, heroTag: tag),
       onMediaLongPress: (m) => showQuickListEditor(context, service, m),
     );

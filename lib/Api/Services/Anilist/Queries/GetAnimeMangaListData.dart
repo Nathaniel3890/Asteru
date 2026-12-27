@@ -38,22 +38,22 @@ extension on AnilistQueries {
 
   List<SectionJob> _browseJobs({required bool anime}) {
     final rails = _enabledRails(anime: anime);
-    if (AnilistPref.queryLoadMode.value == QueryLoadMode.stacked) {
-      return [() => _fetchRails(rails)];
-    }
     return [
-      for (var i = 0; i < rails.length; i += 2)
-        () => _fetchRails(rails.sublist(i, min(i + 2, rails.length))),
+      for (final batch in feedBatches(rails, AnilistPref.queryLoadMode.value))
+        () => _fetchRails(batch),
     ];
   }
 
   Future<Map<String, List<Media>>> _fetchRails(List<_BrowseRail> rails) async {
     final gql = rails.map((r) => r.fragment).join('\n');
-    return compute(_parseBrowse, {
-      'body': await client.queryRaw('{$gql}'),
-      'rails': [for (final rail in rails) rail.args],
-      'adult': AnilistPref.displayAdult.value,
-    });
+    return client.read<Map<String, List<Media>>>('{$gql}',
+      reuse: true, fresh: SectionReload.manual,
+      decode: (body) => compute(_parseBrowse, {
+        'body': body,
+        'rails': [for (final rail in rails) rail.args],
+        'adult': AnilistPref.displayAdult.value,
+      }),
+    );
   }
 }
 
@@ -72,7 +72,7 @@ Map<String, List<Media>> _parseBrowse(Map<String, dynamic> args) {
 List<_BrowseRail> _animeRails() {
   final now = DateTime.now();
   final (season, seasonYear) = currentAnilistSeason();
-  final cutoff = now.millisecondsSinceEpoch ~/ 1000 - 10000;
+  final cutoff = now.millisecondsSinceEpoch ~/ 60000 * 60 - 10000;
   return [
     _BrowseRail('Recent Updates', 'recentUpdates', '''
   recentUpdates: Page(page: 1, perPage: 50) {

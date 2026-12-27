@@ -56,6 +56,10 @@ abstract class MediaService {
 
   bool get seriesProgress => false;
 
+  /// When present, this identity drives feed reloads and separates snapshots.
+  /// Services without a scope use the user stream for every change.
+  String? get feedScope => null;
+
   ServiceAuth? get auth => null;
 
   bool get isLoggedIn => auth?.isLoggedIn ?? false;

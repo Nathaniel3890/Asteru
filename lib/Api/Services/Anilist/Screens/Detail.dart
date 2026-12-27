@@ -47,9 +47,20 @@ class AnilistDetailView extends DetailScreenView {
 
   @override
   Stream<List<ScreenWidget>> screenStream(DetailHost host) async* {
-    yield _build(host);
-    if (host.cached) return;
-    final full = await anilistAuth.queries.mediaDetails(host.media.value);
+    if (host.cached) {
+      yield _build(host);
+      return;
+    }
+    final base = host.media.value;
+    if (host.showPreview) {
+      yield [
+        ScreenWidget.extra(DetailStats(host)),
+        if (base.description?.isNotEmpty == true)
+          ScreenWidget.data(getString.synopsis, ScreenData(html: base.description!)),
+        ..._info(base),
+      ];
+    }
+    final full = await anilistAuth.queries.mediaDetails(base);
     if (full == null) return;
     host.update(full);
     yield _build(host);

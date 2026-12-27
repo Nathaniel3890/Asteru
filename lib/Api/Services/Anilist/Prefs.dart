@@ -2,7 +2,18 @@ import '../../../Core/Services/Api/SectionJobs.dart';
 import '../../../Core/Preferences/PrefManager.dart';
 import '../../../Core/Services/LayoutPref.dart';
 
-enum QueryLoadMode { stacked, sequential }
+enum QueryLoadMode { stacked, sequential, adaptive }
+
+/// Show the first rows without a separate request for every shelf.
+List<List<T>> feedBatches<T>(List<T> rows, QueryLoadMode mode) {
+  if (rows.isEmpty) return [];
+  if (mode == QueryLoadMode.stacked || rows.length <= 2) return [rows];
+  if (mode == QueryLoadMode.adaptive) return [rows.sublist(0, 2), rows.sublist(2)];
+  return [
+    for (var i = 0; i < rows.length; i += 2)
+      rows.sublist(i, i + 2 > rows.length ? rows.length : i + 2),
+  ];
+}
 
 const kAnilistHomeSections = <String, bool>{
   'Continue Watching': true,
@@ -53,7 +64,7 @@ class AnilistPref {
 
   static final queryLoadMode = enumPref(
     'anilistQueryLoadMode',
-    QueryLoadMode.stacked,
+    QueryLoadMode.adaptive,
     QueryLoadMode.values,
     PrefLocation.OTHER,
   );

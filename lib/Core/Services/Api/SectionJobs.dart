@@ -96,7 +96,7 @@ Stream<List<ScreenWidget>> sectionWidgets(
     slots[index] = patch;
     yield _built(slots, build);
   }
-  yield _built(slots, build);
+  if (slots.every((slot) => slot == null)) yield <ScreenWidget>[];
 }
 
 List<ScreenWidget> _built(

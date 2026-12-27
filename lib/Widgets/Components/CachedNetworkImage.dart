@@ -65,6 +65,8 @@ Widget cachedNetworkImage({
     );
   }
   return CachedNetworkImage(
+    fadeInDuration: const Duration(milliseconds: 120),
+    fadeOutDuration: const Duration(milliseconds: 80),
     filterQuality: FilterQuality.low,
     imageUrl: imageUrl,
     fit: fit,

@@ -1,21 +1,20 @@
 part of '../Queries.dart';
 
 extension on AnilistQueries {
-  Future<List<String?>> _getBannerImages() async => [
-    await _bannerImage('ANIME'),
-    await _bannerImage('MANGA'),
-  ];
+  Future<List<String?>> _getBannerImages() => Future.wait([
+    _bannerImage('ANIME'), _bannerImage('MANGA'),
+  ]);
 
   Future<String?> _bannerImage(String type) async {
     final id = userId();
     if (id == null) return null;
 
     final cached = loadCustomData<String>(
-      'banner_${type}_url',
+      'banner_${id}_${type}_url',
       location: PrefLocation.CACHE,
     );
     final savedAt = loadCustomData<int>(
-      'banner_${type}_time',
+      'banner_${id}_${type}_time',
       location: PrefLocation.CACHE,
     );
     final stale =
@@ -49,12 +48,12 @@ extension on AnilistQueries {
         ? null
         : banners[Random().nextInt(banners.length)];
     saveCustomData(
-      'banner_${type}_url',
+      'banner_${id}_${type}_url',
       pick ?? '',
       location: PrefLocation.CACHE,
     );
     saveCustomData(
-      'banner_${type}_time',
+      'banner_${id}_${type}_time',
       DateTime.now().millisecondsSinceEpoch,
       location: PrefLocation.CACHE,
     );

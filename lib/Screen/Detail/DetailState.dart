@@ -120,7 +120,7 @@ class DetailState extends ScreenState {
     }
   }
 
-  String get cacheKey => '${view.service.id}/${media.id}';
+  late final cacheKey = '${view.service.id}/${media.id}/${view.service.feedScope ?? ''}';
 
   bool get isAnime => host.media.value.anime != null;
 
@@ -193,6 +193,7 @@ class DetailState extends ScreenState {
     var stale = false;
     final cached = force ? null : DetailCache.get(cacheKey);
     host.cached = cached != null;
+    host.showPreview = widgets.isEmpty;
     if (cached != null) host.update(cached);
     host.loading.value = cached == null;
     if (cached == null && widgets.isEmpty) ready.value = false;

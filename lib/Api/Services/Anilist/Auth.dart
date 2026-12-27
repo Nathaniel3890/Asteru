@@ -104,6 +104,7 @@ class AnilistAuth extends AppController
 
   @override
   Future<bool> loginWithToken(String newToken) async {
+    client.clearReads();
     token.value = newToken.trim();
     await refreshUser();
     final ok = user.value != null;
@@ -148,6 +149,7 @@ class AnilistAuth extends AppController
 
   @override
   void logout() {
+    client.clearReads();
     token.value = '';
     user.value = null;
     PrefManager.removeCustomVal(_userCacheKey, location: PrefLocation.CACHE);

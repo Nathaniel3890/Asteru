@@ -39,6 +39,20 @@ jobs:
       - name: Check modified Dart code
         run: |
           flutter analyze --no-fatal-infos --no-fatal-warnings --no-pub \
+            lib/Api/Services/Anilist/Client.dart \
+            lib/Api/Services/Anilist/Reads.dart \
+            lib/Api/Services/Anilist/Queries.dart \
+            lib/Api/Services/Anilist/AnilistService.dart \
+            lib/Api/Services/Anilist/Prefs.dart \
+            lib/Api/Services/Anilist/Screens/Detail.dart \
+            lib/Api/Services/Anilist/Screens/Settings.dart \
+            lib/Core/Services/SectionCache.dart \
+            lib/Core/Services/Api/SectionJobs.dart \
+            lib/Screen/Feed/ScreenWidgetListState.dart \
+            lib/Screen/Home/HomeFeed.dart \
+            lib/Screen/Feed/BrowseFeed.dart \
+            lib/Widgets/Components/CachedNetworkImage.dart \
+            test/asteru/loading.dart \
             lib/Screen/Detail/Components/ThemeLinks.dart lib/Screen/Detail/Components/ThemesSection.dart \
             lib/Api/Services/MyAnimeList/Screens/ThemeSongs.dart \
             lib/Screen/Detail/Trailer/TrailerCatalog.dart lib/Screen/Detail/Trailer/TrailerGallery.dart \

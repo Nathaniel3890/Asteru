@@ -20,6 +20,7 @@ import '../../Widgets/Shelf/MediaSection.dart';
 class ScreenWidgetListState extends ScreenState {
   final Stream<List<ScreenWidget>> Function() loader;
   final String? cacheId;
+  final String? cacheScope;
   final Stream<Object?>? reloadOn;
   final SectionLayout Function(String title)? sectionTypeOf;
   final bool Function(String title)? isHiddenFn;
@@ -31,6 +32,7 @@ class ScreenWidgetListState extends ScreenState {
   ScreenWidgetListState({
     required this.loader,
     required this.cacheId,
+    this.cacheScope,
     required this.reloadOn,
     required this.sectionTypeOf,
     required this.isHiddenFn,
@@ -58,7 +60,7 @@ class ScreenWidgetListState extends ScreenState {
 
   late final SectionCache? cache = cacheId == null
       ? null
-      : SectionCache(cacheId!);
+      : SectionCache(cacheScope == null ? cacheId! : '$cacheId/$cacheScope');
 
   @override
   void onInit() {
@@ -148,6 +150,12 @@ class ScreenWidgetListState extends ScreenState {
   }
 
   Future<void> pull() async {
+    final running = _running;
+    if (running != null) {
+      queued = false;
+      await running;
+      if (!mounted) return;
+    }
     SectionReload.manual = true;
     try {
       await refresh();
@@ -173,11 +181,12 @@ class ScreenWidgetListState extends ScreenState {
     List<ScreenWidget>? last;
     try {
       await for (final list in loader()) {
+        if (!mounted) return;
         last = list;
         patch(list);
         loaded.value = true;
       }
-      if (last != null) prune(last);
+      if (mounted && last != null) prune(last);
     } catch (e, st) {
       logger(
         'Feed ${cacheId ?? ''} load failed: $e\n$st',

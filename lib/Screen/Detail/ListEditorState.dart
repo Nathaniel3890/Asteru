@@ -98,7 +98,7 @@ class QuickListEditorState extends ScreenState {
     required this.mutations,
   });
 
-  late final String key = '${service.id}/${media.id}';
+  late final String key = '${service.id}/${media.id}/${service.feedScope ?? ''}';
   late final ListEditorScreenView view = service.detailView.listEditor;
   final full = Live<Media?>(null);
 

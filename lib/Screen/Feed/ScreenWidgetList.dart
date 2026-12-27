@@ -26,6 +26,7 @@ import 'ScreenWidgetListState.dart';
 class ScreenWidgetList extends StatefulWidget {
   final Stream<List<ScreenWidget>> Function() loader;
   final String? cacheId;
+  final String? cacheScope;
   final Widget? header;
   final void Function(Media media, String? heroTag)? onMediaTap;
   final void Function(Media media)? onMediaLongPress;
@@ -42,6 +43,7 @@ class ScreenWidgetList extends StatefulWidget {
     super.key,
     required this.loader,
     this.cacheId,
+    this.cacheScope,
     this.header,
     this.onMediaTap,
     this.onMediaLongPress,
@@ -68,6 +70,7 @@ class _ScreenWidgetListState extends State<ScreenWidgetList>
   ScreenWidgetListState buildState() => ScreenWidgetListState(
     loader: widget.loader,
     cacheId: widget.cacheId,
+    cacheScope: widget.cacheScope,
     reloadOn: widget.reloadOn,
     sectionTypeOf: widget.sectionTypeOf,
     isHiddenFn: widget.isHidden,
