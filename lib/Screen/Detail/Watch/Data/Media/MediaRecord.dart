@@ -126,7 +126,6 @@ class Bookmark {
     'total': total,
     'label': label,
     'at': at,
-    if (interrupted) 'interrupted': true,
     if (locator != null) 'loc': locator!.toJson(),
   };
 
@@ -140,7 +139,6 @@ class Bookmark {
       total: (json['total'] as num?)?.toInt() ?? 0,
       label: '${json['label'] ?? ''}',
       at: (json['at'] as num?)?.toInt() ?? 0,
-      interrupted: json['interrupted'] == true,
       locator: NovelLocator.fromJson(json['loc']),
     );
   }
