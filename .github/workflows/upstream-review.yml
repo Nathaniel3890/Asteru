@@ -1,0 +1,38 @@
+name: Compare upstream changes for Asteru
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/upstream-review.yml']
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Collect public sources and Android verification tool
+        run: |
+          set -eu
+          mkdir compare
+          git archive --format=tar.gz --output=compare/base.tar.gz HEAD lib test/asteru android .github/workflows/asteru.yml pubspec.yaml README.md FEATURES.md assets/translations
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          cp "$tools/lib/apksigner.jar" compare/
+          sha256sum compare/apksigner.jar
+          git clone --filter=blob:none --no-checkout https://github.com/aayush2622/Dartotsu.git upstream
+          git -C upstream log --pretty='%h %cs %s' 6c9e6a671b999878b260e0eebb08fc2f8edd57b2..7ff203139f6cc4b7b46877ff4ec78c8d56c675ba > compare/changes.txt
+          git -C upstream archive --format=tar.gz 7ff203139f6cc4b7b46877ff4ec78c8d56c675ba lib .github/workflows > compare/upstream.tar.gz
+          git -C upstream tag --sort=-creatordate | head -12
+      - name: Review available release channels
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for repo in aayush2622/Dartotsu grayankit/Dartotsu-Downloader; do
+            gh api "repos/$repo/releases?per_page=6" --jq '.[]|[.tag_name,.published_at,.target_commitish,.name,.prerelease]|@tsv' || true
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: compare
+          path: compare
+          retention-days: 1
