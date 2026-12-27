@@ -25,6 +25,7 @@ class NotificationManager extends AppController {
   final tapped = Live<String?>(null);
 
   bool _ready = false;
+  final _lastPost = Stopwatch();
   int _nextId =
       10000 + DateTime.now().millisecondsSinceEpoch ~/ 1000 % 1000000000;
 
@@ -165,6 +166,14 @@ class NotificationManager extends AppController {
       loadArtwork(imageUrl, maxSide: mediaPreview ? 320 : 192),
       loadArtwork(mediaPreview ? bannerUrl : null, maxSide: 560),
     ]) : const <ByteArrayAndroidBitmap?>[null, null];
+    // Space out cached or text-only alerts to avoid Android burst throttling.
+    if (Platform.isAndroid) {
+      final wait = 250 - _lastPost.elapsedMilliseconds;
+      if (_lastPost.isRunning && wait > 0) {
+        await Future<void>.delayed(Duration(milliseconds: wait));
+      }
+      _lastPost..reset()..start();
+    }
     if (stillActive != null && !stillActive()) return;
     final picture = mediaPreview ? (art[1] ?? art[0]) : null;
     final alertId = id ?? ++_nextId;
@@ -175,6 +184,8 @@ class NotificationManager extends AppController {
           channelDescription: aniList ? 'New episodes and activity' : _channel.channelDescription,
           importance: Importance.high,
           priority: Priority.high,
+          // Give each event its own group so Android can keep cards separate.
+          groupKey: 'asteru.event.$alertId',
           subText: subtitle,
           largeIcon: !withArtwork ? null : image != null
               ? FilePathAndroidBitmap(image) : art[0] ?? art[1],

@@ -1,3 +1,6 @@
+import 'package:dartotsu/Core/NotificationManager/NotificationManager.dart';
+import 'package:dartotsu/Core/Services/ServiceNotification.dart';
+import 'package:flutter/material.dart' as material;
 import 'package:dartotsu/Screen/Detail/Components/ThemeLinks.dart';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -19,9 +22,54 @@ import 'package:dartotsu/Core/Services/Api/AnimeThemes.dart';
 import 'package:dartotsu/Screen/Detail/Components/ThemesState.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+class _RecordingManager extends Fake implements NotificationManager {
+  final cards = <(int?, String, String?, String?, dynamic)>[];
+
+  @override
+  Future<void> show({
+    required String title, required String body, String? subtitle, String? imageUrl,
+    int? id, String? payload, bool aniList = false, String? bannerUrl,
+    bool mediaPreview = false, bool Function()? stillActive,
+  }) async {
+    cards.add((id, body, imageUrl, bannerUrl,
+        jsonDecode(payload!.substring('notif:'.length))['m']));
+  }
+}
+
 void main() {
+  test('six simultaneous alerts retain separate images and destinations', () async {
+    final manager = _RecordingManager();
+    final alerts = [
+      for (var i = 6; i > 0; i--)
+        ServiceNotification(id: '$i', text: 'Episode $i', mediaId: 'm$i',
+            imageUrl: 'cover$i', bannerUrl: 'banner$i', createdAt: DateTime.utc(2026)),
+    ];
+    final pending = alerts.map((n) => n.id).toSet();
+    await AniListBackground.postClaimed(manager, alerts, pending, () => true);
+    expect(pending, isEmpty);
+    expect(manager.cards, [
+      for (var i = 1; i <= 6; i++) (i, 'Episode $i', 'cover$i', 'banner$i', 'm$i'),
+    ]);
+  });
+
   const song = ThemeTrack(anime: 'Sky & Sea', title: 'Wave (波)', artist: 'A+B',
       opening: true, number: 'OP2');
+  for (final dark in [false, true]) {
+    testWidgets('Open in uses a solid surface (dark = $dark)', (tester) async {
+      final theme = dark ? material.ThemeData.dark() : material.ThemeData.light();
+      await tester.pumpWidget(material.MaterialApp(
+        theme: theme.copyWith(bottomSheetTheme: theme.bottomSheetTheme.copyWith(
+          modalBackgroundColor: material.Colors.transparent,
+        )),
+        home: const material.Scaffold(body: ThemeLinks(song)),
+      ));
+      await tester.tap(find.text('Open in'));
+      await tester.pumpAndSettle();
+      final sheet = tester.widget<material.BottomSheet>(find.byType(material.BottomSheet));
+      expect(sheet.backgroundColor, theme.colorScheme.surface.withAlpha(255));
+      expect(find.text('Spotify'), findsOneWidget);
+    });
+  }
   test('theme links encode titles, artist punctuation and opening number', () {
     expect(song.search(ThemeService.apple).queryParameters['term'], 'Wave A+B');
     expect(song.search(ThemeService.spotify).pathSegments.last, 'Wave A+B');

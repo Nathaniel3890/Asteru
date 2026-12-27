@@ -27,7 +27,6 @@ class SourceAlerts extends AppController {
   static const _payload = 'sub:';
   static const _parallel = 2;
   static const _perLaunch = 6;
-  static const _summaryAfter = 4;
 
   Timer? _timer;
   Disposer? _tapSub;
@@ -338,18 +337,6 @@ class SourceAlerts extends AppController {
       );
     }
     try {
-      if (found.length > _summaryAfter) {
-        await notifications.show(
-          title: getString.sourceFoundSummary(found.length),
-          subtitle: getString.navSources,
-          body: [
-            for (final (s, v) in found.take(_summaryAfter))
-              '• ${s.title}: ${_range(s, v)}',
-          ].join('\n'),
-          imageUrl: found.first.$1.cover,
-        );
-        return;
-      }
       for (final (sub, values) in found) {
         await notifications.show(
           title: sub.title,

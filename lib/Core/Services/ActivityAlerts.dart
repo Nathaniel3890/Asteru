@@ -197,7 +197,7 @@ class ActivityAlerts extends AppController {
       if (androidAniList) {
         if (account != null && token.isNotEmpty && account == service.auth?.user.value?.id) {
           await AniListBackground.deliver(find<NotificationManager>(),
-              account, token, alerts, getString);
+              account, token, alerts);
         }
         return;
       }
@@ -217,17 +217,6 @@ class ActivityAlerts extends AppController {
         tag: 'NOTIFICATION',
       );
       if (fresh.isEmpty) return;
-      final manager = find<NotificationManager>();
-      if (fresh.length > 4) {
-        final latest = fresh.reversed.take(4).toList();
-        await manager.show(
-          title: getString.notificationsNewCount(fresh.length),
-          subtitle: service.name,
-          body: [for (final n in latest) '• ${n.text}'].join('\n'),
-          imageUrl: fresh.last.imageUrl,
-        );
-        return;
-      }
       for (final alert in fresh) {
         await present(service, alert);
       }

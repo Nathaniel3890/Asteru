@@ -126,6 +126,8 @@ class ThemeLinks extends StatelessWidget {
     label: const Text('Open in'),
     onPressed: () => showModalBottomSheet<void>(
       context: context,
+      backgroundColor: Theme.of(context).colorScheme.surface.withAlpha(255),
+      barrierColor: Colors.black54,
       useSafeArea: true,
       showDragHandle: true,
       isScrollControlled: true,
