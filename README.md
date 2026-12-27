@@ -6,11 +6,16 @@ An Android preview based on [Dartotsu 1.2.2](https://github.com/aayush2622/Darto
 
 ### Install Asteru
 
-**[Asteru 0.3.3 for Android (ARM64 APK)](https://github.com/Nathaniel3890/Asteru/releases/download/v0.3.3/Asteru-0.3.3-arm64.apk)** · [Release notes and checksum](https://github.com/Nathaniel3890/Asteru/releases/tag/v0.3.3)
+**[Asteru 0.3.4 for Android (ARM64 APK)](https://github.com/Nathaniel3890/Asteru/releases/download/v0.3.4/Asteru-0.3.4-arm64.apk)** · [Release notes and checksum](https://github.com/Nathaniel3890/Asteru/releases/tag/v0.3.4)
 
 **Already on 0.3.0 or newer?** Install future stable updates directly over Asteru. Android asks you to confirm installation. Settings, accounts and app data stay in place. Read release notes in **Settings → About → What's new** or select **Check now** for the latest update. Automatic checks run on launch and when returning after four hours.
 
 **Moving from 0.2.1 or earlier?** The stable package `dev.nathaniel3890.asteru.stable` installs alongside the preview. Open **Settings → General → Backup and restore → Back up** in the preview. Save the file outside the app. Install the new APK and restore your preferences from the same menu. Sign in again, check your data and save any downloaded media separately before removing the old preview.
+
+### New in 0.3.4
+
+- **Notification cards** · Each show or person keeps its own artwork when available. Within one AniList check, consecutive episodes share a card and repeated likes from the same person show a count. Likes on posts and replies stay separate. Tap a combined card to open the latest item. Android may still stack cards.
+- **Theme songs** · The **Open in** menu uses a solid background in light and dark mode.
 
 ### New in 0.3.3
 
@@ -21,7 +26,7 @@ Links use the US Apple catalog, Songlink for Spotify matching, and YouTube video
 ### New in 0.3.2
 
 - **Picture notifications** · AniList alerts can show artwork even when Asteru is closed. Episode and related-title notifications show a thumbnail. Expand the notification for the banner or cover when available.
-- **Social activity** · Replies, likes, follows, mentions and messages use the sender’s avatar. Grouped alerts keep their text summary and one thumbnail.
+- **Social activity** · Replies, likes, follows, mentions and messages use the sender’s avatar.
 - **Image fallback** · Asteru limits image size and download time. Missing or invalid images leave the text notification intact.
 
 ### New in 0.3.1

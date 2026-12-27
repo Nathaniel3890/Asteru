@@ -18,7 +18,7 @@ The starting point is [Dartotsu v1.2.2](https://github.com/aayush2622/Dartotsu/t
 
 The previous chart API returned HTTP 404 for every tab. The [chart reader](lib/Core/Services/Api/AniTrendz.dart) now extracts the matching ranking data from the current public pages, with the chart slug and date checked in automated tests. Changes to the site can affect parsing.
 
-[Background notifications](lib/Core/Services/AniListBackground.dart) use Android WorkManager and require connectivity. The worker reads the current session from app storage, requests the latest page without marking anything read, and shares per-account notification IDs with the running app to prevent duplicate alerts. Signing out or turning off system notifications cancels scheduled checks. Existing muted categories remain muted. More than four new alerts are grouped.
+[Background notifications](lib/Core/Services/AniListBackground.dart) use Android WorkManager and require connectivity. The worker reads the current session from app storage, requests the latest page without marking anything read, and shares per-account notification IDs with the running app to prevent duplicate alerts. Signing out or turning off system notifications cancels scheduled checks. Existing muted categories remain muted. Within a single poll, only consecutive episodes of one anime or repeated likes of the same kind by the same user share a card. Other alerts retain their own artwork and destinations.
 
 ## Compare builds on Android
 
