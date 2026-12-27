@@ -1,10 +1,12 @@
-# Asteru 0.2.1 feature audit
+# Asteru features and device checks
 
 The starting point is [Dartotsu v1.2.2](https://github.com/aayush2622/Dartotsu/tree/6c9e6a671b999878b260e0eebb08fc2f8edd57b2). This is a source review. Results on a device also depend on the active tracker, account, installed extensions and media.
 
 | Area | Existing support and limits | Changes in Asteru |
 | --- | --- | --- |
-| Theme songs | [AnimeThemes](lib/Core/Services/Api/AnimeThemes.dart) provides clips by AniList ID. MyAnimeList can supply song text. The original combined preview took four songs after sorting openings first. | Each group previews two songs. Expand to see the rest. Separate audio and video controls, episode ranges and alternate clips. Info shows the section near the synopsis, supports metadata without videos, and tries MAL text for missing groups. A retry button appears when no songs load. |
+| Theme songs | [AnimeThemes](lib/Core/Services/Api/AnimeThemes.dart) provides versioned clips. MyAnimeList supplies additional song names and episode ranges. | GraphQL and REST support both MAL and AniList IDs. The music note opens streaming services, alternate cuts and available audio. The headphone toggle changes the Play button between audio and video. |
+| Info | Trackers expose different metadata. | Use the three-dot menu to reorder or hide sections for anime and manga independently. Reset restores the tracker layout. |
+| Player recovery | Streams and timestamps are provided by extensions. | Asteru checks early end events before advancing. It can reconnect, keep a resume point and retry compatible split local HLS audio. An incomplete upload or a missing source track still needs a different stream. |
 | Reviews | [AniList](lib/Api/Services/Anilist/Screens/Detail.dart) supports voting. [MyAnimeList](lib/Api/Services/MyAnimeList/Screens/Detail.dart) provides review text. Services may return no reviews. | Up to three horizontal previews with art, avatars, dates, summaries and helpful counts where available. Tap to read, use the arrow for more, or vote inline on supported signed-in accounts. |
 | Transitions | [General settings](lib/Screen/Settings/Categories/GeneralSettings.dart) has an animation multiplier including zero. Original normal routes used 380 ms and a full-page fade. | 175 ms standard slide, 210 ms hero entry and 145 ms return at 100%. No staggered Info sections. Instant routes remain instant. |
 | Tabs | [Home tabs](lib/Screen/MainScreen.dart) are created lazily and retained. The original phone bar uses blur. | Pause tickers, exclude hidden focus and isolate repaints. The flat phone bar can be switched back to the floating bar in Appearance. Tab reordering is outside this preview. |
@@ -32,3 +34,11 @@ The previous chart API returned HTTP 404 for every tab. The [chart reader](lib/C
 7. Pick a calendar day with both tracked and untracked titles, enable **My list only**, and reopen the calendar. Check rapid right-edge taps on a multi-post story, then double-tap the center to like.
 
 The Android build verifies package identity, ABI and signature. A successful build cannot establish frame pacing or thermal performance on a physical phone.
+
+## Test an update
+
+- Install the latest ARM64 release over the previous stable build. Confirm your account, layout and current episode are still present.
+- Move Themes to the top and hide Synopsis. Reopen the app to check the saved layout, then open a manga to confirm it has an independent layout. Reset and save.
+- Check an opening with multiple versions, pause audio inline, switch to video, and leave the page. Audio should stop when you leave.
+- Interrupt playback before the ending on a stream you can test. Check that the episode stays resumable, then confirm that advancing after a normal ending still works.
+- For intermittent closes, record the app version and the summary under Settings → About → Last unexpected exit. Android may have no recorded reason.
