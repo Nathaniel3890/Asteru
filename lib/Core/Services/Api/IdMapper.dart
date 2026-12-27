@@ -55,6 +55,12 @@ class IdMapper {
   static final _pending = <String, Future<MetaIds>>{};
   static final _tried = <String>{};
 
+  static void trim() {
+    _loaded.clear();
+    _slugs.clear();
+    _memo.clear();
+  }
+
   static void warm() {
     // Manga mapping is loaded on demand. Avoid two full indexes competing
     // with the startup transition and image decoders.
@@ -121,10 +127,23 @@ class IdMapper {
 
   static Future<SyncIdIndex> _load(bool anime, bool force) async {
     final file = await _file(anime);
-    final stale =
-        !await file.exists() ||
-        DateTime.now().difference(await file.lastModified()) > _maxAge;
-    if (stale || force) {
+    final exists = await file.exists();
+    final stale = !exists || DateTime.now().difference(await file.lastModified()) > _maxAge;
+    Future<SyncIdIndex?> restore() async {
+      try {
+        final packed = await compute(prepareMapping,
+            (raw: await file.readAsString(), anime: anime, cached: true));
+        if (packed.index.rows > 0) return packed.index;
+      } catch (e) {
+        logger('Ignoring invalid cached ID index: $e', tag: 'IDMAP');
+      }
+      return null;
+    }
+    if (!force && !stale) {
+      final hit = await restore();
+      if (hit != null) return _loaded[anime] = hit;
+    }
+    {
       try {
         final res = await find<NetworkManager>().get(
           anime ? _animeSource : _mangaSource,
@@ -137,7 +156,9 @@ class IdMapper {
           if (packed.index.rows > 0) {
             await (await _slugFile(anime)).writeAsString(packed.slugJson);
             _slugs[anime] = packed.slugs;
-            await file.writeAsString(packed.flatJson);
+            final tmp = File('${file.path}.writing');
+            await tmp.writeAsString(packed.flatJson, flush: true);
+            await tmp.rename(file.path);
             return _loaded[anime] = packed.index;
           }
         }
@@ -149,10 +170,9 @@ class IdMapper {
         );
       }
     }
-    if (await file.exists()) {
-      final packed = await compute(prepareMapping,
-          (raw: await file.readAsString(), anime: anime, cached: true));
-      return _loaded[anime] = packed.index;
+    if (exists && (stale || force)) {
+      final hit = await restore();
+      if (hit != null) return _loaded[anime] = hit;
     }
     throw SyncFatal(
       'Could not download the ${anime ? 'anime' : 'manga'} ID mapping',

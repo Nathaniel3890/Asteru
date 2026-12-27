@@ -53,17 +53,20 @@ class Playback {
   int at;
   NovelLocator? locator;
 
-  Playback({this.position = 0, this.duration = 0, int? at, this.locator})
+  bool interrupted;
+
+  Playback({this.position = 0, this.duration = 0, int? at, this.locator, this.interrupted = false})
     : at = at ?? DateTime.now().millisecondsSinceEpoch;
 
   double get fraction => duration <= 0 ? 0 : position / duration;
 
-  bool get finished => fraction >= 0.9;
+  bool get finished => !interrupted && fraction >= 0.9;
 
   Map<String, Object?> toJson() => {
     'position': position,
     'duration': duration,
     'at': at,
+    if (interrupted) 'interrupted': true,
     if (locator != null) 'loc': locator!.toJson(),
   };
 
@@ -73,6 +76,7 @@ class Playback {
       position: (json['position'] as num?)?.toInt() ?? 0,
       duration: (json['duration'] as num?)?.toInt() ?? 0,
       at: (json['at'] as num?)?.toInt(),
+      interrupted: json['interrupted'] == true,
       locator: NovelLocator.fromJson(json['loc']),
     );
   }
@@ -122,6 +126,7 @@ class Bookmark {
     'total': total,
     'label': label,
     'at': at,
+    if (interrupted) 'interrupted': true,
     if (locator != null) 'loc': locator!.toJson(),
   };
 
@@ -135,6 +140,7 @@ class Bookmark {
       total: (json['total'] as num?)?.toInt() ?? 0,
       label: '${json['label'] ?? ''}',
       at: (json['at'] as num?)?.toInt() ?? 0,
+      interrupted: json['interrupted'] == true,
       locator: NovelLocator.fromJson(json['loc']),
     );
   }

@@ -4,6 +4,8 @@ import '../Model/Media.dart';
 class DetailCache {
   static final _store = Lru<String, Media>(40);
 
+  static void trim() => _store.clear();
+
   static Media? get(String key) => _store[key];
 
   static void put(String key, Media media) => _store[key] = media;

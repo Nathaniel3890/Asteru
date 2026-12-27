@@ -1,3 +1,4 @@
+import 'PlaybackChecks.dart';
 import 'dart:async';
 
 import 'package:dartotsu_extension_bridge/Models/Video.dart' as v;
@@ -43,6 +44,7 @@ class TrackSelector {
   }
 
   Future<void> _audio(v.Video video) async {
+    if (cancelled() || engine.manualAudio) return;
     final tracks = engine.audioTracks.value;
     final loaded = {
       for (final t in tracks)
@@ -51,7 +53,7 @@ class TrackSelector {
     final all = [
       for (final t in tracks) _Audio.track(t),
       for (final f in externalAudioOf(video))
-        if (!loaded.contains((f.label ?? '').trim().toLowerCase()))
+        if (!engine.joinedAudio && !loaded.contains((f.label ?? '').trim().toLowerCase()))
           _Audio.file(f),
     ];
     if (all.isEmpty) return;
@@ -68,18 +70,19 @@ class TrackSelector {
     final track = picked.track;
     if (track != null) return _useAudio(track);
     final file = picked.file!;
-    await engine.addAudio(file.file!, file.label ?? '');
+    await engine.addAudio(file.file!, file.label ?? '', automatic: true);
   }
 
   Future<void> _useAudio(PlayerTrack track) async {
     if (engine.activeAudio.value == track.id) return;
-    await engine.chooseAudio(track.id);
+    await engine.chooseAudio(track.id, automatic: true);
     await _confirm('aid', track.id, () => engine.setAudio(track.id));
   }
 
   static List<v.Track> externalAudioOf(v.Video video) => [
     for (final t in video.audios ?? const <v.Track>[])
-      if (t.file != null && t.file!.isNotEmpty) t,
+      if (audioUrl(video.url, t.file) case final String uri)
+        v.Track(file: uri, label: t.label),
   ];
 
   Future<void> _subtitle(v.Video video) async {
@@ -154,6 +157,7 @@ class TrackSelector {
     if (cancelled()) return;
     final current = await engine.currentTrack(property);
     if (cancelled() || (property == 'sid' && !engine.allowAutoSubs)) return;
+    if (property == 'aid' && engine.manualAudio) return;
     if (current != id) await apply();
   }
 }

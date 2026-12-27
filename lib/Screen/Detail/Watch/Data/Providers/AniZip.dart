@@ -15,6 +15,8 @@ class AniZipProvider extends EpisodeMetaProvider {
 
   static final _memo = Lru<String, Future<Map<String, dynamic>?>>(24);
 
+  static void trim() => _memo.clear();
+
   static Future<Map<String, dynamic>?> load(MetaIds ids) {
     final query = ids.anilist != null
         ? {'anilist_id': '${ids.anilist}'}

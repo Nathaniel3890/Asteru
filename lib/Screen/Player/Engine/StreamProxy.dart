@@ -183,7 +183,8 @@ class StreamProxy {
       if (line.isEmpty) continue;
       if (line.startsWith('#')) {
         final uri = RegExp(r'URI="([^"]+)"').firstMatch(line)?.group(1);
-        final extension = line.startsWith('#EXT-X-MAP') ? '.mp4' : '.key';
+        // Alternate audio and subtitle renditions are playlists, not keys.
+        final extension = hlsAttributeExtension(line);
         out.add(
           uri == null
               ? line
@@ -204,5 +205,72 @@ class StreamProxy {
       }
     }
     return out.join('\n');
+  }
+}
+
+String hlsAttributeExtension(String line) {
+  if (line.startsWith('#EXT-X-MEDIA:') || line.startsWith('#EXT-X-I-FRAME-STREAM-INF:')) {
+    return '.m3u8';
+  }
+  if (line.startsWith('#EXT-X-MAP:')) return '.mp4';
+  return '.key';
+}
+
+// Some extensions supply the video and audio rendition separately via
+// their local HLS server. Give the decoder one timeline when audio-add
+// cannot open the separate file. Only pair URLs from the very same proxy.
+String? pairedPlaylist(String video, String audio) {
+  final v = Uri.tryParse(video);
+  final a = Uri.tryParse(audio);
+  if (v == null || a == null || v.scheme != 'http' || v.host != '127.0.0.1' ||
+      !v.hasPort || v.userInfo.isNotEmpty || a.scheme != v.scheme ||
+      a.host != v.host || a.port != v.port ||
+      a.userInfo.isNotEmpty || v == a) return null;
+  bool playlist(Uri uri) => uri.path.endsWith('.m3u8') ||
+      uri.path == '/proxy' && uri.queryParameters['url']?.isNotEmpty == true;
+  if (!playlist(v) || !playlist(a)) return null;
+  return '#EXTM3U\n#EXT-X-VERSION:4\n'
+      '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="sound",NAME="Audio",DEFAULT=YES,AUTOSELECT=YES,URI="$a"\n'
+      '#EXT-X-STREAM-INF:BANDWIDTH=5000000,AUDIO="sound"\n$v\n';
+}
+
+class LocalRendition {
+  HttpServer? _server;
+  int _serial = 0;
+
+  Future<String?> open(String playlist) async {
+    await stop();
+    final serial = _serial;
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    if (_serial != serial) {
+      await server.close(force: true);
+      return null;
+    }
+    _server = server;
+    final path = '/${Random.secure().nextInt(1 << 31)}.m3u8';
+    server.listen((request) async {
+      final res = request.response;
+      try {
+        if (request.uri.path != path || !{'GET', 'HEAD'}.contains(request.method)) {
+          res.statusCode = HttpStatus.notFound;
+        } else {
+          res.headers.contentType = ContentType('application', 'vnd.apple.mpegurl');
+          res.headers.set('Cache-Control', 'no-store');
+          res.contentLength = utf8.encode(playlist).length;
+          if (request.method == 'GET') res.add(utf8.encode(playlist));
+        }
+        await res.close();
+      } catch (_) {
+        // The player may have switched sources and closed this request.
+      }
+    });
+    return 'http://127.0.0.1:${server.port}$path';
+  }
+
+  Future<void> stop() async {
+    _serial++;
+    final server = _server;
+    _server = null;
+    await server?.close(force: true);
   }
 }

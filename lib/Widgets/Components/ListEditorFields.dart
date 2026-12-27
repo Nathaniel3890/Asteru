@@ -54,6 +54,9 @@ class ListStatusField extends StatelessWidget {
   );
 }
 
+int stepListProgress(int value, int by, int? total) =>
+    (value + by).clamp(0, total ?? 1 << 30);
+
 class ListProgressField extends StatefulWidget {
   final ListEditorDraft draft;
   final int? total;
@@ -86,9 +89,7 @@ class _ListProgressFieldState extends State<ListProgressField> {
   }
 
   void _bump(int by) {
-    final next = widget.draft.progress.value + by;
-    final max = widget.total;
-    widget.draft.progress.value = next.clamp(0, max ?? 1 << 30);
+    widget.draft.progress.value = stepListProgress(widget.draft.progress.value, by, widget.total);
   }
 
   @override
@@ -112,7 +113,13 @@ class _ListProgressFieldState extends State<ListProgressField> {
             ),
           ),
           SizedBox(width: Dimens.gapSm),
+          Watch(() => IconButton.filledTonal(
+            tooltip: 'Decrease progress by one',
+            onPressed: widget.draft.progress.value > 0 ? () => _bump(-1) : null,
+            icon: const Icon(Icons.remove_rounded),
+          )),
           IconButton.filledTonal(
+            tooltip: 'Increase progress by one',
             onPressed: () => _bump(1),
             icon: const Icon(Icons.add_rounded),
           ),

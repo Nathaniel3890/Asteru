@@ -249,6 +249,7 @@ class ResumeStore {
     required String? thumbnail,
     required int position,
     required int duration,
+    bool interrupted = false,
     Map<String, Object?>? episode,
   }) {
     _load();
@@ -258,7 +259,7 @@ class ResumeStore {
       _drop(slot);
       return;
     }
-    final done = duration > 0 && position / duration >= _finished;
+    final done = !interrupted && duration > 0 && position / duration >= _finished;
     final started = kind == ResumeKind.watch
         ? position >= _minSeconds
         : position >= 1;

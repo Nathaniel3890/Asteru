@@ -21,6 +21,7 @@ import '../Comments/Data/CommentsTarget.dart';
 class ThemesState {
   final MediaService service;
   final Media media;
+  void Function()? stopAudio;
 
   ThemesState(this.service, this.media);
 
@@ -41,8 +42,8 @@ class ThemesState {
     failed.value = false;
     try {
       final known = CommentsTarget.cached(service, media);
-      if (known != null) result.value = AnimeThemes.cached(known);
-      await Future.wait([_clips(known), _titles(force)]);
+      result.value = AnimeThemes.cached(known, _malId);
+      await Future.wait([_clips(known, force), _titles(force)]);
     } catch (e) {
       failed.value = true;
       logger('Theme lookup failed: $e', tag: 'THEMES');
@@ -51,13 +52,17 @@ class ThemesState {
     }
   }
 
-  Future<void> _clips(int? known) async {
+  int? get _malId => media.malId ??
+      (media is AnilistMedia ? (media as AnilistMedia).idMal : null) ??
+      (service.id == 'mal' ? int.tryParse(media.id.split('/').last) : null);
+
+  Future<void> _clips(int? known, bool force) async {
     try {
-      final id = known ?? await CommentsTarget.resolve(service, media)
-          .timeout(const Duration(seconds: 8));
-      if (id == null || id <= 0) return;
-      final clips = await AnimeThemes.forAnilist(id)
-          .timeout(const Duration(seconds: 15));
+      final mal = _malId;
+      final id = known ?? (mal != null ? null : await CommentsTarget.resolve(service, media)
+          .timeout(const Duration(seconds: 8)));
+      if (id == null && mal == null) return;
+      final clips = await AnimeThemes.load(id, mal, force: force);
       if (clips != null) result.value = clips;
     } catch (e) {
       failed.value = true;
@@ -73,9 +78,7 @@ class ThemesState {
           (result.value?.themes.any((e) => e.isOpening == op) ?? false) ||
           ((op ? media.anime?.op : media.anime?.ed)?.isNotEmpty ?? false);
       if (present(true) && present(false)) return;
-      final direct = media is AnilistMedia ? (media as AnilistMedia).idMal : null;
-      final mal = media.malId ?? direct ??
-          (service.id == 'mal' ? int.tryParse(media.id.split('/').last) : null) ??
+      final mal = _malId ??
           (await IdMapper.resolve(service, media).timeout(const Duration(seconds: 8))).mal;
       if (mal == null || mal <= 0) return;
       void show(SongNames names) {

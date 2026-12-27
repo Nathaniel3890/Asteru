@@ -19,6 +19,7 @@ String _short(String s) => s.replaceFirst(RegExp(r'\s+[（(][^()（）]+[）)]$'
 
 class ThemeTrack {
   final int? appleResourceId;
+  final Future<int?> Function()? resourceLookup;
   final String anime;
   final String title;
   final String artist;
@@ -27,7 +28,7 @@ class ThemeTrack {
   final String episodes;
 
   const ThemeTrack({required this.anime, required this.title, required this.artist,
-      required this.opening, required this.number, this.episodes = '', this.appleResourceId});
+      required this.opening, required this.number, this.episodes = '', this.appleResourceId, this.resourceLookup});
 
   String get kind => opening ? 'Opening' : 'Ending';
   String get index => RegExp(r'\d+').firstMatch(number)?.group(0) ?? '1';
@@ -47,10 +48,25 @@ class ThemeTrack {
     ThemeService.youtube => Uri.https('www.youtube.com', '/results', {'search_query': videoQuery}),
   };
 
-  Future<AppleResults> appleSongs({String? manual}) => findAppleSongs(
-    title: title, artist: artist, query: query, resourceId: appleResourceId,
-    manual: manual, request: _catalog,
-  );
+  Future<AppleResults> appleSongs({String? manual}) async {
+    Future<AppleResults> queryCatalog(int? resource) => findAppleSongs(
+      title: title, artist: artist, query: query, resourceId: resource,
+      manual: manual, request: _catalog,
+    );
+    final results = await queryCatalog(appleResourceId);
+    if (manual != null || appleResourceId != null || results.match != null ||
+        resourceLookup == null) return results;
+    try {
+      final id = await resourceLookup!().timeout(const Duration(seconds: 2));
+      if (id != null) {
+        final retry = await queryCatalog(id);
+        if (retry.match != null || retry.songs.length > results.songs.length) return retry;
+      }
+    } catch (_) {
+      // Keep the original search results when the optional lookup is down.
+    }
+    return results;
+  }
 
   bool matchesCut(String candidate, Duration? length) {
     if (length == null || length.inSeconds < 30 || length.inSeconds > 155) return false;
@@ -317,7 +333,7 @@ class _ServicesState extends State<_Services> {
                     tooltip: 'Search $name', onPressed: busy == null
                         ? () => open(service, searchOnly: true) : null),
           ),
-        if (widget.audio != null || widget.versions.length > 1) const Divider(),
+        if (widget.audio != null || widget.versions.isNotEmpty) const Divider(),
         if (widget.audio != null)
           ListTile(
             enabled: busy == null,
@@ -328,10 +344,10 @@ class _ServicesState extends State<_Services> {
               widget.audio!();
             },
           ),
-        if (widget.versions.length > 1)
+        if (widget.versions.isNotEmpty)
           ExpansionTile(
             leading: const Icon(Icons.video_library_outlined),
-            title: const Text('Video versions'),
+            title: const Text('Playback options'),
             children: [
               for (final (label, play) in widget.versions)
                 ListTile(

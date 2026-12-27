@@ -1,3 +1,4 @@
+import 'Core/Preferences/Pref.dart';
 import 'dart:async';
 import 'dart:collection';
 import 'dart:io';
@@ -53,6 +54,19 @@ String _field(String label, Object? Function() read) {
     value = 'unavailable';
   }
   return '${label.padRight(13)} : $value';
+}
+
+// Keep a short diagnostic separate from the full log. It deliberately
+// excludes Android descriptions, stack traces, URLs and account details.
+const exitSummary = Pref<String>('lastAbnormalExit', '', PrefLocation.CACHE);
+
+String? summarizeExit(String? record) {
+  if (record == null) return null;
+  final match = RegExp(r'^reason=([A-Z_]+) status=(-?\d+) time=([\d-]+ [\d:]+) rssKb=(\d+)').firstMatch(record);
+  if (match == null) return null;
+  final rss = int.tryParse(match[4]!) ?? 0;
+  return '${match[3]} · ${match[1]} (status ${match[2]})'
+      '${rss > 0 ? ' · ${(rss / 1024).round()} MB RSS' : ''}';
 }
 
 class Logger {
@@ -125,7 +139,12 @@ class Logger {
       }
     }
 
-    final javaCrash = await NativeLogger.importJavaCrashLogs();
+    String? javaCrash;
+    try {
+      javaCrash = await NativeLogger.importJavaCrashLogs();
+    } catch (_) {
+      // A malformed old diagnostic must not prevent the next app launch.
+    }
     if (javaCrash != null) {
       _sink
         ?..writeln('==== JAVA CRASH DETECTED ====')
@@ -134,6 +153,8 @@ class Logger {
     }
 
     final lastExit = await NativeLogger.lastExit();
+    final summary = summarizeExit(lastExit);
+    if (summary != null) exitSummary.value = summary;
     if (lastExit != null) {
       _sink
         ?..writeln('==== PREVIOUS RUN ENDED ABNORMALLY ====')
@@ -149,7 +170,7 @@ class Logger {
     _initialized = true;
     _startWriter();
 
-    unawaited(NativeLogger.startLogStream());
+    unawaited(NativeLogger.startLogStream().catchError((Object _) {}));
   }
 
   static final List<List<String>> _captures = [];
@@ -189,7 +210,8 @@ class Logger {
   }
 
   static void _enqueue(String log) {
-    _queue.add(log);
+    if (_queue.length >= 512) _queue.removeFirst();
+    _queue.add(log.length > 16384 ? log.substring(0, 16384) : log);
     _startWriter();
   }
 

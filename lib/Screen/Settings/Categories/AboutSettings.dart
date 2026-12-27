@@ -21,6 +21,18 @@ List<Setting> aboutSettings(BuildContext context) => [
     description: settingsAppVersion.value,
     icon: Icons.info_outline_rounded,
   ),
+  if (Platform.isAndroid)
+    Setting.normal(
+      name: 'Last unexpected exit',
+      description: exitSummary.rx.value.isEmpty
+          ? 'No unexpected exit recorded by Android.'
+          : exitSummary.rx.value,
+      icon: Icons.monitor_heart_outlined,
+      onClick: () {
+        final summary = exitSummary.value;
+        if (summary.isNotEmpty) copyToClipboard(summary, message: 'Exit details copied');
+      },
+    ),
   Setting.normal(
     name: getString.logFile,
     description: getString.logFileDesc,
@@ -49,6 +61,7 @@ List<Setting> aboutSettings(BuildContext context) => [
 ];
 
 Future<void> _deleteLogs() async {
+  exitSummary.rx.value = '';
   final freed = await Logger.clearFiles();
   snackString(getString.logDeleted(formatBytes(freed)));
 }

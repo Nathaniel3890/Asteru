@@ -1,3 +1,4 @@
+import 'Components/InfoLayout.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -122,6 +123,7 @@ class _DetailScreenState extends BaseScreen<DetailScreen>
                 onEditList: state.mutations == null ? null : state.editList,
                 onFavourite: state.canFavourite ? state.toggleFavourite : null,
                 favouriteBusy: state.favouriteBusy,
+                onLayout: _editLayout,
                 onShareCard: () => unawaited(
                   showShareCard(
                     context,
@@ -238,6 +240,23 @@ class _DetailScreenState extends BaseScreen<DetailScreen>
     );
   }
 
+  Future<void> _editLayout() async {
+    final anime = state.isAnime;
+    final pref = infoPreference(anime);
+    final saved = await editInfoLayout(context, anime, pref.rx.value);
+    if (!mounted || saved == null) return;
+    final old = InfoLayout.decode(pref.rx.value, anime: anime);
+    final next = InfoLayout.decode(saved, anime: anime);
+    if (anime && next.hidden.contains(InfoBlock.themes)) state.themes.stopAudio?.call();
+    pref.rx.value = saved;
+    if (anime && old.hidden.contains(InfoBlock.themes) &&
+        !next.hidden.contains(InfoBlock.themes) && !find<OfflineMode>().isOffline.value) {
+      unawaited(state.themes.load());
+    }
+    _selectTab(0);
+    if (state.scroll.hasClients) state.scroll.jumpTo(0);
+  }
+
   Widget _infoSliver() {
     // Keep the header and first rows during the hero animation. Data
     // requests continue, but expensive shelves wait for the route to settle.
@@ -253,33 +272,42 @@ class _DetailScreenState extends BaseScreen<DetailScreen>
     final reviews = widgets.indexWhere((item) => item.widget is ReviewsShelf);
     final trailerAt = widgets.length.clamp(0, 2);
     final themesAt = reviews < 0 ? widgets.length : reviews;
+    final saved = infoPreference(state.isAnime).rx.value;
+    final layout = InfoLayout.decode(saved, anime: state.isAnime);
+    final blocks = <(InfoBlock?, Widget)>[];
+    for (var i = 0; i <= widgets.length; i++) {
+      if (!preview && i == trailerAt && !layout.hidden.contains(InfoBlock.trailers)) {
+        blocks.add((InfoBlock.trailers, _trailers(false)));
+      }
+      if (!preview && i == themesAt && state.isAnime && !layout.hidden.contains(InfoBlock.themes)) {
+        blocks.add((InfoBlock.themes, _themes()));
+      }
+      if (i == widgets.length) break;
+      final item = widgets[i];
+      blocks.add((infoBlock(item), KeyedSubtree(
+        key: ValueKey('detail-$i-${item.title ?? item.type}'),
+        child: ScreenWidgetView(
+          item, heroPrefix: 'detail:${state.host.media.value.id}',
+          onMediaTap: state.open, onCharacterTap: state.openCharacter,
+          onStaffTap: state.openStaff,
+        ),
+      )));
+    }
+    final arranged = layout.arrange(blocks, original: saved.isEmpty);
     final items = <Widget>[
       if (state.error.value != null) _errorCard(),
-      for (final (i, item) in widgets.indexed) ...[
-        if (!preview && i == trailerAt) _trailers(false),
-        if (!preview && i == themesAt && state.isAnime) _themes(),
-        KeyedSubtree(
-          key: ValueKey('detail-$i-${item.title ?? item.type}'),
-          child: DpadLane(
-            laneKey: state.lane(i + 2),
-            memoryKey: 'detail-${state.host.media.value.id}-$i',
-            verticalEdge: DpadEdgeBehavior.stop,
-            horizontalEdge: state.horizontalEdge,
-            onEdge: (d) => state.laneEdge(i + 2, d),
-            child:
-                ScreenWidgetView(
-                  item,
-                  heroPrefix: 'detail:${state.host.media.value.id}',
-                  onMediaTap: state.open,
-                  onCharacterTap: state.openCharacter,
-                  onStaffTap: state.openStaff,
-                ),
-          ),
+      for (final (i, child) in arranged.indexed)
+        DpadLane(
+          laneKey: state.lane(i + 2),
+          memoryKey: 'detail-${state.host.media.value.id}-$i',
+          verticalEdge: DpadEdgeBehavior.stop,
+          horizontalEdge: state.horizontalEdge,
+          onEdge: (d) => state.laneEdge(i + 2, d),
+          child: child,
         ),
-      ],
+      if (!preview && arranged.isEmpty)
+        Center(child: TextButton(onPressed: _editLayout, child: const Text('Edit Info layout'))),
       if (preview && !entering) const LinearProgressIndicator(minHeight: 2),
-      if (!preview && trailerAt == widgets.length) _trailers(false),
-      if (!preview && reviews < 0 && state.isAnime) _themes(),
     ];
     return SliverList(
       delegate: SliverChildBuilderDelegate(

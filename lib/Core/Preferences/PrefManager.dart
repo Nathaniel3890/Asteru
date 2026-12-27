@@ -328,9 +328,24 @@ class PrefManager {
     }
   }
 
+  static void trimCache() {
+    _cache.removeWhere((key, _) =>
+        key.startsWith('CACHE/') && !_pending.containsKey(key) && !_rx.containsKey(key));
+  }
+
   static Object? _readRaw(String storageKey) {
     if (_cache.containsKey(storageKey)) return _cache[storageKey];
-    final value = _kv.getByKeySync(storageKey)?.value;
+    final row = _kv.getByKeySync(storageKey);
+    Object? value;
+    try {
+      value = row?.value;
+    } on FormatException {
+      if (!storageKey.startsWith('CACHE/')) rethrow;
+      logger('Ignored an unreadable cached value', tag: 'CACHE');
+    } on TypeError {
+      if (!storageKey.startsWith('CACHE/')) rethrow;
+      logger('Ignored a malformed cached value', tag: 'CACHE');
+    }
     _cache[storageKey] = value;
     return value;
   }

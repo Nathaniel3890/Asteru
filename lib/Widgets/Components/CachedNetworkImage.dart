@@ -35,15 +35,19 @@ Widget cachedNetworkImage({
           1.0,
           3.0,
         );
-  final decodeWidth =
+  final rawWidth =
       cacheWidth ??
       ((width != null && width.isFinite)
           ? (width * ratio).ceil()
           : (height != null && height.isFinite ? null : _maxDecode));
+  final decodeWidth = rawWidth?.clamp(1, _maxDecode);
+  final decodeHeight = decodeWidth == null && height != null && height.isFinite
+      ? (height * ratio).ceil().clamp(1, _maxDecode) : null;
   if (File(imageUrl).isAbsolute) {
     return Image.file(
       File(imageUrl),
       cacheWidth: decodeWidth,
+      cacheHeight: decodeHeight,
       fit: fit,
       width: width,
       height: height,
@@ -73,9 +77,7 @@ Widget cachedNetworkImage({
     width: width,
     height: height,
     memCacheWidth: decodeWidth,
-    memCacheHeight: decodeWidth == null && height != null && height.isFinite
-        ? (height * ratio).ceil()
-        : null,
+    memCacheHeight: decodeHeight,
     placeholder: placeholder ?? (context, url) => const SizedBox.shrink(),
     errorWidget:
         errorWidget ?? (context, url, error) => const SizedBox.shrink(),

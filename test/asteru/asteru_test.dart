@@ -1,3 +1,4 @@
+import 'release38.dart';
 import 'alpha.dart';
 import 'loading.dart';
 import 'package:dartotsu/Screen/Detail/Components/AppleCatalog.dart';
@@ -53,6 +54,7 @@ class _AmbiguousTrack extends ThemeTrack {
 void main() {
   group("Loading", loadingTests);
   group("Detail", alphaTests);
+  group("Playback and layout", release38Tests);
   test('six simultaneous alerts retain separate images and destinations', () async {
     final manager = _RecordingManager();
     final alerts = [

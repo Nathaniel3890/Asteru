@@ -1,3 +1,4 @@
+import 'Components/InfoLayout.dart';
 import 'Components/ThemesState.dart';
 import '../../Core/SourceAlerts/SourceSubscriptions.dart';
 import '../../Core/Offline/OfflineMode.dart';
@@ -77,6 +78,7 @@ class DetailState extends ScreenState {
 
   void selectTab(int index) {
     if (tab.value == index) return;
+    if (tab.value == 0 && isAnime) themes.stopAudio?.call();
     if (!visited.contains(index)) visited.add(index);
     tab.value = index;
     if (index == 3) return; // Keep the last reading or viewing tab on reopen.
@@ -147,7 +149,8 @@ class DetailState extends ScreenState {
     });
     unawaited(load());
     // Start with the title, independent of the lazy sliver below the synopsis.
-    if (isAnime && !find<OfflineMode>().isOffline.value) {
+    if (isAnime && !find<OfflineMode>().isOffline.value &&
+        !InfoLayout.decode(infoPreference(true).value, anime: true).hidden.contains(InfoBlock.themes)) {
       unawaited(themes.load());
     }
   }

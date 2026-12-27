@@ -7,9 +7,10 @@ class ThemeSongCard extends StatelessWidget {
   final VoidCallback? play;
   final VoidCallback? audio;
   final ThemeVersions versions;
+  final bool audioMode;
 
   const ThemeSongCard({super.key, required this.track, this.play, this.audio,
-      this.versions = const []});
+      this.audioMode = false, this.versions = const []});
 
   void open(BuildContext context) => showThemeOptions(context, track,
       audio: audio, versions: versions);
@@ -50,7 +51,7 @@ class ThemeSongCard extends StatelessWidget {
         icon: Icon(Icons.music_note_rounded, color: colors.onSurfaceVariant),
       ),
       IconButton.filledTonal(
-        tooltip: play == null ? 'Find video on YouTube' : 'Play video',
+        tooltip: play == null ? 'Find video on YouTube' : audioMode ? 'Play audio' : 'Play video',
         style: IconButton.styleFrom(
           minimumSize: const Size.square(42),
           backgroundColor: colors.primaryContainer,
@@ -58,7 +59,7 @@ class ThemeSongCard extends StatelessWidget {
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         ),
         onPressed: play ?? () => showThemeOptions(context, track, youtube: true),
-        icon: Icon(play == null ? Icons.smart_display_rounded : Icons.play_arrow_rounded),
+        icon: Icon(play == null ? Icons.smart_display_rounded : audioMode ? Icons.headphones_rounded : Icons.play_arrow_rounded),
       ),
     ]);
     return Padding(

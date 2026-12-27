@@ -1,3 +1,5 @@
+import 'Engine/StreamProxy.dart' show pairedPlaylist;
+import 'Engine/PlaybackChecks.dart';
 import '../Detail/Watch/Components/StreamGroups.dart' show streamKindOf, StreamKind;
 import '../../Core/Cast/CastService.dart';
 import '../../Core/Downloads/DownloadEngine.dart';
@@ -455,7 +457,7 @@ class PlayerState extends ScreenState {
     });
     _positionSub = engine.position.listen(_onPosition);
     _completedSub = engine.completed.listen((done) {
-      if (done) _onCompleted();
+      if (done && !cast.active) _onCompleted();
     });
     _rateSub?.dispose();
     _rateSub = engine.rate.listen((_) => _anchorPresence());
@@ -707,6 +709,9 @@ class PlayerState extends ScreenState {
       _watchedMarked = false;
       _lastSave = -1;
       _lastGood = Duration.zero;
+      _longest = Duration.zero;
+      _interrupted = null;
+      _retryFrom = Duration.zero;
       _recoveries = 0;
       _brokenStreams.clear();
       await selectStream(chosen, fromStart: false);
@@ -774,14 +779,19 @@ class PlayerState extends ScreenState {
     bool fromStart = false,
     Duration? startAt,
     bool remember = true,
+    String? paired,
   }) async {
     if (choice < 0 || choice >= videos.length) return;
     final generation = _generation;
-    final keep = _watchPosition;
+    cancelCountdown();
+    final interrupted = _interrupted;
+    final keep = interrupted != null && interrupted > const Duration(seconds: 3)
+        ? interrupted - const Duration(seconds: 3) : _watchPosition;
     final casting = cast.device.value;
-    final switching = _watchDuration > Duration.zero && !loading.value;
+    final switching = (_interrupted != null || _watchDuration > Duration.zero) && !loading.value;
     videoIndex.value = choice;
     final chosen = videos[choice];
+    if (remember && !loading.value) _recoveries = 0;
     if (remember) rememberStream(chosen);
     loading.value = true;
     loadError.value = null;
@@ -793,7 +803,9 @@ class PlayerState extends ScreenState {
     } else if (!fromStart && (settings.resume || switching)) {
       final saved = _savedPlayback();
       if (saved != null && !saved.finished) {
-        start = Duration(seconds: saved.position);
+        start = Duration(seconds: saved.interrupted && saved.position > 3
+            ? saved.position - 3 : saved.position);
+        if (saved.interrupted) _interrupted = Duration(seconds: saved.position);
       }
     }
     torrentMissing.value = false;
@@ -810,6 +822,7 @@ class PlayerState extends ScreenState {
         start: start,
         title: item.title,
         autoplay: casting == null,
+        paired: paired,
       );
       if (generation != _generation) return;
       await engine.setRate(settings.speed);
@@ -868,7 +881,7 @@ class PlayerState extends ScreenState {
         stale,
       ).run(chosen),
     );
-    unawaited(_verifyAudio(generation));
+    unawaited(_verifyAudio(chosen, stale));
     syncPip();
     final skipMedia = request.media;
     final skipService = request.service;
@@ -914,28 +927,52 @@ class PlayerState extends ScreenState {
     }
   }
 
-  Future<void> _verifyAudio(int generation) async {
-    for (var attempt = 0; attempt < 3; attempt++) {
-      await Future<void>.delayed(const Duration(milliseconds: 2000));
-      if (_closed || generation != _generation) return;
-      final tracks = engine.audioTracks.value;
-      if (tracks.isEmpty || !engine.playing.value) continue;
-      final probe = await engine.audioProbe();
-      final aid = probe['aid'] ?? '';
-      final silent =
-          aid == 'no' ||
-          aid == 'false' ||
-          aid.isEmpty ||
-          (probe['current-ao'] ?? '').isEmpty ||
-          (probe['audio-params/format'] ?? '').isEmpty ||
-          probe['mute'] == 'yes';
-      logger(
-        'Audio check ${attempt + 1}: $probe tracks=${tracks.map((t) => t.id).toList()} silent=$silent',
-        tag: 'PLAYER',
-      );
-      if (!silent) return;
-      final wanted = tracks.where((t) => t.id == aid).followedBy(tracks).first;
-      await engine.reselectAudio(wanted.id);
+  Future<void> _verifyAudio(v.Video video, bool Function() stale) async {
+    final current = engine;
+    final external = TrackSelector.externalAudioOf(video);
+    final tried = <String>{};
+    var attached = 0;
+    var checked = 0;
+    bool cancelled() => stale() || current.manualAudio || cast.active || loading.value;
+    try {
+      // Track discovery can finish late on HLS. Allow the automatic
+      // language selector to run first and never change a manual choice.
+      for (var attempt = 0; attempt < 7; attempt++) {
+        await Future<void>.delayed(Duration(milliseconds: attempt == 0 ? 3200 : 1700));
+        if (cancelled()) return;
+        if (!current.playing.value || current.buffering.value) continue;
+        final probe = await current.audioProbe();
+        if (cancelled() || probe.isEmpty || probe['mute'] == 'yes' ||
+            double.tryParse(probe['volume'] ?? '') == 0 || audioReady(probe)) return;
+        checked++;
+        final tracks = current.audioTracks.value;
+        final aid = probe['aid'];
+        final wanted = tracks.where((t) => t.id == aid).followedBy(tracks)
+            .where((t) => !tried.contains(t.id)).firstOrNull;
+        if (wanted != null) {
+          tried.add(wanted.id);
+          await current.reselectAudio(wanted.id);
+          continue;
+        }
+        if (!current.joinedAudio && attached < external.length) {
+          final audio = external[attached++];
+          final joined = pairedPlaylist(video.url, audio.file!);
+          if (joined != null) {
+            final at = current.position.value;
+            await selectStream(videoIndex.value, startAt: at, remember: false, paired: joined);
+            return;
+          }
+          await current.addAudio(audio.file!, audio.label ?? 'Audio', automatic: true);
+        }
+      }
+      if (checked > 1 && !cancelled() && current.playing.value) {
+        final probe = await current.audioProbe();
+        if (!cancelled() && !audioReady(probe) && probe['mute'] != 'yes') {
+          snackString('No playable audio detected. Try a different audio track or stream.');
+        }
+      }
+    } catch (e, st) {
+      if (!stale()) logError('PlayerState', e, st, 'Audio recovery failed');
     }
   }
 
@@ -944,6 +981,9 @@ class PlayerState extends ScreenState {
   Disposer? _fpsSub;
   final presenceClock = Live<(int, int)>((0, 0));
   Duration _lastGood = Duration.zero;
+  Duration _longest = Duration.zero;
+  Duration _retryFrom = Duration.zero;
+  Duration? _interrupted;
   int _recoveries = 0;
   bool _recovering = false;
 
@@ -974,35 +1014,49 @@ class PlayerState extends ScreenState {
     return false;
   }
 
-  Future<void> _recover() async {
-    if (_closed || _recovering || loading.value) return;
-    final at = _lastGood;
-    if (at < const Duration(seconds: 3) || _recoveries >= 3) return;
+  Future<void> _recover({bool earlyEnd = false}) async {
+    if (_closed || _recovering || loading.value || cast.active) return;
+    final at = _interrupted ?? _lastGood;
+    if (at < const Duration(seconds: 3) || _recoveries >= 2) {
+      if (earlyEnd) {
+        loadError.value = 'Stream ended early. Try another stream or retry this episode.';
+      }
+      return;
+    }
     _recovering = true;
     final generation = _generation;
-    await Future<void>.delayed(const Duration(milliseconds: 1200));
-    final alive =
-        engine.duration.value > Duration.zero &&
-        engine.position.value > const Duration(seconds: 1);
-    if (alive || _closed || loading.value || generation != _generation) {
+    final epoch = engine.streamEpoch;
+    bool stale() => _closed || loading.value || cast.active ||
+        generation != _generation || epoch != engine.streamEpoch;
+    await Future<void>.delayed(Duration(milliseconds: earlyEnd ? 400 : 1200));
+    // A stalled player still reports its last position. Require actual
+    // forward progress before deciding that playback recovered on its own.
+    if (stale() || engine.position.value > at + const Duration(milliseconds: 200) ||
+        (!earlyEnd && _interrupted == null && !engine.playing.value && !engine.completed.value)) {
       _recovering = false;
       return;
     }
     _recoveries++;
+    _retryFrom = at;
     logger('Player recovering at ${at.inSeconds}s', tag: 'PLAYER');
     try {
       var index = videoIndex.value;
       if (request.source != null && !item.hasFixedStreams) {
         final label = index < videos.length ? streamLabel(videos[index]) : null;
-        final fresh = await fetchStreams(item);
-        if (generation != _generation || _closed) return;
+        final fresh = await fetchStreams(item).timeout(const Duration(seconds: 14));
+        if (stale() || engine.position.value > at + const Duration(seconds: 1)) return;
         if (fresh.isNotEmpty) {
           videos.value = fresh;
           index = (label == null ? null : bestStreamIndex(fresh, label)) ?? 0;
         }
       }
-      await selectStream(index, startAt: at);
+      if (stale()) return;
+      final back = at > const Duration(seconds: 4) ? const Duration(seconds: 3) : Duration.zero;
+      await selectStream(index, startAt: at - back, remember: false);
     } catch (e, st) {
+      if (!stale() && _interrupted != null) {
+        loadError.value = 'Could not reconnect. Your position is saved. Try another stream.';
+      }
       logError('PlayerState', e, st);
     } finally {
       _recovering = false;
@@ -1030,9 +1084,18 @@ class PlayerState extends ScreenState {
 
   void _onPosition(Duration position) {
     _syncPresence(position);
+    if (!loading.value && position > Duration.zero && _watchDuration > _longest) {
+      _longest = _watchDuration;
+    }
+    if (_interrupted != null && !loading.value &&
+        (position > _interrupted! + const Duration(seconds: 1) ||
+        (position > Duration.zero && position + const Duration(seconds: 10) < _interrupted! &&
+         !_recovering && engine.playing.value))) {
+      _interrupted = null;
+    }
     if (position > const Duration(seconds: 2) && !loading.value) {
       if (_recoveries > 0 &&
-          position > _lastGood + const Duration(seconds: 30)) {
+          position > _retryFrom + const Duration(seconds: 30)) {
         _recoveries = 0;
       }
       if (_recoveries == 0 || position > _lastGood) _lastGood = position;
@@ -1090,6 +1153,8 @@ class PlayerState extends ScreenState {
 
   void _autoSkip(SkipStamp stamp) {
     if (!_wantsSkip(stamp.kind)) return;
+    if (!safeAutoSkip(stamp.start, stamp.end, _watchDuration.inSeconds,
+        ending: stamp.kind == SkipKind.ending)) return;
     if (settings.skipOnce && !_skipped.add(stamp.kind)) return;
     seekTo(Duration(seconds: stamp.end.ceil()));
   }
@@ -1121,7 +1186,28 @@ class PlayerState extends ScreenState {
   }
 
   void _onCompleted() {
-    if (!settings.autoPlay || !hasNext || loading.value) return;
+    if (_closed || loading.value) return;
+    if (!cast.active && request.source != null && !item.hasFixedStreams) {
+      final position = _watchPosition > Duration.zero ? _watchPosition : _lastGood;
+      final total = _watchDuration > _longest ? _watchDuration : _longest;
+      final reason = classifyEnd(position, total,
+          minutes: item.unit?.runtime ?? request.media?.anime?.episodeDuration);
+      if (reason != EndReason.finished) {
+        cancelCountdown();
+        _interrupted ??= position;
+        _saveProgress(force: true);
+        logger('Unexpected end at ${position.inSeconds}s of ${total.inSeconds}s (${reason.name})',
+            tag: 'PLAYER');
+        if (reason == EndReason.interrupted) {
+          unawaited(_recover(earlyEnd: true));
+        } else {
+          snackString('Stream ended before the listed runtime. Progress saved. Check another stream or tap Next.');
+        }
+        return;
+      }
+    }
+    _interrupted = null;
+    if (!settings.autoPlay || !hasNext) return;
     final delay = settings.autoPlayDelay;
     if (delay <= 0) {
       playNextNow();
@@ -1318,12 +1404,14 @@ class PlayerState extends ScreenState {
   }
 
   void _saveProgress({bool force = false}) {
-    final position = _watchPosition.inSeconds;
-    final total = _watchDuration.inSeconds;
+    final position = (_interrupted ?? _watchPosition).inSeconds;
+    final total = (_interrupted != null && _longest > _watchDuration
+        ? _longest : _watchDuration).inSeconds;
     if (total <= 0 || position <= 0 || !_localSave) return;
     if (!force && position == _lastSave) return;
     _lastSave = position;
-    final entry = Playback(position: position, duration: total);
+    final entry = Playback(position: position, duration: total,
+        interrupted: _interrupted != null);
     final rec = record;
     if (rec != null) {
       rec.playback[itemKey] = entry;
@@ -1342,6 +1430,7 @@ class PlayerState extends ScreenState {
           thumbnail: _episodeShot(),
           position: position,
           duration: total,
+          interrupted: _interrupted != null,
           episode: item.episode?.toJson().cast<String, Object?>(),
         );
       }
@@ -1376,7 +1465,7 @@ class PlayerState extends ScreenState {
   }
 
   void _commitWatched() {
-    if (_watchedMarked) return;
+    if (_watchedMarked || _interrupted != null) return;
     final total = _watchDuration.inSeconds;
     if (total <= 0) return;
     final fraction = _watchPosition.inSeconds / total;

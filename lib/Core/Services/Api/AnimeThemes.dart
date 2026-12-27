@@ -5,6 +5,9 @@ import '../../State/State.dart';
 class ThemeVideo {
   final String link;
   final int resolution;
+  final bool subbed;
+  final int? version;
+  final bool spoiler;
   final bool clean;
   final String? source;
   final String? tags;
@@ -13,6 +16,9 @@ class ThemeVideo {
   const ThemeVideo({
     required this.link,
     this.resolution = 0,
+    this.subbed = false,
+    this.version,
+    this.spoiler = false,
     this.clean = false,
     this.source,
     this.tags,
@@ -21,6 +27,9 @@ class ThemeVideo {
 
   String get label {
     final parts = <String>[
+      if (version != null) 'v$version',
+      if (subbed) 'Subbed',
+      if (spoiler) 'Spoiler',
       if (resolution > 0) '${resolution}p',
       if (clean) 'NC',
       if (source != null && source!.isNotEmpty) source!,
@@ -87,7 +96,8 @@ class AnimeTheme {
       [for (final e in entries) ...e.videos]
         ..sort((a, b) => _rank(b).compareTo(_rank(a)));
 
-  static int _rank(ThemeVideo v) => v.resolution + (v.clean ? 5 : 0);
+  static int _rank(ThemeVideo v) => v.resolution + (v.clean ? 5 : 0) -
+      (v.spoiler ? 100000 : 0);
 }
 
 class AnimeThemesResult {
@@ -117,124 +127,191 @@ int? _appleId(Object? resources) {
   return null;
 }
 
+String _text(Object? v) => v is String ? v.trim() : '';
+
+String? _mediaLink(Map row, String host) {
+  final value = _text(row['link']);
+  final uri = Uri.tryParse(value);
+  if (uri != null && uri.scheme == 'https' && uri.host.isNotEmpty &&
+      uri.userInfo.isEmpty) return uri.toString();
+  final file = _text(row['basename']);
+  if (file.isEmpty || file.contains('/') || file == '..' || file == '.') return null;
+  return Uri.https(host, '/$file').toString();
+}
+
+List _rows(Object? v) => v is List ? v : const [];
+
 AnimeThemesResult? parseAnimeThemes(Map<String, dynamic> json) {
-  final list = json['anime'];
-  if (list is! List || list.isEmpty) return null;
+  final data = json['data'];
+  final list = _rows(data is Map ? data['findAnimeByExternalSite'] : json['anime']);
+  if (list.isEmpty || list.first is! Map) return null;
   final anime = list.first as Map;
   final themes = <AnimeTheme>[];
-  for (final t in (anime['animethemes'] as List? ?? const [])) {
-    if (t is! Map) continue;
+  for (final t in _rows(anime['animethemes']).whereType<Map>()) {
+    final kind = _text(t['type']).toUpperCase();
+    if (kind != 'OP' && kind != 'ED') continue;
     final song = t['song'] is Map ? t['song'] as Map : const {};
-    final entries = <ThemeEntry>[];
-    for (final e in (t['animethemeentries'] as List? ?? const [])) {
-      if (e is! Map) continue;
-      final videos = <ThemeVideo>[];
-      for (final v in (e['videos'] as List? ?? const [])) {
-        if (v is! Map || v['link'] is! String) continue;
-        final audio = v['audio'];
-        videos.add(
-          ThemeVideo(
-            link: v['link'] as String,
-            resolution: int.tryParse('${v['resolution']}') ?? 0,
-            clean: v['nc'] == true,
-            source: v['source']?.toString(),
-            tags: v['tags']?.toString(),
-            audio: audio is Map ? audio['link']?.toString() : null,
-          ),
-        );
-      }
-
-      entries.add(
-        ThemeEntry(
-          episodes: e['episodes']?.toString(),
-          nsfw: e['nsfw'] == true,
-          spoiler: e['spoiler'] == true,
-          videos: videos,
-        ),
-      );
+    final name = song['title'];
+    final title = _text(name is Map ? name['romaji'] : name);
+    final artists = <String>{};
+    for (final row in [..._rows(song['artists']), ..._rows(song['performances'])].whereType<Map>()) {
+      final artist = row['artist'] is Map ? row['artist'] as Map : row;
+      final n = artist['name'];
+      final label = _text(n is Map ? n['main'] : n);
+      if (label.isNotEmpty) artists.add(label);
     }
-    if (entries.isEmpty && (song['title'] ?? '').toString().trim().isEmpty) continue;
-    themes.add(
-      AnimeTheme(
-        type: '${t['type'] ?? ''}',
-        slug: '${t['slug'] ?? ''}',
-        title: '${song['title'] ?? ''}',
-        appleResourceId: _appleId(song['resources']),
-        artists: [
-          for (final a in (song['artists'] as List? ?? const []))
-            if (a is Map && a['name'] is String) a['name'] as String,
-        ],
-        entries: entries,
-      ),
-    );
+    final entries = <ThemeEntry>[];
+    final seen = <String>{};
+    for (final e in _rows(t['animethemeentries']).whereType<Map>()) {
+      final videos = <ThemeVideo>[];
+      final rows = e['videos'];
+      for (final v in _rows(rows is Map ? rows['nodes'] : rows).whereType<Map>()) {
+        final link = _mediaLink(v, 'v.animethemes.moe');
+        if (link == null || !seen.add(link)) continue;
+        final audio = v['audio'];
+        videos.add(ThemeVideo(
+          link: link,
+          resolution: int.tryParse('${v['resolution']}') ?? 0,
+          clean: v['nc'] == true,
+          version: int.tryParse('${e['version']}'),
+          spoiler: e['spoiler'] == true || e['nsfw'] == true,
+          subbed: v['subbed'] == true,
+          source: _text(v['source']),
+          tags: _text(v['tags']),
+          audio: audio is Map ? _mediaLink(audio, 'a.animethemes.moe') : null,
+        ));
+      }
+      entries.add(ThemeEntry(episodes: e['episodes']?.toString(),
+          nsfw: e['nsfw'] == true, spoiler: e['spoiler'] == true, videos: videos));
+    }
+    if (entries.isEmpty && title.isEmpty) continue;
+    final slug = _text(t['slug']);
+    final sequence = t['sequence'] ?? themes.where((a) => a.type == kind).length + 1;
+    themes.add(AnimeTheme(
+      type: kind, slug: slug.isEmpty ? '$kind$sequence' : slug, title: title,
+      appleResourceId: _appleId(song['resources']),
+      artists: artists.toList(), entries: entries,
+    ));
   }
   themes.sort((a, b) {
     if (a.isOpening != b.isOpening) return a.isOpening ? -1 : 1;
     return _order(a.slug).compareTo(_order(b.slug));
   });
-  return AnimeThemesResult(
-    name: '${anime['name'] ?? ''}',
-    slug: '${anime['slug'] ?? ''}',
-    themes: themes,
-  );
+  return AnimeThemesResult(name: _text(anime['name']), slug: _text(anime['slug']), themes: themes);
 }
 
 int _order(String slug) =>
-    int.tryParse(RegExp(r'\d+').firstMatch(slug)?.group(0) ?? '') ?? 0;
+    int.tryParse(RegExp(r'\d+').firstMatch(slug)?.group(0) ?? '') ?? 1;
 
-bool _transient(int code) => code == 429 || code >= 500;
+const _query = r'''
+query Themes($site: ResourceSite!, $ids: [Int!]) {
+  findAnimeByExternalSite(site: $site, id: $ids) {
+    slug
+    animethemes {
+      type sequence slug
+      song { title { romaji } performances { artist { name { main } } } }
+      animethemeentries {
+        version episodes spoiler nsfw
+        videos { nodes {
+          link basename source resolution nc subbed tags
+          audio { link basename }
+        } }
+      }
+    }
+  }
+}
+''';
+
+typedef ThemeRead = Future<AnimeThemesResult?> Function(String site, int id, bool graph);
+
+/// The MAL ID often has the most complete mapping. Fall back on empty
+/// matches as well as failures, retaining usable text if no clips exist.
+Future<AnimeThemesResult?> lookupThemeClips(int? mal, int? ani, ThemeRead read) async {
+  AnimeThemesResult? partial;
+  Object? failure;
+  for (final graph in [true, false]) {
+    for (final (site, id) in [
+      (graph ? 'MAL' : 'MyAnimeList', mal),
+      (graph ? 'ANILIST' : 'AniList', ani),
+    ]) {
+      if (id == null || id <= 0) continue;
+      try {
+        final r = await read(site, id, graph).timeout(const Duration(seconds: 3));
+        if (r == null || r.themes.isEmpty) continue;
+        if (r.themes.any((t) => t.best != null)) return r;
+        partial ??= r;
+      } catch (e) {
+        failure = e;
+        if (e is _Throttled) break;
+      }
+    }
+  }
+  if (partial == null && failure != null) throw failure;
+  return partial;
+}
+
+class _Throttled implements Exception {}
 
 class AnimeThemes {
   AnimeThemes._();
 
-  static final _cache = Lru<int, (DateTime, AnimeThemesResult)>(64);
+  static final _cache = Lru<String, (DateTime, AnimeThemesResult)>(64);
+  static final _pending = <String, Future<AnimeThemesResult?>>{};
 
-  static AnimeThemesResult? cached(int id) {
-    final hit = _cache[id];
+  static void trim() => _cache.clear();
+
+  // GraphQL has no Apple IDs in the clip query. Request resource metadata
+  // only if the user asks for a song and the normal catalog match fails.
+  static Future<int?> appleId(String animeSlug, AnimeTheme clip) async {
+    if (!RegExp(r'^[a-zA-Z0-9_-]+$').hasMatch(animeSlug)) return null;
+    final response = await find<NetworkManager>().get(
+      'https://api.animethemes.moe/anime/$animeSlug',
+      query: {'include': 'animethemes.song.resources'},
+    );
+    if (!response.isOk || response.data is! Map) return null;
+    final anime = (response.data as Map)['anime'];
+    for (final row in _rows(anime is List ? anime : [anime]).whereType<Map>()) {
+      for (final theme in _rows(row['animethemes']).whereType<Map>()) {
+        final song = theme['song'];
+        if (theme['slug'] == clip.slug && song is Map) return _appleId(song['resources']);
+      }
+    }
+    return null;
+  }
+
+  static String _key(int? ani, int? mal) => '$ani/$mal';
+
+  static AnimeThemesResult? cached(int? ani, int? mal) {
+    final hit = _cache[_key(ani, mal)];
     if (hit == null || DateTime.now().difference(hit.$1) >= const Duration(hours: 6)) {
       return null;
     }
     return hit.$2;
   }
-  static final _pending = <int, Future<AnimeThemesResult?>>{};
 
-  static Future<AnimeThemesResult?> forAnilist(int id) {
-    final hit = cached(id);
-    if (hit != null) return Future.value(hit);
-    return _pending[id] ??= _fetch(id)
-        .then((r) {
-          if (r != null && r.themes.isNotEmpty) _cache[id] = (DateTime.now(), r);
-          return r;
-        })
-        .whenComplete(() {
-          _pending.remove(id);
-        });
+  static Future<AnimeThemesResult?> load(int? ani, int? mal, {bool force = false}) {
+    final key = _key(ani, mal);
+    final hit = cached(ani, mal);
+    if (!force && hit != null) return Future.value(hit);
+    return _pending[key] ??= lookupThemeClips(mal, ani, _fetch).then((r) {
+      if (r != null && r.themes.isNotEmpty) _cache[key] = (DateTime.now(), r);
+      return r;
+    }).whenComplete(() {
+      _pending.remove(key);
+    });
   }
 
-  static Future<AnimeThemesResult?> _fetch(int id) async {
-    final query = {
-      'filter[has]': 'resources',
-      'filter[site]': 'AniList',
-      'filter[external_id]': '$id',
-      'include':
-          'animethemes.animethemeentries.videos.audio,'
-          'animethemes.song.artists,animethemes.song.resources',
-    };
+  static Future<AnimeThemesResult?> _fetch(String site, int id, bool graph) async {
     final net = find<NetworkManager>();
-    var res = await net.get('https://api.animethemes.moe/anime', query: query);
-    if (res.statusCode == 400 || res.statusCode == 422) {
-      // Older AnimeThemes deployments may not allow nested resources.
-      query['include'] = 'animethemes.animethemeentries.videos.audio,animethemes.song.artists';
-      res = await net.get('https://api.animethemes.moe/anime', query: query);
-    }
-    for (
-      var attempt = 1;
-      attempt <= 2 && _transient(res.statusCode);
-      attempt++
-    ) {
-      await Future<void>.delayed(Duration(seconds: 2 * attempt));
-      res = await net.get('https://api.animethemes.moe/anime', query: query);
-    }
+    final res = graph
+        ? await net.post('https://graphql.animethemes.moe/',
+            headers: {'Accept': 'application/json'},
+            data: {'query': _query, 'variables': {'site': site, 'ids': [id]}})
+        : await net.get('https://api.animethemes.moe/anime', query: {
+            'filter[has]': 'resources', 'filter[site]': site, 'filter[external_id]': '$id',
+            'include': 'animethemes.song.artists,animethemes.animethemeentries.videos.audio',
+          });
+    if (res.statusCode == 429) throw _Throttled();
     if (!res.isOk) throw StateError('AnimeThemes HTTP ${res.statusCode}');
     final data = res.data;
     if (data is! Map) return null;

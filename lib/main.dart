@@ -1,3 +1,7 @@
+import 'Core/Services/Api/AnimeThemes.dart';
+import 'Core/Services/Screens/DetailCache.dart';
+import 'Screen/Detail/Watch/Data/Providers/AniZip.dart';
+import 'Screen/Detail/Watch/Data/EpisodeMetaService.dart';
 import 'Core/Services/Api/IdMapper.dart';
 import 'Screen/Together/TogetherLink.dart';
 
@@ -67,6 +71,7 @@ void main(List<String> args) async {
     () async {
       enableWindowing();
       WidgetsFlutterBinding.ensureInitialized();
+      if (Platform.isAndroid) WidgetsBinding.instance.addObserver(_MemoryObserver());
       PaintingBinding.instance.imageCache
         ..maximumSizeBytes =
             (Platform.isAndroid || Platform.isIOS ? 96 : 192) << 20
@@ -253,7 +258,9 @@ Future<void> _postInit(List<String> args) async {
     DeepLink.initVideoIntentListener(args);
   }
   await Future<void>.delayed(_backgroundDelay);
-  IdMapper.warm();
+  // Avoid constructing the full mapping index alongside background services
+  // on Android. Sources with known IDs can already load without the index.
+  if (!Platform.isAndroid) IdMapper.warm();
   find<ActivityAlerts>().start();
   find<CommentAlerts>().start();
   find<SourceAlerts>().start();
@@ -265,6 +272,21 @@ Future<void> _postInit(List<String> args) async {
 }
 
 const _backgroundDelay = Duration(seconds: 4);
+
+class _MemoryObserver extends WidgetsBindingObserver {
+  @override
+  void didHaveMemoryPressure() {
+    // Drop only rebuildable in-memory data. No on-disk data is deleted.
+    PaintingBinding.instance.imageCache.maximumSizeBytes = 48 << 20;
+    DetailCache.trim();
+    EpisodeMetaService.clearCache();
+    AniZipProvider.trim();
+    AnimeThemes.trim();
+    IdMapper.trim();
+    PrefManager.trimCache();
+    logger('Released cached media after Android memory pressure', tag: 'MEMORY');
+  }
+}
 
 class MyApp extends StatefulWidget {
   const MyApp({super.key});

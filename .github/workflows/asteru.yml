@@ -52,6 +52,19 @@ jobs:
             lib/Screen/Home/HomeFeed.dart \
             lib/Screen/Feed/BrowseFeed.dart \
             lib/Widgets/Components/CachedNetworkImage.dart \
+            test/asteru/release38.dart \
+            lib/Screen/Detail/Components/InfoLayout.dart \
+            lib/Screen/Detail/Components/DetailHeader.dart \
+            lib/Screen/Player/Engine/StreamProxy.dart \
+            lib/Screen/Player/Engine/PlayerEngine.dart \
+            lib/Screen/Player/Engine/PlaybackChecks.dart \
+            lib/Screen/Player/Engine/TrackSelector.dart \
+            lib/Screen/Settings/Categories/AboutSettings.dart \
+            lib/Widgets/Components/ListEditorFields.dart \
+            lib/Screen/Detail/Watch/Data/Media/MediaRecord.dart \
+            lib/Screen/Detail/Watch/Data/Media/ResumeStore.dart \
+            lib/main.dart \
+            lib/Logger.dart \
             test/asteru/alpha.dart \
             lib/Screen/Detail/Components/ThemeSongCard.dart \
             lib/Screen/Detail/Components/ThemesState.dart \

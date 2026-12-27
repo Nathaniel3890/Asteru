@@ -110,6 +110,8 @@ class PlayerEngine {
 
   Future<void> beginSubtitlePolicy({required bool hardSub}) async {
     _streamEpoch++;
+    manualAudio = false;
+    joinedAudio = false;
     _manualSub = false;
     _suppressSubs = hardSub;
     subtitleLines.value = [];
@@ -119,6 +121,7 @@ class PlayerEngine {
     // Also prevent mpv from choosing an embedded default before the delayed
     // track picker runs. Restore normal track selection on the next source.
     try {
+      await native?.setProperty('aid', 'auto');
       await native?.setProperty('sid', hardSub ? 'no' : 'auto');
     } catch (e) {
       logger('Could not set initial subtitle track: $e', tag: 'PLAYER');
@@ -147,6 +150,9 @@ class PlayerEngine {
   bool _closing = false;
   bool _torrent = false;
   final _proxy = StreamProxy();
+  final _rendition = LocalRendition();
+  bool manualAudio = false;
+  bool joinedAudio = false;
   final _proxyHosts = <String>{};
   ({String url, Map<String, String> headers, Duration start, bool play})? _last;
   bool _proxied = false;
@@ -792,10 +798,22 @@ class PlayerEngine {
     Duration start = Duration.zero,
     String? title,
     bool autoplay = true,
+    String? paired,
   }) async {
     if (_closing) return;
     error.value = null;
+    final epoch = _streamEpoch;
     var target = url;
+    await _rendition.stop();
+    if (_closing || epoch != _streamEpoch) return;
+    if (paired != null) {
+      final joined = await _rendition.open(paired);
+      if (_closing || epoch != _streamEpoch) return;
+      if (joined != null) {
+        target = joined;
+        joinedAudio = true;
+      }
+    }
     if (isTorrentSource(url)) {
       _torrent = true;
       target = await startTorrentStream(url, title: title);
@@ -1016,7 +1034,9 @@ class PlayerEngine {
     }
   }
 
-  Future<void> chooseAudio(String id) async {
+  Future<void> chooseAudio(String id, {bool automatic = false}) async {
+    if (automatic && manualAudio) return;
+    if (!automatic) manualAudio = true;
     activeAudio.value = id;
     await setAudio(id);
   }
@@ -1068,18 +1088,21 @@ class PlayerEngine {
     final mpv = native;
     if (mpv == null || _disposed) return;
     try {
-      if (await mpv.getProperty('mute') == 'yes') {
-        await mpv.setProperty('mute', 'no');
-      }
+      final epoch = streamEpoch;
+      if (manualAudio) return;
       await mpv.setProperty('aid', 'no');
+      if (epoch != streamEpoch || manualAudio) return;
       await mpv.setProperty('aid', id);
     } catch (e, st) {
       logError('PlayerEngine', e, st, 'mpv audio reselect failed');
     }
   }
 
-  Future<void> addAudio(String uri, String title) =>
-      player.setAudioTrack(AudioTrack.uri(uri, title: title));
+  Future<void> addAudio(String uri, String title, {bool automatic = false}) async {
+    if (automatic && manualAudio) return;
+    if (!automatic) manualAudio = true;
+    await player.setAudioTrack(AudioTrack.uri(uri, title: title));
+  }
 
   Future<void> command(List<String> args) async => native?.command(args);
 
@@ -1105,6 +1128,7 @@ class PlayerEngine {
     _subs.clear();
     if (_torrent) unawaited(stopTorrentStream());
     unawaited(_proxy.stop());
+    unawaited(_rendition.stop());
     await player.dispose();
   }
 }

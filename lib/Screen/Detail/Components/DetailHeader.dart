@@ -51,6 +51,7 @@ class DetailHeaderDelegate extends SliverPersistentHeaderDelegate {
   final String? sourceName;
   final VoidCallback? onEditList;
   final VoidCallback? onShareCard;
+  final VoidCallback? onLayout;
   final VoidCallback? onFavourite;
   final Live<bool>? favouriteBusy;
   final FocusNode? actionFocus;
@@ -67,6 +68,7 @@ class DetailHeaderDelegate extends SliverPersistentHeaderDelegate {
     this.sourceName,
     this.onEditList,
     this.onShareCard,
+    this.onLayout,
     this.onFavourite,
     this.favouriteBusy,
     this.actionFocus,
@@ -510,9 +512,17 @@ class DetailHeaderDelegate extends SliverPersistentHeaderDelegate {
           if (v == 'copyLink') {
             copyToClipboard(m.shareLink, message: getString.linkCopied);
           }
+          if (v == 'layout') onLayout?.call();
           if (v == 'shareCard') onShareCard?.call();
         },
         itemBuilder: (_) => [
+          if (onLayout != null)
+            const PopupMenuItem(
+              value: 'layout',
+              child: ListTile(dense: true, contentPadding: EdgeInsets.zero,
+                leading: Icon(Icons.dashboard_customize_outlined),
+                title: Text('Edit Info layout')),
+            ),
           if (collapsed) ...[
             PopupMenuItem(
               value: 'reload',
