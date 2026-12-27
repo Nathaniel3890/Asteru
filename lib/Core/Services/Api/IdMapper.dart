@@ -29,6 +29,19 @@ const _mangaSource =
     'https://raw.githubusercontent.com/itsmechinmoy/dartotsu_manga_mapper/main/manga-list-mini.json';
 const _maxAge = Duration(days: 7);
 
+// Construct the reverse index and serialize the large cache files on the
+// worker. Otherwise the first tap on an episode can build every ID map.
+({SyncIdIndex index, String flatJson, Map<String, String> slugs, String slugJson})
+    prepareMapping(({String raw, bool anime, bool cached}) data) {
+  final flat = data.cached ? decodeIndex(data.raw) :
+      (data.anime ? compactAnimeIndex(data.raw) : compactMangaIndex(data.raw));
+  final slugs = data.cached ? <String, String>{} :
+      (data.anime ? compactAnimeSlugs(data.raw) : compactMangaSlugs(data.raw));
+  final index = SyncIdIndex(flat, anime: data.anime)..prepare();
+  return (index: index, flatJson: data.cached ? '' : jsonEncode(flat),
+      slugs: slugs, slugJson: data.cached ? '' : jsonEncode(slugs));
+}
+
 class IdMapper {
   IdMapper._();
 
@@ -43,24 +56,21 @@ class IdMapper {
   static final _tried = <String>{};
 
   static void warm() {
-    for (final anime in const [true, false]) {
-      unawaited(
-        index(anime: anime).then<void>(
-          (_) {},
-          onError: (Object e) =>
-              logger('Id mapper warm-up failed: $e', tag: 'IDMAP'),
-        ),
-      );
-    }
+    // Manga mapping is loaded on demand. Avoid two full indexes competing
+    // with the startup transition and image decoders.
+    unawaited(index().then<void>(
+      (_) {},
+      onError: (Object e) => logger('Id mapper warm-up failed: $e', tag: 'IDMAP'),
+    ));
   }
 
   static Future<SyncIdIndex> index({bool anime = true, bool force = false}) {
     final ready = _loaded[anime];
     if (ready != null && !force) return Future.value(ready);
-    return _loading[anime] ??= _load(
-      anime,
-      force,
-    ).whenComplete(() => _loading.remove(anime));
+    return _loading[anime] ??= _load(anime, force).whenComplete(() {
+      // Block body: remove() returns this future, which would wait on itself.
+      _loading.remove(anime);
+    });
   }
 
   static Future<Directory> _dir() async =>
@@ -119,21 +129,16 @@ class IdMapper {
         final res = await find<NetworkManager>().get(
           anime ? _animeSource : _mangaSource,
           decodeJson: false,
-        );
+          largeIndex: true,
+        ).timeout(const Duration(seconds: 90));
         if (res.statusCode == 200 && res.data is String) {
-          final flat = await compute(
-            anime ? compactAnimeIndex : compactMangaIndex,
-            res.data as String,
-          );
-          if (flat.isNotEmpty) {
-            final slugs = await compute(
-              anime ? compactAnimeSlugs : compactMangaSlugs,
-              res.data as String,
-            );
-            await (await _slugFile(anime)).writeAsString(jsonEncode(slugs));
-            _slugs[anime] = slugs;
-            await file.writeAsString(jsonEncode(flat));
-            return _loaded[anime] = SyncIdIndex(flat, anime: anime);
+          final packed = await compute(prepareMapping,
+              (raw: res.data as String, anime: anime, cached: false));
+          if (packed.index.rows > 0) {
+            await (await _slugFile(anime)).writeAsString(packed.slugJson);
+            _slugs[anime] = packed.slugs;
+            await file.writeAsString(packed.flatJson);
+            return _loaded[anime] = packed.index;
           }
         }
       } catch (e) {
@@ -145,8 +150,9 @@ class IdMapper {
       }
     }
     if (await file.exists()) {
-      final flat = await compute(decodeIndex, await file.readAsString());
-      return _loaded[anime] = SyncIdIndex(flat, anime: anime);
+      final packed = await compute(prepareMapping,
+          (raw: await file.readAsString(), anime: anime, cached: true));
+      return _loaded[anime] = packed.index;
     }
     throw SyncFatal(
       'Could not download the ${anime ? 'anime' : 'manga'} ID mapping',
@@ -213,6 +219,21 @@ class IdMapper {
   static String _key(MediaService service, Media media, Set<String> need) =>
       'ids/${service.id}/${media.id}/${(need.toList()..sort()).join(',')}';
 
+  /// Start fetching descriptions with the IDs we already have. Mapping
+  /// extra services must never block sources that understand this title.
+  static MetaIds available(MediaService service, Media media) {
+    final record = MediaRecords.of(service, media);
+    final ids = MetaIds.fromJson(Map<String, dynamic>.from(record.ids),
+        anime: media.isAnime || media.id.startsWith('anime/'));
+    final adapter = service.syncAdapter;
+    if (adapter != null) {
+      ids.merge(adapter.idsOf(media));
+      adapter.contributeIds(media, ids);
+    }
+    ids.mal ??= media.malId;
+    return ids;
+  }
+
   static Future<MetaIds> resolve(
     MediaService service,
     Media media, {
@@ -221,12 +242,11 @@ class IdMapper {
     final key = _key(service, media, need);
     final hit = _memo[key];
     if (hit != null) return Future.value(hit.copy());
-    return (_pending[key] ??= _lookup(
-      service,
-      media,
-      need,
-      key,
-    ).whenComplete(() => _pending.remove(key))).then((ids) => ids.copy());
+    return (_pending[key] ??= _lookup(service, media, need, key).whenComplete(
+      () {
+        _pending.remove(key);
+      },
+    )).then((ids) => ids.copy());
   }
 
   static Future<int?> resolveKey(

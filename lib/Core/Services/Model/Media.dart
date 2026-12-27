@@ -69,6 +69,11 @@ class Media {
 
   // -- detail page (not persisted) --
   @JsonKey(includeFromJson: false, includeToJson: false)
+  List<String> rankings = const [];
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  List<(String, String)> externalLinks = const [];
+
+  @JsonKey(includeFromJson: false, includeToJson: false)
   List<Character>? characters;
   @JsonKey(includeFromJson: false, includeToJson: false)
   List<Review>? review;

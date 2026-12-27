@@ -90,7 +90,10 @@ class ScreenWidgetListState extends ScreenState {
   }
 
   void flushDirty() {
-    if (!dirty || !isVisible()) return;
+    if (!isVisible()) return;
+    final pending = pendingCompose;
+    if (pending != null) composeThrottled(pending);
+    if (!dirty) return;
     dirty = false;
     unawaited(refresh());
   }
@@ -133,6 +136,11 @@ class ScreenWidgetListState extends ScreenState {
   Timer? cacheTimer;
   Timer? composeTimer;
   List<ScreenWidget>? pendingCompose;
+
+  Map<String, List<Media>> get _ordered => {
+    for (final title in order)
+      if (mediaByTitle[title] != null) title: mediaByTitle[title]!,
+  };
 
   Future<void> paintCached() async {
     final cached = await cache?.read();
@@ -225,7 +233,7 @@ class ScreenWidgetListState extends ScreenState {
     cacheTimer?.cancel();
     cacheTimer = Timer(const Duration(milliseconds: 900), () {
       if (mounted && mediaByTitle.isNotEmpty) {
-        unawaited(cache?.write(mediaByTitle));
+        unawaited(cache?.write(_ordered));
       }
     });
   }
@@ -254,25 +262,33 @@ class ScreenWidgetListState extends ScreenState {
     loadMoreFns.removeWhere((t, _) => !keep.contains(t));
     sectionBuilders.removeWhere((t, _) => !keep.contains(t));
     types.removeWhere((t, _) => !keep.contains(t));
-    composeTimer?.cancel();
-    composeTimer = null;
-    pendingCompose = null;
+    composeThrottled(finalList);
     cacheTimer?.cancel();
-    compose(finalList);
-    if (mediaByTitle.isNotEmpty) unawaited(cache?.write(mediaByTitle));
+    cacheTimer = Timer(const Duration(milliseconds: 350), () {
+      if (mounted && mediaByTitle.isNotEmpty) unawaited(cache?.write(_ordered));
+    });
   }
 
+  // Paint the first rows immediately. Keep only the latest refresh while
+  // offstage or during a fling so shelves cannot move under a finger.
   void composeThrottled(List<ScreenWidget> latest) {
-    if (current.isEmpty) {
+    if (current.isEmpty && isVisible()) {
+      pendingCompose = null;
       compose(latest);
       return;
     }
     pendingCompose = latest;
-    composeTimer ??= Timer(const Duration(milliseconds: 120), () {
+    if (!isVisible()) return;
+    composeTimer ??= Timer(const Duration(milliseconds: 140), () {
       composeTimer = null;
       final pending = pendingCompose;
+      if (!mounted || pending == null || !isVisible()) return;
+      if (scroll.positions.any((p) => p.isScrollingNotifier.value)) {
+        composeThrottled(pending);
+        return;
+      }
       pendingCompose = null;
-      if (mounted && pending != null) compose(pending);
+      compose(pending);
     });
   }
 

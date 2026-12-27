@@ -43,6 +43,7 @@ class AniZipProvider extends EpisodeMetaProvider {
 Map<String, EpisodeMeta> parseAniZipEpisodes(Object? episodes) {
   if (episodes is! Map) return const {};
   final out = <String, EpisodeMeta>{};
+  final season = <String, EpisodeMeta>{};
   for (final entry in episodes.entries) {
     final ep = entry.value;
     if (ep is! Map || double.tryParse('${entry.key}') == null) continue;
@@ -68,8 +69,10 @@ Map<String, EpisodeMeta> parseAniZipEpisodes(Object? episodes) {
           (ep['runtime'] as num?)?.toInt() ?? (ep['length'] as num?)?.toInt(),
       rating: double.tryParse('${ep['rating'] ?? ''}'),
     );
+    season[episodeKey(entry.key)] = out[key]!;
   }
-  return out;
+  // Some streams label new seasons from 1, others continue the series.
+  return {...season, ...out};
 }
 
 typedef AniZipIds = ({

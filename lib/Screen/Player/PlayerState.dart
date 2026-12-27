@@ -194,36 +194,29 @@ class PlayerState extends ScreenState {
     }
     final generation = ++_metaGeneration;
     await _metaSub?.cancel();
+    if (generation != _metaGeneration || _closed) return;
     final choice = rec.watch.metaSource;
     if (choice == 'off') {
+      metaLoading.value = false;
       _applyMeta(const {});
       return;
     }
     metaLoading.value = true;
     try {
-      final ids = await IdMapper.resolve(service, media);
-      if (generation != _metaGeneration || _closed) return;
-      final done = Completer<void>();
-      _metaSub = EpisodeMetaService.load(ids, only: choice).listen(
+      _metaSub = EpisodeMetaService.forTitle(service, media, only: choice).listen(
         (merged) {
-          if (generation == _metaGeneration && !_closed) _applyMeta(merged);
+          if (generation != _metaGeneration || _closed) return;
+          _applyMeta(merged);
         },
-        onError: (Object e) => logger(
-          'Player metadata failed: $e',
-          logLevel: LogLevel.error,
-          tag: 'PLAYER',
-        ),
-        onDone: done.complete,
+        onError: (Object e) => logger('Episode details failed: $e',
+            logLevel: LogLevel.error, tag: 'WATCH'),
+        onDone: () {
+          if (generation == _metaGeneration) metaLoading.value = false;
+        },
       );
-      await done.future;
     } catch (e) {
-      logger(
-        'Player metadata failed: $e',
-        logLevel: LogLevel.error,
-        tag: 'PLAYER',
-      );
-    } finally {
       if (generation == _metaGeneration) metaLoading.value = false;
+      logger('Episode details failed: $e', logLevel: LogLevel.error, tag: 'WATCH');
     }
   }
 

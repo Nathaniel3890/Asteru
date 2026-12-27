@@ -29,7 +29,6 @@ import 'AnilistService.dart';
 import 'Data/Media.dart';
 import 'MediaIndex/MediaIndexClient.dart';
 
-import 'package:collection/collection.dart';
 
 import '../../../Core/ThemeManager/LanguageSwitcher.dart';
 

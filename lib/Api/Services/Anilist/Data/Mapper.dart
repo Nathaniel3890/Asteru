@@ -168,6 +168,16 @@ void mapAnilistDetail(Media media, Map<String, dynamic> json) {
       .map((t) => '${t['name']} : ${t['rank']}%')
       .toList();
 
+  final rawRankings = (json['rankings'] as List? ?? const [])
+      .whereType<Map<String, dynamic>>();
+  media.rankings = [for (final r in rawRankings) _formatRanking(r)]
+      .where((s) => s.isNotEmpty)
+      .toList();
+
+  final rawLinks = (json['externalLinks'] as List? ?? const [])
+      .whereType<Map<String, dynamic>>();
+  media.externalLinks = _externalLinks(rawLinks);
+
   media.characters = _characters(json['characters']);
   media.staff = _staff(json['staffPreview'] ?? json['staff']);
   media.recommendations = _recommendations(json['recommendations']);
@@ -408,4 +418,58 @@ Map<String, List<Media>> anilistNonEmpty(Map<String, List<Media>> map) {
     _ => 'FALL',
   };
   return (season, now.month == 12 ? now.year + 1 : now.year);
+}
+
+List<(String, String)> _externalLinks(Iterable<Map<String, dynamic>> links) {
+  final named = <String, String>{};
+  for (final l in links) {
+    final site = l['site'] as String?;
+    final url = l['url'] as String?;
+    if (site == null || site.isEmpty || url == null || url.isEmpty) continue;
+    final uri = Uri.tryParse(url);
+    if (uri == null || !const {'https', 'http'}.contains(uri.scheme) ||
+        uri.host.isEmpty || uri.userInfo.isNotEmpty || named.containsValue(url)) continue;
+    final language = l['language'] as String?;
+    final base = language == null || language.isEmpty
+        ? site
+        : '$site ($language)';
+    var name = base;
+    for (var n = 2; named.containsKey(name) && named[name] != url; n++) {
+      name = '$base $n';
+    }
+    named[name] = url;
+  }
+  return [for (final e in named.entries) (e.key, e.value)];
+}
+
+String _formatRanking(Map<String, dynamic> rank) {
+  final number = (rank['rank'] as num?)?.toInt();
+  if (number == null) return '';
+  final rawContext = (rank['context'] as String?)?.trim();
+  final baseContext = (rawContext != null && rawContext.isNotEmpty)
+      ? rawContext
+      : switch (rank['type'] as String?) {
+          'POPULAR' => 'most popular',
+          'RATED' => 'highest rated',
+          _ => '',
+        };
+  final formatted = baseContext
+      .split(' ')
+      .where((w) => w.isNotEmpty)
+      .map((w) => w[0].toUpperCase() + w.substring(1).toLowerCase())
+      .join(' ');
+  final lower = formatted.toLowerCase();
+  final period = switch ((
+    rank['allTime'] == true,
+    rank['season'] as String?,
+    (rank['year'] as num?)?.toInt(),
+  )) {
+    (true, _, _) when !lower.contains('all time') => 'All Time',
+    (_, final s?, final y?) when s.isNotEmpty && !lower.contains('$y') =>
+      '${s[0].toUpperCase()}${s.substring(1).toLowerCase()} $y',
+    (_, _, final y?) when !lower.contains('$y') => '$y',
+    _ => '',
+  };
+  final label = period.isNotEmpty ? '$formatted $period' : formatted;
+  return label.isEmpty ? '#$number' : '#$number $label';
 }

@@ -29,7 +29,6 @@ import 'Data/EpisodeMetaService.dart';
 import 'Data/EpisodeUnits.dart';
 import 'Data/LocalProgress.dart';
 import 'Data/UnitLoader.dart';
-import '../../../Core/Services/Api/IdMapper.dart';
 import 'Data/SourceMatcher.dart';
 import 'Data/WatchPrefs.dart';
 import '../../../Logger.dart';
@@ -490,6 +489,7 @@ class WatchState extends ScreenState {
   Future<void> _loadMeta() async {
     final generation = ++_metaGeneration;
     await _metaSub?.cancel();
+    if (generation != _metaGeneration || !mounted) return;
     final choice = settings.value.metaSource;
     if (choice == 'off') {
       meta.value = const {};
@@ -499,32 +499,21 @@ class WatchState extends ScreenState {
     }
     metaLoading.value = true;
     try {
-      final ids = await IdMapper.resolve(service, current);
-      if (generation != _metaGeneration) return;
-      final stream = EpisodeMetaService.load(ids, only: choice);
-      final done = Completer<void>();
-      _metaSub = stream.listen(
+      _metaSub = EpisodeMetaService.forTitle(service, current, only: choice).listen(
         (merged) {
-          if (generation != _metaGeneration) return;
+          if (generation != _metaGeneration || !mounted) return;
           meta.value = merged;
           _derive();
         },
-        onError: (Object e) => logger(
-          'Watch metadata failed: $e',
-          logLevel: LogLevel.error,
-          tag: 'WATCH',
-        ),
-        onDone: done.complete,
+        onError: (Object e) => logger('Episode details failed: $e',
+            logLevel: LogLevel.error, tag: 'WATCH'),
+        onDone: () {
+          if (generation == _metaGeneration) metaLoading.value = false;
+        },
       );
-      await done.future;
     } catch (e) {
-      logger(
-        'Watch metadata failed: $e',
-        logLevel: LogLevel.error,
-        tag: 'WATCH',
-      );
-    } finally {
       if (generation == _metaGeneration) metaLoading.value = false;
+      logger('Episode details failed: $e', logLevel: LogLevel.error, tag: 'WATCH');
     }
   }
 

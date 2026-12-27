@@ -98,6 +98,8 @@ class SyncIdIndex {
   List<int> get flat => _flat;
   List<String> get columns => _columns;
 
+  int prepare() => _by.length;
+
   int get rows => _flat.length ~/ _stride;
 
   Map<String, Map<int, int>> _build() {

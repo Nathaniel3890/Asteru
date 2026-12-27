@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show compute;
 import 'dart:convert';
 
 import '../../../../../Core/NetworkManager/NetworkManager.dart';
@@ -19,7 +20,8 @@ Future<dynamic> metaGet(
       return null;
     }
     final data = res.data;
-    return data is String ? jsonDecode(data) : data;
+    if (data is! String) return data;
+    return data.length > 32768 ? await compute(_decode, data) : _decode(data);
   } catch (e) {
     logger('$url failed: $e', logLevel: LogLevel.error, tag: tag);
     return null;
@@ -41,12 +43,15 @@ Future<dynamic> metaPost(
       return null;
     }
     final data = res.data;
-    return data is String ? jsonDecode(data) : data;
+    if (data is! String) return data;
+    return data.length > 32768 ? await compute(_decode, data) : _decode(data);
   } catch (e) {
     logger('$url failed: $e', logLevel: LogLevel.error, tag: tag);
     return null;
   }
 }
+
+dynamic _decode(String body) => jsonDecode(body);
 
 String? nonBlank(Object? value) {
   final text = value?.toString().trim();

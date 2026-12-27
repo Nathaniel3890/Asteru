@@ -56,6 +56,32 @@ class DetailScreen extends StatefulWidget {
 
 class _DetailScreenState extends BaseScreen<DetailScreen>
     with ScreenStateHost<DetailScreen, DetailState> {
+  Animation<double>? _entrance;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final animation = ModalRoute.of(context)?.animation;
+    if (identical(animation, _entrance)) return;
+    _entrance?.removeStatusListener(_settle);
+    _entrance = animation;
+    if (animation != null && !animation.isCompleted) {
+      animation.addStatusListener(_settle);
+    }
+  }
+
+  void _settle(AnimationStatus status) {
+    if (status != AnimationStatus.completed) return;
+    _entrance?.removeStatusListener(_settle);
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _entrance?.removeStatusListener(_settle);
+    super.dispose();
+  }
+
   @override
   bool get safeArea => false;
 
@@ -213,11 +239,17 @@ class _DetailScreenState extends BaseScreen<DetailScreen>
   }
 
   Widget _infoSliver() {
-    final preview = !state.ready.value;
-    if (preview && (state.view.service.id != 'anilist' || state.widgets.isEmpty)) {
+    // Keep the header and first rows during the hero animation. Data
+    // requests continue, but expensive shelves wait for the route to settle.
+    final entering = _entrance?.status == AnimationStatus.forward;
+    final preview = !state.ready.value || entering;
+    if (entering && state.widgets.isEmpty) {
+      return const SliverToBoxAdapter(child: SizedBox(height: 120));
+    }
+    if (!entering && preview && (state.view.service.id != 'anilist' || state.widgets.isEmpty)) {
       return SliverToBoxAdapter(child: _skeleton());
     }
-    final widgets = state.widgets.toList();
+    final widgets = entering ? state.widgets.take(2).toList() : state.widgets.toList();
     final reviews = widgets.indexWhere((item) => item.widget is ReviewsShelf);
     final trailerAt = widgets.length.clamp(0, 2);
     final themesAt = reviews < 0 ? widgets.length : reviews;
@@ -245,7 +277,7 @@ class _DetailScreenState extends BaseScreen<DetailScreen>
           ),
         ),
       ],
-      if (preview) const LinearProgressIndicator(minHeight: 2),
+      if (preview && !entering) const LinearProgressIndicator(minHeight: 2),
       if (!preview && trailerAt == widgets.length) _trailers(false),
       if (!preview && reviews < 0 && state.isAnime) _themes(),
     ];
@@ -294,7 +326,7 @@ class _DetailScreenState extends BaseScreen<DetailScreen>
     }
     return ThemesSection(
       key: ValueKey('themes-${media.id}'),
-      service: state.view.service,
+      state: state.themes,
       media: media,
     );
   }

@@ -200,8 +200,9 @@ class NetworkManager extends AppController implements BridgeNetwork {
     Map<String, String>? headers,
     CancelToken? cancelToken,
     bool decodeJson = true,
+    bool largeIndex = false,
   }) async {
-    final res = await client.get(
+    final res = await (largeIndex ? streamClient : client).get(
       url,
       query: query,
       headers: _mapHeaders(headers),

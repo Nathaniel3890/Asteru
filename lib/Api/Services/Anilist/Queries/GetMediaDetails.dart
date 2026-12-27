@@ -61,7 +61,8 @@ String _queryMediaDetails(Media media) =>
     trailer { site id }
     tags { name rank isMediaSpoiler }
     studios(isMain: true) { nodes { id name siteUrl } }
-    externalLinks { site url }
+    rankings { rank type allTime year season context }
+    externalLinks { site url language }
     mediaListEntry {
       id status score(format: POINT_100) progress private notes repeat
       hiddenFromStatusLists updatedAt

@@ -1,3 +1,6 @@
+import '../../../../Core/Services/Api/IdMapper.dart';
+import '../../../../Core/Services/MediaService.dart' show MediaService;
+import '../../../../Core/Services/Model/Media.dart';
 import 'dart:async';
 
 import '../../../../Logger.dart';
@@ -35,8 +38,9 @@ class EpisodeMetaService {
     TenraiProvider(),
   ];
 
-  static final _cache =
-      Lru<String, (DateTime, Map<String, Map<String, EpisodeMeta>>)>(30);
+  static final _cache = Lru<String, (DateTime, Map<String, EpisodeMeta>)>(90);
+  static final _pending = <String, Future<Map<String, EpisodeMeta>>>{};
+  static int _generation = 0;
 
   static List<EpisodeMetaProvider> ordered() {
     final order = watchMetaOrderPref.rx.value;
@@ -57,77 +61,122 @@ class EpisodeMetaService {
 
   static void setOrder(List<String> ids) => watchMetaOrderPref.rx.value = ids;
 
-  static void clearCache() => _cache.clear();
+  static void clearCache() {
+    _generation++;
+    _pending.clear();
+    _cache.clear();
+  }
 
-  static String _key(MetaIds ids) =>
-      '${ids.anilist}/${ids.mal}/${ids.kitsu}/${ids.simkl}';
-
-  static Stream<Map<String, EpisodeMeta>> load(
-    MetaIds ids, {
-    String? only,
-  }) async* {
-    if (!ids.anime || !ids.known) return;
-    final key = '${_key(ids)}/${only ?? '*'}';
-    final hit = _cache[key];
-    if (hit != null &&
-        DateTime.now().difference(hit.$1) < const Duration(minutes: 30)) {
-      yield merge(hit.$2);
-      return;
-    }
+  static Stream<Map<String, EpisodeMeta>> forTitle(
+    MediaService service, Media title, {String? only}
+  ) {
+    if (only == 'auto') only = null;
     final active = ordered()
         .where((p) => only == null ? enabled(p.id) : p.id == only)
-        .where((p) => p.supports(ids))
         .toList();
-    final results = <String, Map<String, EpisodeMeta>>{};
-    for (final provider in active) {
-      try {
-        final found = await provider.fetch(ids);
-        if (found.isNotEmpty) {
-          results[provider.id] = found;
-          yield merge(results);
-        }
-      } catch (e) {
-        logger(
-          'Watch ${provider.id} failed: $e',
-          logLevel: LogLevel.error,
-          tag: 'WATCH',
-        );
-      }
-    }
-    if (results.isEmpty) return;
-    _cache[key] = (DateTime.now(), results);
-    logger(
-      'Watch metadata ${ids.toJson()} -> ${{for (final e in results.entries) e.key: e.value.length}}',
-      tag: 'WATCH',
+    return loadProviders(
+      IdMapper.available(service, title), active,
+      expand: () => IdMapper.resolve(service, title),
     );
   }
 
-  static Map<String, EpisodeMeta> merge(
-    Map<String, Map<String, EpisodeMeta>> results,
+  static Future<Map<String, EpisodeMeta>> _fetch(
+    EpisodeMetaProvider provider, MetaIds ids,
   ) {
-    final order = ordered().map((p) => p.id);
-    final present = [
-      for (final id in order)
-        if (results[id] != null) results[id]!,
-    ];
-    final keys = <String>{for (final r in present) ...r.keys};
+    final key = '${provider.id}/${ids.anilist}/${ids.mal}/${ids.kitsu}/${ids.simkl}';
+    final hit = _cache[key];
+    if (hit != null &&
+        DateTime.now().difference(hit.$1) < const Duration(minutes: 30)) {
+      return Future.value(hit.$2);
+    }
+    final epoch = _generation;
+    return _pending[key] ??= Future.sync(() => provider.fetch(ids.copy()))
+        .timeout(const Duration(seconds: 18)).then((found) {
+          if (epoch == _generation && found.isNotEmpty) {
+            _cache[key] = (DateTime.now(), found);
+          }
+          return found;
+        }).whenComplete(() {
+          if (epoch == _generation) _pending.remove(key);
+        });
+  }
+
+  // Start supported sources immediately. Only providers missing an ID wait
+  // for mapping. Coalesce completions before rebuilding long episode lists.
+  static Stream<Map<String, EpisodeMeta>> loadProviders(
+    MetaIds initial, List<EpisodeMetaProvider> active, {
+    required Future<MetaIds> Function() expand,
+    Duration window = const Duration(milliseconds: 90),
+  }) {
+    if (!initial.anime || active.isEmpty) return const Stream.empty();
+    final results = <String, Map<String, EpisodeMeta>>{};
+    final order = active.map((p) => p.id).toList();
+    Future<MetaIds>? mapped;
+    Timer? timer;
+    var cancelled = false;
+    var dirty = false;
+    late final StreamController<Map<String, EpisodeMeta>> controller;
+    void flush() {
+      timer?.cancel();
+      timer = null;
+      if (cancelled || !dirty) return;
+      dirty = false;
+      controller.add(merge(results, order));
+    }
+
+    Future<void> load(EpisodeMetaProvider provider) async {
+      try {
+        final ids = provider.supports(initial) ? initial :
+            await (mapped ??= expand().timeout(const Duration(seconds: 12)));
+        if (cancelled || !provider.supports(ids)) return;
+        final found = await _fetch(provider, ids);
+        if (cancelled || found.isEmpty) return;
+        results[provider.id] = found;
+        dirty = true;
+        timer ??= Timer(window, flush);
+      } catch (e) {
+        logger('Watch ${provider.id} failed: $e',
+            logLevel: LogLevel.error, tag: 'WATCH');
+      }
+    }
+
+    controller = StreamController<Map<String, EpisodeMeta>>(
+      onListen: () {
+        unawaited(Future.wait(active.map(load)).then((_) {
+          flush();
+          unawaited(controller.close());
+        }));
+      },
+      onCancel: () {
+        cancelled = true;
+        timer?.cancel();
+      },
+    );
+    return controller.stream;
+  }
+
+  static Map<String, EpisodeMeta> merge(
+    Map<String, Map<String, EpisodeMeta>> results, List<String> order,
+  ) {
     final out = <String, EpisodeMeta>{};
-    for (final key in keys) {
-      final meta = EpisodeMeta(number: key);
-      for (final source in present) {
-        final ep = source[key];
-        if (ep == null) continue;
+    String? clean(String? s) => s == null || s.trim().isEmpty ? null : s.trim();
+    for (final id in order) {
+      final source = results[id];
+      if (source == null) continue;
+      for (final entry in source.entries) {
+        final key = episodeKey(entry.key);
+        final ep = entry.value;
+        final meta = out.putIfAbsent(key, () => EpisodeMeta(number: key));
         meta
-          ..title ??= ep.title
-          ..description ??= ep.description
-          ..thumbnail ??= ep.thumbnail
+          ..title ??= clean(ep.title)
+          ..description ??= clean(ep.description)
+          ..thumbnail ??= clean(ep.thumbnail)
           ..filler ??= ep.filler
           ..recap ??= ep.recap
           ..aired ??= ep.aired
           ..runtime ??= ep.runtime
           ..rating ??= ep.rating;
       }
-      out[key] = meta;
     }
     return out;
   }

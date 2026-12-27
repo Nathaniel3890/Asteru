@@ -31,7 +31,7 @@ class AnilistSettingsView extends SettingsScreenView {
       Setting.header(getString.sectionLoading),
       segmentedSetting<QueryLoadMode>(
         name: getString.querySize,
-        description: 'Auto loads the first two rows while the rest load together. ' + getString.querySizeDesc,
+        description: 'Auto shows the first two rows, then loads the rest together. ' + getString.querySizeDesc,
         icon: Icons.bolt_rounded,
         label: getString.querySize,
         value: AnilistPref.queryLoadMode.rx.value,

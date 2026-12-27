@@ -1,3 +1,4 @@
+import 'Components/ThemesState.dart';
 import '../../Core/SourceAlerts/SourceSubscriptions.dart';
 import '../../Core/Offline/OfflineMode.dart';
 import '../../Core/Downloads/DownloadEngine.dart';
@@ -122,6 +123,8 @@ class DetailState extends ScreenState {
 
   late final cacheKey = '${view.service.id}/${media.id}/${view.service.feedScope ?? ''}';
 
+  late final themes = ThemesState(view.service, host.media.value);
+
   bool get isAnime => host.media.value.anime != null;
 
   String? get glassImage => host.media.value.banner ?? host.media.value.cover;
@@ -143,6 +146,10 @@ class DetailState extends ScreenState {
       }
     });
     unawaited(load());
+    // Start with the title, independent of the lazy sliver below the synopsis.
+    if (isAnime && !find<OfflineMode>().isOffline.value) {
+      unawaited(themes.load());
+    }
   }
 
   @override

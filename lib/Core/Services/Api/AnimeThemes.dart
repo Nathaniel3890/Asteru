@@ -1,3 +1,4 @@
+import '../../../Utils/Lru.dart';
 import '../../NetworkManager/NetworkManager.dart';
 import '../../State/State.dart';
 
@@ -186,14 +187,23 @@ bool _transient(int code) => code == 429 || code >= 500;
 class AnimeThemes {
   AnimeThemes._();
 
-  static final _cache = <int, AnimeThemesResult?>{};
+  static final _cache = Lru<int, (DateTime, AnimeThemesResult)>(64);
+
+  static AnimeThemesResult? cached(int id) {
+    final hit = _cache[id];
+    if (hit == null || DateTime.now().difference(hit.$1) >= const Duration(hours: 6)) {
+      return null;
+    }
+    return hit.$2;
+  }
   static final _pending = <int, Future<AnimeThemesResult?>>{};
 
   static Future<AnimeThemesResult?> forAnilist(int id) {
-    if (_cache.containsKey(id)) return Future.value(_cache[id]);
+    final hit = cached(id);
+    if (hit != null) return Future.value(hit);
     return _pending[id] ??= _fetch(id)
         .then((r) {
-          if (r != null && r.themes.isNotEmpty) _cache[id] = r;
+          if (r != null && r.themes.isNotEmpty) _cache[id] = (DateTime.now(), r);
           return r;
         })
         .whenComplete(() {

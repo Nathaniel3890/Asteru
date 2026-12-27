@@ -24,12 +24,13 @@ class ThemeTrack {
   final String artist;
   final bool opening;
   final String number;
+  final String episodes;
 
   const ThemeTrack({required this.anime, required this.title, required this.artist,
-      required this.opening, required this.number, this.appleResourceId});
+      required this.opening, required this.number, this.episodes = '', this.appleResourceId});
 
   String get kind => opening ? 'Opening' : 'Ending';
-  String get index => RegExp(r'\d+').firstMatch(number)?.group(0) ?? '';
+  String get index => RegExp(r'\d+').firstMatch(number)?.group(0) ?? '1';
   String get label => '${opening ? 'OP' : 'ED'}$index';
   String get query => [
     if (title.trim().isNotEmpty) _short(title),
@@ -106,29 +107,40 @@ Uri? spotifyTrack(Object? value) {
   return Uri.https('open.spotify.com', uri.path);
 }
 
+typedef ThemeVersions = List<(String, VoidCallback)>;
+
+Future<void> showThemeOptions(BuildContext context, ThemeTrack track, {
+  VoidCallback? audio,
+  ThemeVersions versions = const [],
+  bool youtube = false,
+}) => showModalBottomSheet<void>(
+  context: context,
+  backgroundColor: Theme.of(context).colorScheme.surface.withAlpha(255),
+  barrierColor: Colors.black54,
+  useSafeArea: true,
+  showDragHandle: true,
+  isScrollControlled: true,
+  builder: (_) => _Services(track, audio, versions, youtube),
+);
+
 class ThemeLinks extends StatelessWidget {
   final ThemeTrack track;
   const ThemeLinks({super.key, required this.track});
 
   @override
   Widget build(BuildContext context) => TextButton.icon(
-    icon: const Icon(Icons.link_rounded, size: 20),
+    icon: const Icon(Icons.music_note_rounded, size: 20),
     label: const Text('Open in'),
-    onPressed: () => showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Theme.of(context).colorScheme.surface.withAlpha(255),
-      barrierColor: Colors.black54,
-      useSafeArea: true,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (_) => _Services(track),
-    ),
+    onPressed: () => showThemeOptions(context, track),
   );
 }
 
 class _Services extends StatefulWidget {
   final ThemeTrack track;
-  const _Services(this.track);
+  final VoidCallback? audio;
+  final ThemeVersions versions;
+  final bool youtube;
+  const _Services(this.track, this.audio, this.versions, this.youtube);
 
   @override
   State<_Services> createState() => _ServicesState();
@@ -143,6 +155,11 @@ class _ServicesState extends State<_Services> {
   void initState() {
     super.initState();
     searchText = TextEditingController(text: widget.track.query);
+    if (widget.youtube) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) open(ThemeService.youtube);
+      });
+    }
   }
 
   @override
@@ -277,6 +294,10 @@ class _ServicesState extends State<_Services> {
           subtitle: Text([t.label, if (t.artist.isNotEmpty) t.artist].join(' · ')),
         ),
         const Divider(),
+        Align(alignment: AlignmentDirectional.centerStart, child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 4),
+          child: Text('Open in', style: Theme.of(context).textTheme.titleMedium),
+        )),
         for (final (service, name, icon, color) in const [
           (ThemeService.apple, 'Apple Music', Icons.music_note_rounded, Color(0xffeb3356)),
           (ThemeService.spotify, 'Spotify', Icons.graphic_eq_rounded, Color(0xff158447)),
@@ -295,6 +316,34 @@ class _ServicesState extends State<_Services> {
                 : IconButton(icon: const Icon(Icons.search_rounded),
                     tooltip: 'Search $name', onPressed: busy == null
                         ? () => open(service, searchOnly: true) : null),
+          ),
+        if (widget.audio != null || widget.versions.length > 1) const Divider(),
+        if (widget.audio != null)
+          ListTile(
+            enabled: busy == null,
+            leading: const Icon(Icons.headphones_rounded),
+            title: const Text('Play audio in Asteru'),
+            onTap: () {
+              Navigator.pop(context);
+              widget.audio!();
+            },
+          ),
+        if (widget.versions.length > 1)
+          ExpansionTile(
+            leading: const Icon(Icons.video_library_outlined),
+            title: const Text('Video versions'),
+            children: [
+              for (final (label, play) in widget.versions)
+                ListTile(
+                  enabled: busy == null,
+                  title: Text(label),
+                  trailing: const Icon(Icons.play_arrow_rounded),
+                  onTap: () {
+                    Navigator.pop(context);
+                    play();
+                  },
+                ),
+            ],
           ),
         const Padding(padding: EdgeInsets.all(14),
           child: Text('Tap the search icon to choose a different recording.')),

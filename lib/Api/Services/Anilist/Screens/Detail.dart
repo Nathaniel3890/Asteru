@@ -97,6 +97,9 @@ class AnilistDetailView extends DetailScreenView {
       ScreenWidget.extra(
         ReviewsShelf(key: ValueKey('reviews-${m.id}'), media: m, view: this),
       ),
+      ...linkChips('External Links', m.externalLinks),
+      if (m.rankings.isNotEmpty)
+        ScreenWidget.data('Rankings', ScreenData(chips: m.rankings)),
       if ((m.characters ?? const []).isNotEmpty)
         ScreenWidget.characters(getString.characters, m.characters),
       if ((m.staff ?? const []).isNotEmpty)

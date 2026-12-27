@@ -52,6 +52,15 @@ jobs:
             lib/Screen/Home/HomeFeed.dart \
             lib/Screen/Feed/BrowseFeed.dart \
             lib/Widgets/Components/CachedNetworkImage.dart \
+            test/asteru/alpha.dart \
+            lib/Screen/Detail/Components/ThemeSongCard.dart \
+            lib/Screen/Detail/Components/ThemesState.dart \
+            lib/Core/Services/Api/IdMapper.dart \
+            lib/Core/Services/Api/AnimeThemes.dart \
+            lib/Screen/Detail/Watch/Data/EpisodeMetaService.dart \
+            lib/Api/Services/Anilist/Data/Mapper.dart \
+            lib/Screen/Detail/Watch/WatchState.dart \
+            lib/Screen/Player/PlayerState.dart \
             test/asteru/loading.dart \
             lib/Screen/Detail/Components/ThemeLinks.dart lib/Screen/Detail/Components/ThemesSection.dart \
             lib/Api/Services/MyAnimeList/Screens/ThemeSongs.dart \

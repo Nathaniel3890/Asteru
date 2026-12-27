@@ -214,7 +214,9 @@ class MediaIndexClient {
     path,
     maxAge,
     onDownloaded,
-  ).whenComplete(() => _inflight.remove(path));
+  ).whenComplete(() {
+    _inflight.remove(path);
+  });
 
   Future<File?> _download(
     String path,
