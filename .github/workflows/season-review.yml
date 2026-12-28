@@ -1,0 +1,42 @@
+name: Verify seasonal feed and weekly chart response formats
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/season-review.yml']
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Confirm published Dartotsu alpha
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release view --repo grayankit/Dartotsu-Downloader --json tagName,publishedAt,body -q '[.tagName,.publishedAt,.body[:800]]'
+      - name: Check public API schemas without account credentials
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import json,urllib.request as u
+          def fetch(url,query=None):
+            try:
+              req=u.Request(url,data=json.dumps({"query":query}).encode() if query else None,headers={"Content-Type":"application/json","Accept":"application/json","User-Agent":"Asteru/0.3.11"})
+              return json.load(u.urlopen(req,timeout=14))
+            except Exception as e:
+              print("error",str(e)[:100])
+              if hasattr(e,"read"): print(e.read()[:250])
+          for chart in ("op-theme-songs","ed-theme-songs","top-anime","best-girl","best-boy","couple-ship"):
+            d=fetch("https://www.animetrending.com/api/charts/"+chart)
+            if d:
+              a=d[0] if isinstance(d,list) else d
+              e=a.get('entries') or [{}]
+              print("chart",chart,list(a.keys())[:25],len(e),list(e[0].keys())[:24])
+              if chart.startswith(("op-","ed-")):print("song",str(e[0].get("music"))[:425])
+          fields="id title{userPreferred} episodes startDate{year month day} endDate{year month day} status format season seasonYear studios(isMain:true){nodes{name}} mediaListEntry{id status} nextAiringEpisode{airingAt episode}"
+          for args in ["season:WINTER,seasonYear:2027","status:NOT_YET_RELEASED","startDate_lesser:20270101,endDate_greater:20270100,format_in:[TV,TV_SHORT]","startDate_lesser:20270101,status:RELEASING,format_in:[TV,TV_SHORT]"]:
+            d=fetch("https://graphql.anilist.co/", "{Page(page:1,perPage:50){pageInfo{hasNextPage currentPage} media(type:ANIME, "+args+",isAdult:false,sort:[POPULARITY_DESC,ID]){"+fields+"}}}")
+            if d:
+              p=(d.get('data') or {}).get('Page') or {}
+              print("result",args, d.get('errors'),p.get('pageInfo'),len(p.get("media",[])),str(p.get('media',[])[:1])[:325])
+          PY
