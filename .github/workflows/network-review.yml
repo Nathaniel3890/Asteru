@@ -1,28 +1,120 @@
-name: Check Android network dependencies
+name: Verify concurrent Android engine registration
 on:
   push:
-    paths: ['.github/workflows/network-review.yml']
     branches: [main]
+    paths: ['.github/workflows/network-review.yml']
 permissions:
   contents: read
 jobs:
-  review:
-    runs-on: ubuntu-latest
+  engines:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 28
+    strategy:
+      fail-fast: false
+      matrix:
+        net: ['0.18.0', '0.19.0']
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Collect pinned public source files for crash diagnosis
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.0'
+          cache: true
+      - name: Resolve the Asteru dependencies with the fix
+        if: matrix.net == '0.19.0'
+        run: |
+          sed -i 's/rhttp: \^0.18.0/rhttp: 0.19.0/' pubspec.yaml
+          flutter pub get
+          mkdir evidence
+          cp pubspec.lock evidence/
+          cp "$HOME"/.pub-cache/hosted/pub.dev/file_picker-*/lib/src/file_picker.dart evidence/ || true
+      - uses: actions/upload-artifact@v4
+        if: matrix.net == '0.19.0'
+        with:
+          name: resolved-lock
+          path: evidence
+          retention-days: 1
+      - name: Exercise the plugin with a foreground and background FlutterEngine
+        env:
+          NET: ${{ matrix.net }}
         run: |
           set -euo pipefail
-          mkdir review
-          curl --retry 3 -fsSL https://pub.dev/api/archives/rhttp-0.19.0.tar.gz -o review/latest.tar.gz
-          curl --retry 3 -fsSL https://pub.dev/api/archives/workmanager_android-0.10.10.tar.gz -o review/worker.tar.gz
-          curl --retry 3 -fsSL https://pub.dev/api/packages/rhttp -o review/versions.json
-          sha256sum review/*.tar.gz
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: engine-sources
-          path: review
-          retention-days: 1
+          cd "$RUNNER_TEMP"
+          flutter create --empty --platforms=android --org dev.asteru --no-pub checknet
+          cd checknet
+          sed -i "/^dependencies:$/a\  rhttp: $NET" pubspec.yaml
+          cp "$GITHUB_WORKSPACE/android/gradle.properties" android/gradle.properties
+          cp "$GITHUB_WORKSPACE/android/gradle/wrapper/gradle-wrapper.properties" android/gradle/wrapper/gradle-wrapper.properties
+          cat > lib/main.dart <<'DART'
+          import 'package:flutter/widgets.dart';
+          import 'package:rhttp/rhttp.dart';
+          void main() async {
+            WidgetsFlutterBinding.ensureInitialized();
+            await Rhttp.init();
+            runApp(const SizedBox());
+            debugPrint('NetworkCheck Dart ready');
+          }
+          DART
+          file=$(find android/app/src -name MainActivity.kt | head -1)
+          cat > "$file" <<'KOTLIN'
+          package dev.asteru.checknet
+          import android.os.Handler
+          import android.os.Looper
+          import android.util.Log
+          import io.flutter.embedding.android.FlutterActivity
+          import io.flutter.embedding.engine.FlutterEngine
+          class MainActivity : FlutterActivity() {
+            override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+              super.configureFlutterEngine(flutterEngine)
+              Handler(Looper.getMainLooper()).postDelayed({
+                val plugin = Class.forName("com.flutter_rust_bridge.rhttp.RhttpPlugin").asSubclass(io.flutter.embedding.engine.plugins.FlutterPlugin::class.java)
+                check(flutterEngine.plugins.has(plugin))
+                Log.i("NetworkCheck", "foreground registered")
+                repeat(3) {
+                  val worker = FlutterEngine(applicationContext)
+                  check(worker.plugins.has(plugin))
+                  worker.destroy()
+                }
+                Log.i("NetworkCheck", "three background engines passed")
+              }, 5500)
+            }
+          }
+          KOTLIN
+          flutter pub get
+          flutter build apk --debug --target-platform android-x64 --no-pub
+          cp build/app/outputs/flutter-apk/app-debug.apk "$GITHUB_WORKSPACE/probe.apk"
+      - name: Run on Android
+        env:
+          NET: ${{ matrix.net }}
+        run: |
+          set -euo pipefail
+          sudo chmod 666 /dev/kvm
+          export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          sdkmanager "emulator" "system-images;android-35;default;x86_64"
+          echo no | avdmanager create avd -n net -k 'system-images;android-35;default;x86_64' --force
+          emulator -avd net -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect -memory 2048 > "$RUNNER_TEMP/avd.log" 2>&1 &
+          trap 'adb emu kill || true' EXIT
+          timeout 150 adb wait-for-device || (tail "$RUNNER_TEMP/avd.log"; exit 1)
+          for n in $(seq 1 100); do
+            if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; then break; fi
+            sleep 2
+          done
+          adb install probe.apk
+          adb logcat -c
+          adb shell am start -W -n dev.asteru.checknet/.MainActivity
+          sleep 19
+          adb logcat -d > "$RUNNER_TEMP/result"
+          grep -E 'NetworkCheck|assertion failed|ndk-context|Fatal signal|FATAL EXCEPTION|librhttp.so|initAndroid|rhttp.RhttpPlugin|UnsatisfiedLinkError' "$RUNNER_TEMP/result" | tail -40
+          grep -F 'foreground registered' "$RUNNER_TEMP/result"
+          if [[ "$NET" == 0.18.0 ]]; then
+            grep -F 'previous.is_none()' "$RUNNER_TEMP/result"
+          else
+            grep -F 'three background engines passed' "$RUNNER_TEMP/result"
+            grep -F 'NetworkCheck Dart ready' "$RUNNER_TEMP/result"
+            adb shell pidof dev.asteru.checknet
+          fi
