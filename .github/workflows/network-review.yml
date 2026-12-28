@@ -16,14 +16,13 @@ jobs:
         run: |
           set -euo pipefail
           mkdir review
-          git archive --format=tar.gz --output=review/asteru.tar.gz HEAD lib test/asteru android .github/workflows/asteru.yml pubspec.yaml pubspec.lock README.md
-          curl --retry 3 -fsSL https://pub.dev/api/archives/rhttp-0.18.0.tar.gz -o review/rhttp.tar.gz
-          echo "954d5a9aa5a4f1e2a8612e8cb9ecbe4fc0826fcbf0406f40115573e2e92b7dde  review/rhttp.tar.gz" | sha256sum -c -
-          git clone --quiet --filter=blob:none --no-checkout https://github.com/aayush2622/DartotsuExtensionBridge.git bridge
-          git -C bridge archive --format=tar.gz 2d385b10647a1d9cea495f138101dbdf1a494e61 lib pubspec.yaml > review/bridge.tar.gz
+          curl --retry 3 -fsSL https://pub.dev/api/archives/rhttp-0.19.0.tar.gz -o review/latest.tar.gz
+          curl --retry 3 -fsSL https://pub.dev/api/archives/workmanager_android-0.10.10.tar.gz -o review/worker.tar.gz
+          curl --retry 3 -fsSL https://pub.dev/api/packages/rhttp -o review/versions.json
+          sha256sum review/*.tar.gz
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: network-sources
+          name: engine-sources
           path: review
           retention-days: 1
