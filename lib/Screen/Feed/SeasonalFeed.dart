@@ -227,12 +227,34 @@ class _SeasonBrowserState extends State<SeasonBrowser> {
           onPressed: _period.ordinal >= 8403 ? null : () => _jump(_period.shift(1))),
         const SizedBox(width: 5),
       ]),
-      _strip([
-        for (final (target, label) in [(current, 'This season'),
-            (current.shift(1), 'Next season'), (null, 'All upcoming')])
-          ChoiceChip(label: Text(label), selected: target?.ordinal == season?.ordinal,
-            showCheckmark: false, onSelected: (_) => _jump(target)),
-      ]),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(3, 2, 3, 7),
+        child: SegmentedButton<int>(
+          showSelectedIcon: false,
+          style: SegmentedButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 8),
+            textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+          ),
+          segments: [
+            for (final (value, label) in const [
+              (0, 'This season'), (1, 'Next season'), (-1, 'All upcoming'),
+            ]) ButtonSegment<int>(
+              value: value, label: Text(label, textAlign: TextAlign.center),
+            ),
+          ],
+          emptySelectionAllowed: true,
+          selected: {
+            if (_upcoming) -1
+            else if (_period.ordinal == current.ordinal) 0
+            else if (_period.ordinal == current.ordinal + 1) 1,
+          },
+          onSelectionChanged: (choice) {
+            if (choice.isNotEmpty) {
+              _jump(choice.first < 0 ? null : current.shift(choice.first));
+            }
+          },
+        ),
+      ),
       _strip([
         for (final value in SeasonFormat.values)
           if (!_upcoming || value != SeasonFormat.continuing)

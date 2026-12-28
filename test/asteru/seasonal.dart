@@ -107,7 +107,10 @@ void seasonalTests() {
     expect(calls.last.season, isNull);
     await tester.tap(find.text('Most popular'));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('On my list'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('On my list'));
+    await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Show anime'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Show anime'));
