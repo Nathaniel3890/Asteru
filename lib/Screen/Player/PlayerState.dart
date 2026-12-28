@@ -1,3 +1,4 @@
+import 'Engine/PlaybackMemory.dart';
 import 'Engine/StreamProxy.dart' show pairedPlaylist;
 import 'Engine/PlaybackChecks.dart';
 import '../Detail/Watch/Components/StreamGroups.dart' show streamKindOf, StreamKind;
@@ -62,7 +63,30 @@ bool _linuxBacklight = false;
 
 bool get supportsBrightness => !Platform.isLinux || _linuxBacklight;
 
-class PlayerState extends ScreenState {
+class PlayerState extends ScreenState with WidgetsBindingObserver {
+  static int? _priorCacheLimit;
+  bool _pressure = false;
+
+  void _capImages(int mb) {
+    final cache = PaintingBinding.instance.imageCache;
+    _priorCacheLimit ??= cache.maximumSizeBytes;
+    if (cache.maximumSizeBytes > (mb << 20)) cache.maximumSizeBytes = mb << 20;
+  }
+
+  @override
+  void didHaveMemoryPressure() {
+    if (_closed || _pressure || !Platform.isAndroid) return;
+    _pressure = true;
+    if ((_priorCacheLimit ?? 0) > (48 << 20)) _priorCacheLimit = 48 << 20;
+    _capImages(12);
+    _nextStreams = null;
+    _nextFor = null;
+    unawaited(seekPreview.releaseNow());
+    unawaited(engine.reduceMemory());
+    unawaited(NativeLogger.playerMemory('reduced'));
+    if (!loading.value) _saveProgress(force: true);
+  }
+
   static int openCount = 0;
   static PlayerState? current;
 
@@ -291,8 +315,12 @@ class PlayerState extends ScreenState {
     openCount++;
     current = this;
     settings = _effective();
-    engine = PlayerEngine(settings);
-    unawaited(SeekPreview.sweep());
+    final recovery = Platform.isAndroid &&
+        recentPlaybackExit(exitSummary.value, DateTime.now());
+    if (Platform.isAndroid) _capImages(recovery ? 20 : 32);
+    engine = PlayerEngine(settings, reducedMemory: recovery);
+    if (Platform.isAndroid) WidgetsBinding.instance.addObserver(this);
+    if (openCount == 1) unawaited(SeekPreview.sweep());
     together.attach(this);
     fit.value = resizeFits[settings.resizeMode.clamp(0, 2)];
     index.value = request.index;
@@ -332,6 +360,7 @@ class PlayerState extends ScreenState {
   Timer? _blurTimer;
 
   void _blur() {
+    if (Platform.isAndroid && !_closed) unawaited(seekPreview.releaseNow());
     if (_closed || !settings.pauseOnBlur || _pausedByBlur) return;
     final wait = Platform.isAndroid
         ? const Duration(milliseconds: 500)
@@ -434,7 +463,7 @@ class PlayerState extends ScreenState {
 
   void previewTo(Duration? at) {
     previewAt.value = at;
-    if (at == null || !settings.seekPreview) {
+    if (_closed || at == null || !settings.seekPreview || engine.reducedMemory) {
       seekPreview.stop();
       return;
     }
@@ -524,9 +553,18 @@ class PlayerState extends ScreenState {
 
   @override
   void onClose() {
+    if (_closed) return;
+    _closed = true;
     openCount--;
     if (identical(current, this)) current = null;
-    _closed = true;
+    if (Platform.isAndroid) {
+      WidgetsBinding.instance.removeObserver(this);
+      if (openCount == 0) {
+        final limit = _priorCacheLimit;
+        if (limit != null) PaintingBinding.instance.imageCache.maximumSizeBytes = limit;
+        _priorCacheLimit = null;
+      }
+    }
     _feed?.cancel();
     _feedWatch?.dispose();
     if (cast.active || cast.sharing) unawaited(cast.stop());
@@ -561,7 +599,6 @@ class PlayerState extends ScreenState {
     _commitWatched();
     unawaited(PlayerPip.disarm(this));
     PlayerPip.detach(this);
-    unawaited(seekPreview.dispose());
     unawaited(mediaSession.dispose());
     unawaited(_snapshotAndDispose());
     focus.dispose();
@@ -597,7 +634,17 @@ class PlayerState extends ScreenState {
 
   Future<void> _begin() async {
     unawaited(_extendItems().then((_) => request.resume ? loadMeta() : null));
+    if (Platform.isAndroid) {
+      final low = await NativeLogger.playerMemory('video');
+      if (_closed) return;
+      if (low) {
+        didHaveMemoryPressure();
+      } else if (engine.reducedMemory) {
+        unawaited(NativeLogger.playerMemory('reduced'));
+      }
+    }
     await engine.configure();
+    if (_closed) return;
     await loadItem(
       request.index,
       preset: request.videos.isEmpty ? null : request.videos,
@@ -781,7 +828,8 @@ class PlayerState extends ScreenState {
     bool remember = true,
     String? paired,
   }) async {
-    if (choice < 0 || choice >= videos.length) return;
+    if (_closed || choice < 0 || choice >= videos.length) return;
+    if (Platform.isAndroid) unawaited(seekPreview.releaseNow());
     final generation = _generation;
     cancelCountdown();
     final interrupted = _interrupted;
@@ -810,7 +858,7 @@ class PlayerState extends ScreenState {
     }
     torrentMissing.value = false;
     logger(
-      'Player open: ${chosen.title ?? ''} ${chosen.quality} ${chosen.url}',
+      'Player open: ${chosen.quality}',
       tag: 'PLAYER',
     );
     try {
@@ -1169,13 +1217,14 @@ class PlayerState extends ScreenState {
   }
 
   void _preloadNext() {
-    if (_preloading || !hasNext || request.source == null) return;
+    if (_closed || engine.reducedMemory || _preloading ||
+        !hasNext || request.source == null) return;
     _preloading = true;
     final target = index.value + 1;
     unawaited(() async {
       try {
         final list = await fetchStreams(items[target]);
-        if (index.value + 1 == target) {
+        if (!_closed && !engine.reducedMemory && index.value + 1 == target) {
           _nextStreams = list;
           _nextFor = target;
         }
@@ -1242,7 +1291,9 @@ class PlayerState extends ScreenState {
     final rec = record;
     final service = request.service;
     final media = request.media;
+    final previewDone = seekPreview.dispose();
     final wantsSnapshot =
+        !engine.reducedMemory &&
         rec != null &&
         service != null &&
         media != null &&
@@ -1251,12 +1302,7 @@ class PlayerState extends ScreenState {
         engine.duration.value > Duration.zero;
     await engine.silence(stop: !wantsSnapshot);
     try {
-      if (rec != null &&
-          service != null &&
-          media != null &&
-          rec.saveProgress &&
-          !isIncognito &&
-          engine.duration.value > Duration.zero) {
+      if (wantsSnapshot) {
         final probe = await engine.player
             .screenshot(format: 'image/png')
             .timeout(const Duration(seconds: 2));
@@ -1277,8 +1323,12 @@ class PlayerState extends ScreenState {
     } catch (e) {
       logger('Player snapshot failed: $e', tag: 'PLAYER');
     }
-    await engine.silence();
+    if (wantsSnapshot) await engine.silence();
+    await previewDone;
     await engine.dispose();
+    if (Platform.isAndroid && openCount == 0) {
+      unawaited(NativeLogger.playerMemory('idle'));
+    }
   }
 
   Duration get _watchPosition =>

@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
@@ -6,6 +7,18 @@ import 'dart:io';
 import '../../../Core/NetworkManager/NetworkManager.dart';
 import '../../../Core/State/State.dart';
 import '../../../Logger.dart';
+
+// A mislabeled media stream must never be buffered as an unlimited manifest.
+Future<String> readPlaylist(Stream<List<int>> body, {int limit = 4 << 20}) async {
+  final bytes = BytesBuilder();
+  await for (final chunk in body) {
+    if (bytes.length + chunk.length > limit) {
+      throw const FormatException('Oversized streaming playlist');
+    }
+    bytes.add(chunk);
+  }
+  return utf8.decode(bytes.takeBytes(), allowMalformed: true);
+}
 
 class StreamProxy {
   HttpServer? _server;
@@ -66,11 +79,7 @@ class StreamProxy {
           Uri.parse(target).path.toLowerCase().endsWith('.m3u8');
       response.statusCode = reply.statusCode;
       if (playlist && reply.statusCode == HttpStatus.ok) {
-        final bytes = <int>[];
-        await for (final chunk in reply.body) {
-          bytes.addAll(chunk);
-        }
-        final body = utf8.decode(bytes, allowMalformed: true);
+        final body = await readPlaylist(reply.body);
         final text = body.trimLeft().startsWith('#EXTM3U')
             ? _rewrite(body, Uri.parse(target))
             : body;
@@ -92,12 +101,11 @@ class StreamProxy {
         final value = reply.headerMap[name];
         if (value != null) response.headers.set(name, value);
       }
-      await for (final chunk in reply.body) {
-        response.add(chunk);
-      }
+      // Forward socket backpressure instead of queueing a whole episode.
+      await response.addStream(reply.body);
       await response.close();
     } catch (e) {
-      logger('Stream proxy $target: $e', tag: 'PLAYER');
+      logger('Stream proxy failed: ${e.runtimeType}', tag: 'PLAYER');
       try {
         response.statusCode = HttpStatus.badGateway;
         await response.close();
@@ -144,9 +152,7 @@ class StreamProxy {
           response.statusCode = reply.statusCode;
           final type = reply.headerMap['content-type'];
           if (type != null) response.headers.set('content-type', type);
-          await for (final chunk in reply.body) {
-            response.add(chunk);
-          }
+          await response.addStream(reply.body);
           await response.close();
           return;
         }
@@ -162,10 +168,8 @@ class StreamProxy {
           response.headers.set('content-range', 'bytes $start-$last/$total');
         }
       }
-      await for (final chunk in reply.body) {
-        if (gone) break;
-        response.add(chunk);
-      }
+      await response.addStream(reply.body);
+      await response.flush();
       position = stop + 1;
       if (position > last) break;
     }

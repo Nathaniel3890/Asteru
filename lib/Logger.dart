@@ -65,8 +65,26 @@ String? summarizeExit(String? record) {
   final match = RegExp(r'^reason=([A-Z_]+) status=(-?\d+) time=([\d-]+ [\d:]+) rssKb=(\d+)').firstMatch(record);
   if (match == null) return null;
   final rss = int.tryParse(match[4]!) ?? 0;
-  return '${match[3]} · ${match[1]} (status ${match[2]})'
-      '${rss > 0 ? ' · ${(rss / 1024).round()} MB RSS' : ''}';
+  const labels = {
+    'allocation', 'allocator', 'assertion', 'mpv', 'ffmpeg', 'flutter', 'dart',
+    'codec', 'gpu', 'art', 'subtitles', 'network', 'sqlite',
+  };
+  final trace = RegExp(r'\ntrace=([a-z,]+)$').firstMatch(record)?[1]
+      ?.split(',').where(labels.contains).take(4).join(', ');
+  final context = RegExp(r' importance=(\d+) process=(main|helper) phase=(video|reduced|idle|unknown)$')
+      .firstMatch(record.split('\n').first);
+  return [
+    '${match[3]} · ${match[1]} (status ${match[2]})',
+    if (rss > 0) '${(rss / 1024).round()} MB RSS sampled',
+    if (context != null) ...[
+      '${context[2]} process',
+      if (context[3] == 'video') 'player open',
+      if (context[3] == 'reduced') 'player open, reduced buffers',
+      if (context[3] == 'idle') 'player closed',
+      'importance ${context[1]}',
+    ],
+    if (trace != null && trace.isNotEmpty) 'native trace $trace',
+  ].join(' · ');
 }
 
 class Logger {
@@ -459,6 +477,15 @@ class NativeLogger {
     }
 
     return crashLog;
+  }
+
+  static Future<bool> playerMemory(String phase) async {
+    if (!Platform.isAndroid) return false;
+    try {
+      return await _channel.invokeMethod<bool>('playerMemory', phase) ?? false;
+    } catch (_) {
+      return false;
+    }
   }
 
   static Future<String?> lastExit() async {

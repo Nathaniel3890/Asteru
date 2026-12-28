@@ -49,8 +49,35 @@ class NativeLogger : FlutterPlugin {
                     startLogStreaming(context)
                     result.success(null)
                 }
+                "playerMemory" -> {
+                    val state = call.arguments as? String ?: "idle"
+                    val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                        // Never store a title, stream URL, account or extension name.
+                        val label = when (state) {
+                            "video" -> "video"
+                            "reduced" -> "reduced"
+                            else -> "idle"
+                        }
+                        try {
+                            manager.setProcessStateSummary(label.toByteArray(Charsets.US_ASCII))
+                        } catch (_: RuntimeException) {
+                            // Android can throttle diagnostic updates.
+                        }
+                    }
+                    // One check on entry, not periodic polling during playback.
+                    val low = if (state == "video") {
+                        try {
+                            val snapshot = ActivityManager.MemoryInfo()
+                            manager.getMemoryInfo(snapshot)
+                            snapshot.lowMemory || manager.isLowRamDevice
+                        } catch (_: RuntimeException) { false }
+                    } else false
+                    result.success(low)
+                }
                 "getLastExit" -> {
-                    result.success(lastExit(context))
+                    // Binder and native crash reports can involve disk I/O.
+                    Thread({ result.success(lastExit(context)) }, "asteru-exit").start()
                 }
                 "getCrashLogFileDir" -> {
                     result.success("${context.filesDir.absolutePath}/logs/JavaCrash.txt")
@@ -95,7 +122,7 @@ class NativeLogger : FlutterPlugin {
                     if (NOISE.any { logLine.contains(it) }) continue
 
                     synchronized(logBuffer) {
-                        logBuffer.add(logLine)
+                        if (logBuffer.size < 128) logBuffer.add(logLine.take(2048))
                         scheduleFlush()
                     }
                 }
@@ -114,9 +141,8 @@ class NativeLogger : FlutterPlugin {
             synchronized(logBuffer) {
                 batch = logBuffer.toList()
                 logBuffer.clear()
+                flushScheduled = false
             }
-
-            flushScheduled = false
 
             if (batch.isNotEmpty()) {
                 channel.invokeMethod("onLogs", batch)
@@ -128,11 +154,25 @@ class NativeLogger : FlutterPlugin {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
         return try {
             val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-            val info = manager.getHistoricalProcessExitReasons(context.packageName, 0, 1)
-                .firstOrNull() ?: return null
+            // A package update or a helper exit can otherwise hide the crash.
+            val exits = manager.getHistoricalProcessExitReasons(context.packageName, 0, 12)
+                .filter { it.reason in setOf(
+                    ApplicationExitInfo.REASON_CRASH, ApplicationExitInfo.REASON_CRASH_NATIVE,
+                    ApplicationExitInfo.REASON_ANR, ApplicationExitInfo.REASON_LOW_MEMORY,
+                    ApplicationExitInfo.REASON_SIGNALED, ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE,
+                    ApplicationExitInfo.REASON_INITIALIZATION_FAILURE, ApplicationExitInfo.REASON_DEPENDENCY_DIED
+                ) }
+            val info = exits.firstOrNull { it.processName == context.applicationInfo.processName }
+                ?: exits.firstOrNull() ?: return null
             val prefs = context.getSharedPreferences("native_logger", Context.MODE_PRIVATE)
-            if (info.timestamp <= prefs.getLong("lastExit", 0L)) return null
-            prefs.edit().putLong("lastExit", info.timestamp).apply()
+            if (info.timestamp <= prefs.getLong("lastExitV2", 0L)) return null
+            val trace = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                info.reason == ApplicationExitInfo.REASON_CRASH_NATIVE) {
+                try {
+                    info.traceInputStream?.use { NativeTrace.describe(it) }.orEmpty()
+                } catch (_: Exception) { "" }
+            } else ""
+            prefs.edit().putLong("lastExitV2", info.timestamp).apply()
             val reason = when (info.reason) {
                 ApplicationExitInfo.REASON_CRASH -> "CRASH"
                 ApplicationExitInfo.REASON_CRASH_NATIVE -> "CRASH_NATIVE"
@@ -145,9 +185,17 @@ class NativeLogger : FlutterPlugin {
                 else -> return null
             }
             val time = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(info.timestamp)
+            val process = if (info.processName == context.applicationInfo.processName) "main" else "helper"
+            val phase = when (info.processStateSummary?.toString(Charsets.US_ASCII)) {
+                "video" -> "video"
+                "reduced" -> "reduced"
+                "idle" -> "idle"
+                else -> "unknown"
+            }
             "reason=$reason status=${info.status} time=$time " +
-                "rssKb=${info.rss} pssKb=${info.pss} importance=${info.importance}\n" +
-                "description=${info.description ?: ""}"
+                "rssKb=${info.rss} pssKb=${info.pss} importance=${info.importance} " +
+                "process=$process phase=$phase\n" +
+                "trace=$trace"
         } catch (e: Exception) {
             Log.e(TAG, "Error reading exit info", e)
             null

@@ -29,10 +29,15 @@ class SeekPreview {
   File? _file;
   double _from = 0;
   double _to = 0;
-  bool _local = false;
   String? _opened;
   double _base = 0;
-  bool _busy = false;
+  // Serialize native operations. In particular never dispose a decoder while
+  // open, seek or dump-cache is still using it.
+  Future<void> _tail = Future.value();
+  Timer? _idle;
+  int _generation = 0;
+  bool _scheduled = false;
+  bool _hidden = true;
   bool _disposed = false;
   int _serial = 0;
   Timer? _timer;
@@ -80,9 +85,9 @@ class SeekPreview {
   Future<void> _ensurePlayer() async {
     if (_player != null) return;
     final player = Player(
-      configuration: const PlayerConfiguration(
+      configuration: PlayerConfiguration(
         logLevel: MPVLogLevel.error,
-        bufferSize: 8 * 1024 * 1024,
+        bufferSize: (Platform.isAndroid ? 2 : 8) << 20,
         libass: false,
       ),
     );
@@ -123,36 +128,61 @@ class SeekPreview {
   }
 
   void seek(Duration position) {
+    if (_disposed) return;
+    _hidden = false;
     _pending = position;
-    if (_timer?.isActive ?? false) return;
-    _timer = Timer(const Duration(milliseconds: 90), _run);
+    _armRelease(const Duration(seconds: 10));
+    if (_scheduled || (_timer?.isActive ?? false)) return;
+    _timer = Timer(const Duration(milliseconds: 90), () {
+      _scheduled = true;
+      final generation = _generation;
+      _tail = _tail.then((_) async {
+        try {
+          while (!_hidden && generation == _generation) {
+            final to = _pending;
+            if (to == null) break;
+            _pending = null;
+            await _show(to.inMilliseconds / 1000, generation);
+          }
+        } catch (e, st) {
+          logError('SeekPreview', e, st, 'preview failed');
+          covered.value = false;
+        } finally {
+          if (generation == _generation) _scheduled = false;
+        }
+      });
+    });
   }
 
-  void stop() {
+  void _armRelease(Duration delay) {
+    if (!Platform.isAndroid) return;
+    _idle?.cancel();
+    _idle = Timer(delay, () => unawaited(releaseNow()));
+  }
+
+  void _hide() {
+    _hidden = true;
     _pending = null;
     _timer?.cancel();
     covered.value = false;
   }
 
-  Future<void> _run() async {
-    if (_busy || _disposed) return;
-    _busy = true;
-    try {
-      while (!_disposed) {
-        final to = _pending;
-        if (to == null) break;
-        _pending = null;
-        await _show(to.inMilliseconds / 1000);
-      }
-    } catch (e, st) {
-      logError('SeekPreview', e, st, 'preview failed');
-      covered.value = false;
-    } finally {
-      _busy = false;
-    }
+  void stop() {
+    if (_hidden || _disposed) return;
+    _hide();
+    _armRelease(const Duration(seconds: 4));
   }
 
-  Future<void> _show(double at) async {
+  Future<void> releaseNow() {
+    _idle?.cancel();
+    _hide();
+    _generation++;
+    _scheduled = false;
+    return _tail = _tail.then((_) => _release());
+  }
+
+  Future<void> _show(double at, int generation) async {
+    bool stale() => _hidden || generation != _generation || _disposed;
     final target = _target();
     if (target == null) {
       covered.value = false;
@@ -160,32 +190,33 @@ class SeekPreview {
     }
     await _ensurePlayer();
     final player = _player;
-    if (player == null || _disposed) return;
+    if (player == null || stale()) return;
     if (_isLocal(target)) {
-      _local = true;
       final path = target.startsWith('file:')
           ? Uri.parse(target).toFilePath()
           : target;
       await _open(player, path, Media(path));
+      if (stale()) return;
       _base = 0;
       await player.seek(Duration(milliseconds: (at * 1000).round()));
-      covered.value = true;
+      if (!stale()) covered.value = true;
       return;
     }
-    _local = false;
     final inWindow =
         _file != null &&
         _opened == _file!.path &&
         at >= _from + _margin &&
         at <= _to - _margin;
-    if (inWindow || await _dump(player, at)) {
+    if (inWindow || await _dump(player, at, stale)) {
       _base = _from;
     } else {
+      if (stale()) return;
       await _openRemote(player, target);
       _base = 0;
     }
+    if (stale()) return;
     await player.seek(Duration(milliseconds: ((at - _base) * 1000).round()));
-    covered.value = true;
+    if (!stale()) covered.value = true;
   }
 
   Future<void> _open(Player player, String key, Media media) async {
@@ -218,7 +249,7 @@ class SeekPreview {
     );
   }
 
-  Future<bool> _dump(Player preview, double at) async {
+  Future<bool> _dump(Player preview, double at, bool Function() stale) async {
     final main = _main().platform;
     if (main is! NativePlayer) return false;
     final ranges = await _ranges(main);
@@ -226,21 +257,25 @@ class SeekPreview {
         .where((r) => at >= r.$1 && at <= r.$2)
         .cast<(double, double)?>()
         .firstOrNull;
-    if (range == null) return false;
+    if (range == null || stale()) return false;
     final root = _dir ??= await _root();
     if (root == null) return false;
     await root.create(recursive: true);
     final from = at - _window > range.$1 ? at - _window : range.$1;
     final to = at + _window < range.$2 ? at + _window : range.$2;
     if (to - from < 2) return false;
-    final file = File('${root.path}/preview-${++_serial}.mkv');
+    if (stale()) return false;
+    final file = File('${root.path}/preview-${identityHashCode(this)}-${++_serial}.mkv');
     await main.command([
       'dump-cache',
       from.toStringAsFixed(3),
       to.toStringAsFixed(3),
       file.path,
     ]);
-    if (_disposed || !await file.exists()) return false;
+    if (stale() || !await file.exists()) {
+      await _delete(file);
+      return false;
+    }
     await preview.open(Media(file.path), play: false);
     _opened = file.path;
     final old = _file;
@@ -259,20 +294,25 @@ class SeekPreview {
     } catch (_) {}
   }
 
-  Future<void> dispose() async {
+  Future<void> dispose() {
+    if (_disposed) return _tail;
     _disposed = true;
-    _timer?.cancel();
+    return releaseNow();
+  }
+
+  Future<void> _release() async {
     final player = _player;
     final file = _file;
     _player = null;
     _controller = null;
     _file = null;
+    _opened = null;
+    _base = 0;
     try {
       await player?.dispose();
     } catch (e, st) {
       logError('SeekPreview', e, st, 'dispose failed');
     }
-    if (file != null && !_local) await _delete(file);
-    await sweep();
+    if (file != null) await _delete(file);
   }
 }

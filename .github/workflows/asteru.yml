@@ -52,6 +52,9 @@ jobs:
             lib/Screen/Home/HomeFeed.dart \
             lib/Screen/Feed/BrowseFeed.dart \
             lib/Widgets/Components/CachedNetworkImage.dart \
+            lib/Screen/Player/Engine/SeekPreview.dart \
+            lib/Screen/Player/Engine/PlaybackMemory.dart \
+            test/asteru/memory.dart \
             test/asteru/release38.dart \
             lib/Screen/Detail/Components/InfoLayout.dart \
             lib/Screen/Detail/Components/DetailHeader.dart \
@@ -96,6 +99,10 @@ jobs:
         run: |
           set -euo pipefail
           flutter test --no-pub test/asteru/asteru_test.dart
+      - name: Check native report redaction and truncated input
+        run: |
+          javac -d "$RUNNER_TEMP" android/app/src/main/java/ani/aayush262/dartotsu/NativeTrace.java test/asteru/NativeTraceTest.java
+          java -cp "$RUNNER_TEMP" ani.aayush262.dartotsu.NativeTraceTest
   apk:
     name: Build and verify ARM64
     runs-on: ubuntu-latest

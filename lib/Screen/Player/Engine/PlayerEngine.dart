@@ -1,3 +1,4 @@
+import 'PlaybackMemory.dart';
 import 'AdaptiveShader.dart';
 import 'package:dartotsu_extension_bridge/player.dart';
 
@@ -218,7 +219,42 @@ class PlayerEngine {
     ),
   );
 
-  PlayerEngine(this.settings) {
+  bool reducedMemory;
+  bool _livePressure = false;
+
+  ({int ahead, int back}) get _buffers => playbackBuffers(
+    settings.bufferMb,
+    reduced: reducedMemory,
+    custom: settings.tuning,
+  );
+
+  Future<void> _applyAndroidBuffers() async {
+    final mpv = native;
+    if (!Platform.isAndroid || mpv == null) return;
+    for (final key in ['demuxer-max-bytes', 'demuxer-max-back-bytes']) {
+      if (_closing || _disposed) return;
+      final mb = key == 'demuxer-max-bytes' ? _buffers.ahead : _buffers.back;
+      try {
+        await mpv.setProperty(key, (mb << 20).toString());
+      } catch (e) {
+        logger('Could not apply $key: $e', tag: 'MPV');
+      }
+    }
+  }
+
+  Future<void> reduceMemory() async {
+    if (!Platform.isAndroid || _closing || _disposed || _livePressure) return;
+    _livePressure = reducedMemory = true;
+    await _applyAndroidBuffers();
+    if (!_closing && !_disposed && _adaptive && _shaderFiles.isNotEmpty) {
+      await applyShaderFiles(AdaptiveShader.levels.last);
+    }
+  }
+
+  bool get _adaptive => settings.shaders &&
+      settings.shaderProfile == 'MID-END' && settings.shader == AdaptiveShader.name;
+
+  PlayerEngine(this.settings, {this.reducedMemory = false}) {
     final software = softwareRender;
     logger(
       'Video output: ${software ? 'software' : 'hardware'} rendering',
@@ -227,7 +263,7 @@ class PlayerEngine {
     player = Player(
       configuration: PlayerConfiguration(
         logLevel: MPVLogLevel.warn,
-        bufferSize: settings.bufferMb * 1024 * 1024,
+        bufferSize: (Platform.isAndroid ? _buffers.ahead : settings.bufferMb) << 20,
         libass: true,
         libassAndroidFontName: 'Manrope',
         libassAndroidFont: 'assets/fonts/manrope_medium.ttf',
@@ -355,6 +391,7 @@ class PlayerEngine {
     final mpv = native;
     if (mpv == null) return;
     Future<void> set(String key, Object value) async {
+      if (_disposed || _closing) return;
       try {
         await mpv.setProperty(key, '$value');
       } catch (e) {
@@ -403,6 +440,7 @@ class PlayerEngine {
       await set('tone-mapping', settings.toneMapping);
       await set('target-peak', settings.targetPeak);
     }
+    if (!reducedMemory) await _applyAndroidBuffers();
     if (settings.useMpvConfig) {
       try {
         for (final line in parseMpvConf(await MpvFiles.readConf())) {
@@ -412,6 +450,8 @@ class PlayerEngine {
         logger('mpv.conf failed: $e', logLevel: LogLevel.error, tag: 'MPV');
       }
     }
+    if (reducedMemory) await _applyAndroidBuffers();
+    if (_closing || _disposed) return;
     await applySubtitleStyle();
     if (settings.useScripts) await _loadScripts(mpv);
     if (settings.shaders) await applyShaderFiles(_profileFiles());
@@ -726,11 +766,11 @@ class PlayerEngine {
   Future<void> applyShaderFiles(List<String> files) async {
     _shaderTimer?.cancel();
     final epoch = ++_shaderEpoch;
-    _shaderFiles = files;
+    _shaderFiles = _livePressure && _adaptive && files.isNotEmpty
+        ? AdaptiveShader.levels.last : files;
     shaderProblem.value = null;
     await _commitShaders();
-    if (_disposed || epoch != _shaderEpoch || !settings.shaders ||
-        settings.shaderProfile != 'MID-END' || settings.shader != AdaptiveShader.name ||
+    if (_disposed || _livePressure || epoch != _shaderEpoch || !_adaptive ||
         files.isEmpty || softwareRender) return;
     final budget = AdaptiveShader();
     _shaderTimer = Timer.periodic(const Duration(seconds: 3), (timer) async {
@@ -818,11 +858,11 @@ class PlayerEngine {
       _torrent = true;
       target = await startTorrentStream(url, title: title);
       logger('Torrent stream ready: $target', tag: 'PLAYER');
-      for (final (key, value) in const [
+      for (final (key, value) in [
         ('cache', 'yes'),
         ('cache-pause-initial', 'yes'),
         ('cache-pause-wait', '8'),
-        ('demuxer-max-bytes', '256MiB'),
+        if (!Platform.isAndroid) ('demuxer-max-bytes', '256MiB'),
         ('force-seekable', 'yes'),
         (
           'stream-lavf-o',
@@ -1117,6 +1157,7 @@ class PlayerEngine {
   }
 
   Future<void> dispose() async {
+    if (_disposed) return;
     _disposed = true;
     _shaderEpoch++;
     _shaderTimer?.cancel();

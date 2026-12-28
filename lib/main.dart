@@ -277,7 +277,8 @@ class _MemoryObserver extends WidgetsBindingObserver {
   @override
   void didHaveMemoryPressure() {
     // Drop only rebuildable in-memory data. No on-disk data is deleted.
-    PaintingBinding.instance.imageCache.maximumSizeBytes = 48 << 20;
+    final cache = PaintingBinding.instance.imageCache;
+    if (cache.maximumSizeBytes > (48 << 20)) cache.maximumSizeBytes = 48 << 20;
     DetailCache.trim();
     EpisodeMetaService.clearCache();
     AniZipProvider.trim();
