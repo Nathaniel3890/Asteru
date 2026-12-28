@@ -4,7 +4,7 @@
   <p><strong>Track anime and manga, watch episodes and read chapters on Android.</strong></p>
   <p>A Dartotsu fork with customizable title pages, theme playback and AniList integration.</p>
   <p>
-    <a href="https://github.com/Nathaniel3890/Asteru/releases/download/v0.3.9/Asteru-0.3.9-arm64.apk"><img alt="Download Asteru 0.3.9 APK" src="https://img.shields.io/badge/Download_APK-0.3.9-59D6E1?style=for-the-badge&amp;logo=android&amp;logoColor=59D6E1&amp;labelColor=0C121E"></a>
+    <a href="https://github.com/Nathaniel3890/Asteru/releases/download/v0.3.10/Asteru-0.3.10-arm64.apk"><img alt="Download Asteru 0.3.10 APK" src="https://img.shields.io/badge/Download_APK-0.3.10-59D6E1?style=for-the-badge&amp;logo=android&amp;logoColor=59D6E1&amp;labelColor=0C121E"></a>
     <a href="https://github.com/Nathaniel3890/Asteru/releases"><img alt="All release downloads" src="https://img.shields.io/github/downloads/Nathaniel3890/Asteru/total?style=for-the-badge&amp;label=Downloads&amp;color=B69AF9&amp;labelColor=0C121E"></a>
     <a href="https://github.com/Nathaniel3890/Asteru/actions/workflows/asteru.yml"><img alt="Android build" src="https://img.shields.io/github/actions/workflow/status/Nathaniel3890/Asteru/asteru.yml?style=for-the-badge&amp;label=Build&amp;labelColor=0C121E"></a>
   </p>
@@ -29,7 +29,7 @@
 
 ## Get the app
 
-**[Download Asteru 0.3.9 for Android ARM64](https://github.com/Nathaniel3890/Asteru/releases/download/v0.3.9/Asteru-0.3.9-arm64.apk)** · [Release notes and SHA-256 checksum](https://github.com/Nathaniel3890/Asteru/releases/tag/v0.3.9)
+**[Download Asteru 0.3.10 for Android ARM64](https://github.com/Nathaniel3890/Asteru/releases/download/v0.3.10/Asteru-0.3.10-arm64.apk)** · [Release notes and SHA-256 checksum](https://github.com/Nathaniel3890/Asteru/releases/tag/v0.3.10)
 
 Already using 0.3.0 or newer? Open the APK and choose **Update** to keep your existing installation, settings and accounts. You can also use **Settings → About → Check now** or read the release history in **What's new**.
 
@@ -63,9 +63,11 @@ For background alerts, allow Android notifications and enable **Settings → Not
 
 If a stream cuts out, try another server for the same episode. For missing sound, check the selected audio track. Include the extension, server, episode, timestamp, phone model and Asteru version in a [bug report](https://github.com/Nathaniel3890/Asteru/issues/new).
 
-On Android, a recent low-memory exit or native crash can trigger smaller playback buffers for new sessions for 24 hours. Seek previews, next-episode preloading and resume screenshots pause during recovery. Your selected resolution, saved settings and playback progress stay in place. A new session returns to normal once the recovery window expires, provided Android has enough memory.
+Asteru checks AniList alerts in the background. Version 0.3.10 fixes a crash that could happen when a background check started while the app was already open. Playback uses your normal settings again. If Android reports low memory while watching, the player can temporarily reduce buffering and pause optional previews for that session.
 
-After a crash, check **Settings → About → Last unexpected exit**. Tap to copy the short diagnostic if Android recorded one. The memory reading is a sample. On Android 12 and newer, the diagnostic may also list components from the crashing thread. A component appearing there does not establish the cause. Remove account details, private links and tokens before sharing logs.
+After a crash, open **Settings → About → Share crash report**. Review the text, then choose **Save file** to attach it later or **Share** to choose a destination. The report includes up to five unexpected exits retained by Android. It can show events from an earlier build, the last sampled memory use, playback state, and recognized native failure details. It excludes raw logs and account information. Nothing is sent automatically.
+
+Tap **Last unexpected exit** to copy a short summary. Full debug logs may contain private links and account information. Review those separately before sharing.
 
 </details>
 
