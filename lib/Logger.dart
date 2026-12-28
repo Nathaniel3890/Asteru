@@ -67,10 +67,16 @@ String? summarizeExit(String? record) {
   final rss = int.tryParse(match[4]!) ?? 0;
   const labels = {
     'allocation', 'allocator', 'assertion', 'mpv', 'ffmpeg', 'flutter', 'dart',
-    'codec', 'gpu', 'art', 'subtitles', 'network', 'sqlite',
+    'codec', 'gpu', 'art', 'subtitles', 'network', 'sqlite', 'database', 'image',
+    'previousnone', 'previoussome', 'networkinit',
   };
-  final trace = RegExp(r'\ntrace=([a-z,]+)$').firstMatch(record)?[1]
-      ?.split(',').where(labels.contains).take(4).join(', ');
+  final trace = RegExp(r'^trace=([a-z,]+)$', multiLine: true).firstMatch(record)?[1]
+      ?.split(',').where(labels.contains).take(8).map((label) => switch (label) {
+        'previousnone' => 'assertion failed: previous.is_none()',
+        'previoussome' => 'assertion failed: previous.is_some()',
+        'networkinit' => 'RhttpPlugin.initAndroid',
+        _ => label,
+      }).join(', ');
   final context = RegExp(r' importance=(\d+) process=(main|helper) phase=(video|reduced|idle|unknown)$')
       .firstMatch(record.split('\n').first);
   return [
@@ -486,6 +492,22 @@ class NativeLogger {
     } catch (_) {
       return false;
     }
+  }
+
+  static Future<List<String>> crashHistory() async {
+    if (!Platform.isAndroid) return const [];
+    try {
+      return await _channel.invokeListMethod<String>('getCrashHistory') ?? const [];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  static Future<void> clearCrashHistory() async {
+    if (!Platform.isAndroid) return;
+    try {
+      await _channel.invokeMethod<void>('clearCrashHistory');
+    } catch (_) {}
   }
 
   static Future<String?> lastExit() async {

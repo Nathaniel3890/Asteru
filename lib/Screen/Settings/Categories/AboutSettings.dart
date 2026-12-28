@@ -1,3 +1,4 @@
+import 'CrashReport.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -33,9 +34,18 @@ List<Setting> aboutSettings(BuildContext context) => [
         if (summary.isNotEmpty) copyToClipboard(summary, message: 'Exit details copied');
       },
     ),
+  if (Platform.isAndroid)
+    Setting.normal(
+      name: 'Share crash report',
+      description: 'Preview, save or share up to five recent exits without raw logs.',
+      icon: Icons.ios_share_rounded,
+      onClick: () => showCrashReport(context),
+    ),
   Setting.normal(
     name: getString.logFile,
-    description: getString.logFileDesc,
+    description: Platform.isAndroid
+        ? 'Full debug log. May include private links and account details. Use Share crash report for crashes.'
+        : getString.logFileDesc,
     icon: Icons.description_outlined,
     onClick: _shareLog,
   ),
@@ -61,6 +71,7 @@ List<Setting> aboutSettings(BuildContext context) => [
 ];
 
 Future<void> _deleteLogs() async {
+  await NativeLogger.clearCrashHistory();
   exitSummary.rx.value = '';
   final freed = await Logger.clearFiles();
   snackString(getString.logDeleted(formatBytes(freed)));

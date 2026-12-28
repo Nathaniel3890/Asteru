@@ -1,4 +1,3 @@
-import 'Engine/PlaybackMemory.dart';
 import 'Engine/StreamProxy.dart' show pairedPlaylist;
 import 'Engine/PlaybackChecks.dart';
 import '../Detail/Watch/Components/StreamGroups.dart' show streamKindOf, StreamKind;
@@ -77,8 +76,8 @@ class PlayerState extends ScreenState with WidgetsBindingObserver {
   void didHaveMemoryPressure() {
     if (_closed || _pressure || !Platform.isAndroid) return;
     _pressure = true;
-    if ((_priorCacheLimit ?? 0) > (48 << 20)) _priorCacheLimit = 48 << 20;
     _capImages(12);
+    if ((_priorCacheLimit ?? 0) > (48 << 20)) _priorCacheLimit = 48 << 20;
     _nextStreams = null;
     _nextFor = null;
     unawaited(seekPreview.releaseNow());
@@ -315,10 +314,7 @@ class PlayerState extends ScreenState with WidgetsBindingObserver {
     openCount++;
     current = this;
     settings = _effective();
-    final recovery = Platform.isAndroid &&
-        recentPlaybackExit(exitSummary.value, DateTime.now());
-    if (Platform.isAndroid) _capImages(recovery ? 20 : 32);
-    engine = PlayerEngine(settings, reducedMemory: recovery);
+    engine = PlayerEngine(settings);
     if (Platform.isAndroid) WidgetsBinding.instance.addObserver(this);
     if (openCount == 1) unawaited(SeekPreview.sweep());
     together.attach(this);
@@ -637,11 +633,7 @@ class PlayerState extends ScreenState with WidgetsBindingObserver {
     if (Platform.isAndroid) {
       final low = await NativeLogger.playerMemory('video');
       if (_closed) return;
-      if (low) {
-        didHaveMemoryPressure();
-      } else if (engine.reducedMemory) {
-        unawaited(NativeLogger.playerMemory('reduced'));
-      }
+      if (low) didHaveMemoryPressure();
     }
     await engine.configure();
     if (_closed) return;

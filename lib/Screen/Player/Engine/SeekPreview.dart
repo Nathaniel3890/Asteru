@@ -85,9 +85,9 @@ class SeekPreview {
   Future<void> _ensurePlayer() async {
     if (_player != null) return;
     final player = Player(
-      configuration: PlayerConfiguration(
+      configuration: const PlayerConfiguration(
         logLevel: MPVLogLevel.error,
-        bufferSize: (Platform.isAndroid ? 2 : 8) << 20,
+        bufferSize: 8 << 20,
         libass: false,
       ),
     );

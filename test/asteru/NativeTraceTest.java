@@ -37,6 +37,18 @@ class NativeTraceTest {
         check("", join(new byte[]{48, 7}, thread(7, "/account/sensitive.so")));
         check("", new byte[]{48, 7, 114, 127});
         check("", new byte[0]);
+        byte[] network = join(new byte[]{48, 7},
+            block(14, "assertion failed: previous.is_none() private".getBytes(StandardCharsets.UTF_8)),
+            thread(7, "/private/librhttp.so"));
+        check("assertion,network,previousnone", network);
+        byte[] frame = join(new byte[]{8, 31, 16, 99},
+            block(4, "rhttp_RhttpPlugin_initAndroid".getBytes(StandardCharsets.UTF_8)),
+            block(6, "/private/librhttp.so".getBytes(StandardCharsets.UTF_8)));
+        byte[] record = join(new byte[]{48, 7, (byte)130, 1, (byte)(frame.length + 6), 8, 7},
+            block(2, block(4, frame)));
+        String detail = NativeTrace.details(new ByteArrayInputStream(record));
+        if (!"network,networkinit\nframes=network+1f".equals(detail))
+            throw new AssertionError(detail);
         for (int n = 0; n < example.length; n++)
             NativeTrace.describe(new ByteArrayInputStream(Arrays.copyOf(example, n)));
         System.out.println("Native trace checks passed");

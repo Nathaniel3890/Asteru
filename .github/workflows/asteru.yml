@@ -19,7 +19,7 @@ jobs:
   checks:
     name: Dart analysis and tests
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with:
@@ -62,6 +62,7 @@ jobs:
             lib/Screen/Player/Engine/PlayerEngine.dart \
             lib/Screen/Player/Engine/PlaybackChecks.dart \
             lib/Screen/Player/Engine/TrackSelector.dart \
+            lib/Screen/Settings/Categories/CrashReport.dart \
             lib/Screen/Settings/Categories/AboutSettings.dart \
             lib/Widgets/Components/ListEditorFields.dart \
             lib/Screen/Detail/Watch/Data/Media/MediaRecord.dart \
@@ -132,6 +133,8 @@ jobs:
           python3 scripts/asteru_brand.py
           flutter pub get
           flutter gen-l10n
+          rustup show active-toolchain
+          rustup target add aarch64-linux-android
       - name: Prepare isolated staging build (never distributed)
         run: |
           set -euo pipefail

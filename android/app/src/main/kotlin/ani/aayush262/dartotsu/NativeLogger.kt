@@ -70,14 +70,25 @@ class NativeLogger : FlutterPlugin {
                         try {
                             val snapshot = ActivityManager.MemoryInfo()
                             manager.getMemoryInfo(snapshot)
-                            snapshot.lowMemory || manager.isLowRamDevice
+                            snapshot.lowMemory
                         } catch (_: RuntimeException) { false }
                     } else false
                     result.success(low)
                 }
+                "getCrashHistory" -> {
+                    Thread({ result.success(exitRecords(context, true)) }, "asteru-report").start()
+                }
+                "clearCrashHistory" -> {
+                    // Android owns the original records. Stop offering older ones locally.
+                    context.getSharedPreferences("native_logger", Context.MODE_PRIVATE)
+                        .edit().putLong("clearedThrough", System.currentTimeMillis()).apply()
+                    result.success(null)
+                }
                 "getLastExit" -> {
                     // Binder and native crash reports can involve disk I/O.
-                    Thread({ result.success(lastExit(context)) }, "asteru-exit").start()
+                    Thread({
+                        result.success(exitRecords(context, false).firstOrNull())
+                    }, "asteru-exit").start()
                 }
                 "getCrashLogFileDir" -> {
                     result.success("${context.filesDir.absolutePath}/logs/JavaCrash.txt")
@@ -150,56 +161,68 @@ class NativeLogger : FlutterPlugin {
         }, FLUSH_INTERVAL_MS)
     }
 
-    private fun lastExit(context: Context): String? {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
+    private fun exitRecords(context: Context, report: Boolean): List<String> {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return emptyList()
         return try {
             val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-            // A package update or a helper exit can otherwise hide the crash.
-            val exits = manager.getHistoricalProcessExitReasons(context.packageName, 0, 12)
-                .filter { it.reason in setOf(
-                    ApplicationExitInfo.REASON_CRASH, ApplicationExitInfo.REASON_CRASH_NATIVE,
-                    ApplicationExitInfo.REASON_ANR, ApplicationExitInfo.REASON_LOW_MEMORY,
-                    ApplicationExitInfo.REASON_SIGNALED, ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE,
-                    ApplicationExitInfo.REASON_INITIALIZATION_FAILURE, ApplicationExitInfo.REASON_DEPENDENCY_DIED
-                ) }
-            val info = exits.firstOrNull { it.processName == context.applicationInfo.processName }
-                ?: exits.firstOrNull() ?: return null
             val prefs = context.getSharedPreferences("native_logger", Context.MODE_PRIVATE)
-            if (info.timestamp <= prefs.getLong("lastExitV2", 0L)) return null
-            val trace = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-                info.reason == ApplicationExitInfo.REASON_CRASH_NATIVE) {
-                try {
-                    info.traceInputStream?.use { NativeTrace.describe(it) }.orEmpty()
-                } catch (_: Exception) { "" }
-            } else ""
+            val cleared = prefs.getLong("clearedThrough", 0L)
+            val main = context.applicationInfo.processName
+            val exits = manager.getHistoricalProcessExitReasons(context.packageName, 0, 24)
+                .filter { it.timestamp > cleared && reasonOf(it.reason) != null }
+                .sortedByDescending { it.timestamp }
+            if (report) {
+                // Read old reports on demand, even if the app has since been updated.
+                val installed = context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime
+                return exits.take(5).map { info ->
+                    val origin = if (info.timestamp < installed) "earlier" else "current"
+                    formatExit(info, main, true) + "\nbuild=$origin"
+                }
+            }
+            val info = exits.firstOrNull { it.processName == main }
+                ?: exits.firstOrNull() ?: return emptyList()
+            if (info.timestamp <= prefs.getLong("lastExitV2", 0L)) return emptyList()
+            val summary = formatExit(info, main, false)
             prefs.edit().putLong("lastExitV2", info.timestamp).apply()
-            val reason = when (info.reason) {
-                ApplicationExitInfo.REASON_CRASH -> "CRASH"
-                ApplicationExitInfo.REASON_CRASH_NATIVE -> "CRASH_NATIVE"
-                ApplicationExitInfo.REASON_ANR -> "ANR"
-                ApplicationExitInfo.REASON_LOW_MEMORY -> "LOW_MEMORY"
-                ApplicationExitInfo.REASON_SIGNALED -> "SIGNALED"
-                ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE -> "EXCESSIVE_RESOURCE_USAGE"
-                ApplicationExitInfo.REASON_INITIALIZATION_FAILURE -> "INITIALIZATION_FAILURE"
-                ApplicationExitInfo.REASON_DEPENDENCY_DIED -> "DEPENDENCY_DIED"
-                else -> return null
-            }
-            val time = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(info.timestamp)
-            val process = if (info.processName == context.applicationInfo.processName) "main" else "helper"
-            val phase = when (info.processStateSummary?.toString(Charsets.US_ASCII)) {
-                "video" -> "video"
-                "reduced" -> "reduced"
-                "idle" -> "idle"
-                else -> "unknown"
-            }
-            "reason=$reason status=${info.status} time=$time " +
-                "rssKb=${info.rss} pssKb=${info.pss} importance=${info.importance} " +
-                "process=$process phase=$phase\n" +
-                "trace=$trace"
-        } catch (e: Exception) {
-            Log.e(TAG, "Error reading exit info", e)
-            null
+            listOf(summary)
+        } catch (_: Exception) {
+            emptyList()
         }
+    }
+
+    private fun reasonOf(reason: Int) = when (reason) {
+        ApplicationExitInfo.REASON_CRASH -> "CRASH"
+        ApplicationExitInfo.REASON_CRASH_NATIVE -> "CRASH_NATIVE"
+        ApplicationExitInfo.REASON_ANR -> "ANR"
+        ApplicationExitInfo.REASON_LOW_MEMORY -> "LOW_MEMORY"
+        ApplicationExitInfo.REASON_SIGNALED -> "SIGNALED"
+        ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE -> "EXCESSIVE_RESOURCE_USAGE"
+        ApplicationExitInfo.REASON_INITIALIZATION_FAILURE -> "INITIALIZATION_FAILURE"
+        ApplicationExitInfo.REASON_DEPENDENCY_DIED -> "DEPENDENCY_DIED"
+        else -> null
+    }
+
+    @android.annotation.TargetApi(Build.VERSION_CODES.R)
+    private fun formatExit(info: ApplicationExitInfo, main: String, report: Boolean): String {
+        val trace = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            info.reason == ApplicationExitInfo.REASON_CRASH_NATIVE) {
+            try {
+                info.traceInputStream?.use {
+                    if (report) NativeTrace.details(it) else NativeTrace.describe(it)
+                }.orEmpty()
+            } catch (_: Exception) { "" }
+        } else ""
+        val time = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(info.timestamp)
+        val process = if (info.processName == main) "main" else "helper"
+        val phase = when (info.processStateSummary?.toString(Charsets.US_ASCII)) {
+            "video" -> "video"
+            "reduced" -> "reduced"
+            "idle" -> "idle"
+            else -> "unknown"
+        }
+        return "reason=${reasonOf(info.reason)} status=${info.status} time=$time " +
+            "rssKb=${info.rss} pssKb=${info.pss} importance=${info.importance} " +
+            "process=$process phase=$phase\ntrace=$trace"
     }
 
     private fun parseLogTime(line: String): Long? {

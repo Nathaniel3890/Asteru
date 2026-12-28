@@ -219,13 +219,12 @@ class PlayerEngine {
     ),
   );
 
-  bool reducedMemory;
   bool _livePressure = false;
+  bool get reducedMemory => _livePressure;
 
   ({int ahead, int back}) get _buffers => playbackBuffers(
     settings.bufferMb,
     reduced: reducedMemory,
-    custom: settings.tuning,
   );
 
   Future<void> _applyAndroidBuffers() async {
@@ -244,7 +243,7 @@ class PlayerEngine {
 
   Future<void> reduceMemory() async {
     if (!Platform.isAndroid || _closing || _disposed || _livePressure) return;
-    _livePressure = reducedMemory = true;
+    _livePressure = true;
     await _applyAndroidBuffers();
     if (!_closing && !_disposed && _adaptive && _shaderFiles.isNotEmpty) {
       await applyShaderFiles(AdaptiveShader.levels.last);
@@ -254,7 +253,7 @@ class PlayerEngine {
   bool get _adaptive => settings.shaders &&
       settings.shaderProfile == 'MID-END' && settings.shader == AdaptiveShader.name;
 
-  PlayerEngine(this.settings, {this.reducedMemory = false}) {
+  PlayerEngine(this.settings) {
     final software = softwareRender;
     logger(
       'Video output: ${software ? 'software' : 'hardware'} rendering',
@@ -440,7 +439,6 @@ class PlayerEngine {
       await set('tone-mapping', settings.toneMapping);
       await set('target-peak', settings.targetPeak);
     }
-    if (!reducedMemory) await _applyAndroidBuffers();
     if (settings.useMpvConfig) {
       try {
         for (final line in parseMpvConf(await MpvFiles.readConf())) {
@@ -862,7 +860,7 @@ class PlayerEngine {
         ('cache', 'yes'),
         ('cache-pause-initial', 'yes'),
         ('cache-pause-wait', '8'),
-        if (!Platform.isAndroid) ('demuxer-max-bytes', '256MiB'),
+        if (!reducedMemory) ('demuxer-max-bytes', '256MiB'),
         ('force-seekable', 'yes'),
         (
           'stream-lavf-o',

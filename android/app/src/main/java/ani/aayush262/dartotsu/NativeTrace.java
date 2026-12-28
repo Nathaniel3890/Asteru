@@ -9,8 +9,8 @@ import java.util.Set;
 
 /**
  * Best-effort subset of AOSP debuggerd/proto/tombstone.proto. Return only
- * fixed labels for the crashing thread. No registers, addresses, messages,
- * thread names, paths or log text leave this reader.
+ * fixed labels and module-relative code offsets for the crashing thread.
+ * Never return absolute addresses, register contents, paths or raw log text.
  */
 public final class NativeTrace {
     private static final int LIMIT = 1024 * 1024;
@@ -25,6 +25,14 @@ public final class NativeTrace {
     }
 
     public static String describe(InputStream stream) {
+        return read(stream, false);
+    }
+
+    public static String details(InputStream stream) {
+        return read(stream, true);
+    }
+
+    private static String read(InputStream stream, boolean details) {
         if (stream == null) return "";
         try {
             byte[] buf = new byte[LIMIT];
@@ -34,13 +42,15 @@ public final class NativeTrace {
                 if (count <= 0) break;
                 n += count;
             }
-            return new NativeTrace(buf, 0, n).summary();
+            return new NativeTrace(buf, 0, n).summary(details);
         } catch (IOException | RuntimeException ignored) {
             return "";
         }
     }
 
-    private String summary() throws IOException {
+    private String summary(boolean details) throws IOException {
+        StringBuilder offsets = new StringBuilder();
+        String signature = "";
         long tid = 0;
         Set<String> labels = new LinkedHashSet<>();
         // First read the tid, then match map entries independent of wire order.
@@ -62,7 +72,14 @@ public final class NativeTrace {
                         || message.contains("failed to allocate")) labels.add("allocation");
                 else if (message.contains("scudo") || message.contains("double free")
                         || message.contains("corrupted heap")) labels.add("allocator");
-                else if (message.contains("assertion")) labels.add("assertion");
+                else if (message.contains("assertion")) {
+                    labels.add("assertion");
+                    if (message.contains("assertion failed: previous.is_none()")) {
+                        signature = "previousnone";
+                    } else if (message.contains("assertion failed: previous.is_some()")) {
+                        signature = "previoussome";
+                    }
+                }
             } else if (tag == 130) {
                 NativeTrace entry = block();
                 long key = 0;
@@ -74,48 +91,70 @@ public final class NativeTrace {
                     else entry.skip(field);
                 }
                 if (key == tid && thread != null) {
-                    thread.frames(labels);
+                    thread.frames(labels, offsets);
                     break;
                 }
             } else skip(tag);
         }
+        // Retain only a known assertion signature, never the abort message.
+        if (!signature.isEmpty() && labels.contains("network")) labels.add(signature);
         StringBuilder result = new StringBuilder();
         for (String label : labels) {
             if (result.length() != 0) result.append(',');
             result.append(label);
         }
+        if (details && offsets.length() > 0) result.append("\nframes=").append(offsets);
         return result.toString();
     }
 
-    private void frames(Set<String> labels) throws IOException {
+    private void frames(Set<String> labels, StringBuilder offsets) throws IOException {
         int count = 0;
-        while (pos < end && count < 32 && labels.size() < 4) {
+        while (pos < end && count < 32) {
             int tag = (int) number();
             if (tag != 34) { skip(tag); continue; }
             NativeTrace frame = block();
             count++;
+            String label = null;
+            long relative = -1;
+            boolean init = false;
             while (frame.pos < frame.end) {
                 int field = (int) frame.number();
-                if (field != 50) { frame.skip(field); continue; }
-                String path = frame.block().text(1024).toLowerCase(Locale.ROOT);
-                String name = path.substring(path.lastIndexOf('/') + 1);
-                if (name.startsWith("libmpv")) labels.add("mpv");
-                else if (name.startsWith("libav") || name.startsWith("libffmpeg"))
-                    labels.add("ffmpeg");
-                else if (name.equals("libflutter.so")) labels.add("flutter");
-                else if (name.equals("libapp.so")) labels.add("dart");
-                else if (name.startsWith("libmediandk") || name.startsWith("libstagefright")
-                        || name.contains("codec2")) labels.add("codec");
-                else if (name.contains("adreno") || name.contains("vulkan")
-                        || name.startsWith("libegl") || name.startsWith("libgles")
-                        || name.contains("mali.so")) labels.add("gpu");
-                else if (name.startsWith("libart.")) labels.add("art");
-                else if (name.startsWith("libass.")) labels.add("subtitles");
-                else if (name.startsWith("librhttp")) labels.add("network");
-                else if (name.startsWith("libsqlite")) labels.add("sqlite");
-                break;
+                if (field == 8) {
+                    relative = frame.number(); // BacktraceFrame.rel_pc, never .pc
+                } else if (field == 34) {
+                    init = frame.block().text(256).contains("rhttp_RhttpPlugin_initAndroid");
+                } else if (field == 50) {
+                    String path = frame.block().text(1024).toLowerCase(Locale.ROOT);
+                    label = module(path.substring(path.lastIndexOf('/') + 1));
+                } else frame.skip(field);
+            }
+            if (label == null) continue;
+            if (labels.size() < 4 || label.equals("network")) labels.add(label);
+            if (init && label.equals("network")) labels.add("networkinit");
+            if (relative >= 0 && relative <= 0xffffffffL && offsets.length() < 480) {
+                if (offsets.length() > 0) offsets.append(',');
+                offsets.append(label).append('+').append(Long.toHexString(relative));
             }
         }
+    }
+
+    private static String module(String name) {
+        if (name.startsWith("libmpv") || name.startsWith("libdartotsu_mpv")) return "mpv";
+        if (name.startsWith("libav") || name.startsWith("libffmpeg")) return "ffmpeg";
+        if (name.equals("libflutter.so")) return "flutter";
+        if (name.equals("libapp.so")) return "dart";
+        if (name.startsWith("libmediandk") || name.startsWith("libstagefright")
+                || name.contains("codec2")) return "codec";
+        if (name.contains("adreno") || name.contains("vulkan")
+                || name.startsWith("libegl") || name.startsWith("libgles")
+                || name.contains("mali.so")) return "gpu";
+        if (name.startsWith("libart.")) return "art";
+        if (name.startsWith("libass.")) return "subtitles";
+        if (name.startsWith("librhttp")) return "network";
+        if (name.startsWith("libsqlite")) return "sqlite";
+        if (name.startsWith("libisar")) return "database";
+        if (name.startsWith("libdartotsu_image")) return "image";
+        return null;
     }
 
     private String text(int limit) {
