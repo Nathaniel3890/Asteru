@@ -36,7 +36,12 @@ class MalStatisticsSheet extends StatefulWidget {
 class _MalStatisticsSheetState extends State<MalStatisticsSheet> {
   late Future<MalTitleStats> _result = widget.load(false);
 
-  void _reload() => setState(() => _result = widget.load(true));
+  void _reload() {
+    final next = widget.load(true);
+    setState(() {
+      _result = next;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {

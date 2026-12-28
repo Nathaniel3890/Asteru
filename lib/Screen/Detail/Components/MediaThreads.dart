@@ -39,7 +39,10 @@ class _MediaThreadsState extends State<MediaThreads> {
 
   void _refresh() {
     if (!mounted || find<OfflineMode>().isOffline.value) return;
-    setState(() => _preview = taggedThreads(widget.media.id, 1, preview: true, refresh: true));
+    final next = taggedThreads(widget.media.id, 1, preview: true, refresh: true);
+    setState(() {
+      _preview = next;
+    });
   }
 
   @override
