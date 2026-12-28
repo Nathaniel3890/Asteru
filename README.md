@@ -4,7 +4,7 @@
   <p><strong>Track anime and manga, watch episodes and read chapters on Android.</strong></p>
   <p>A Dartotsu fork with customizable title pages, theme playback and AniList integration.</p>
   <p>
-    <a href="https://github.com/Nathaniel3890/Asteru/releases/download/v0.3.11/Asteru-0.3.11-arm64.apk"><img alt="Download Asteru 0.3.11 APK" src="https://img.shields.io/badge/Download_APK-0.3.11-59D6E1?style=for-the-badge&amp;logo=android&amp;logoColor=59D6E1&amp;labelColor=0C121E"></a>
+    <a href="https://github.com/Nathaniel3890/Asteru/releases/download/v0.3.12/Asteru-0.3.12-arm64.apk"><img alt="Download Asteru 0.3.12 APK" src="https://img.shields.io/badge/Download_APK-0.3.12-59D6E1?style=for-the-badge&amp;logo=android&amp;logoColor=59D6E1&amp;labelColor=0C121E"></a>
     <a href="https://github.com/Nathaniel3890/Asteru/releases"><img alt="All release downloads" src="https://img.shields.io/github/downloads/Nathaniel3890/Asteru/total?style=for-the-badge&amp;label=Downloads&amp;color=B69AF9&amp;labelColor=0C121E"></a>
     <a href="https://github.com/Nathaniel3890/Asteru/actions/workflows/asteru.yml"><img alt="Android build" src="https://img.shields.io/github/actions/workflow/status/Nathaniel3890/Asteru/asteru.yml?style=for-the-badge&amp;label=Build&amp;labelColor=0C121E"></a>
   </p>
@@ -20,7 +20,7 @@
 
 | Feature | How it works |
 | --- | --- |
-| **Browse the seasons** | Choose the calendar tab on AniList to see next season, jump to another quarter, or browse all upcoming anime. Filter by format, genre and list status. Add shows from the results. |
+| **Browse the seasons** | Open the calendar tab on AniList or MyAnimeList to see next season, jump to another quarter, or browse all upcoming anime. Filter by format, genre and list status, then add shows to the active tracker. |
 | **Plan your week** | Filter the airing calendar to shows on your list. Get AniList alerts with cover art, avatars and grouped updates for related activity. |
 | **Explore a title** | Browse trailers, watch order, title news, reviews, staff, rankings and official links. Read and join tagged AniList threads on anime and manga pages. Move your favorite sections to the top. |
 | **Find a theme song** | Play an opening or ending, switch to audio without leaving Info, or use the music note to find the song on Apple Music, Spotify or YouTube. |
@@ -30,7 +30,7 @@
 
 ## Get the app
 
-**[Download Asteru 0.3.11 for Android ARM64](https://github.com/Nathaniel3890/Asteru/releases/download/v0.3.11/Asteru-0.3.11-arm64.apk)** · [Release notes and SHA-256 checksum](https://github.com/Nathaniel3890/Asteru/releases/tag/v0.3.11)
+**[Download Asteru 0.3.12 for Android ARM64](https://github.com/Nathaniel3890/Asteru/releases/download/v0.3.12/Asteru-0.3.12-arm64.apk)** · [Release notes and SHA-256 checksum](https://github.com/Nathaniel3890/Asteru/releases/tag/v0.3.12)
 
 Already using 0.3.0 or newer? Open the APK and choose **Update** to keep your existing installation, settings and accounts. You can also use **Settings → About → Check now** or read the release history in **What's new**.
 
@@ -45,6 +45,8 @@ Asteru includes no streaming content or extension repositories. Available titles
 
 ## Make it yours
 
+- **Seasonal on MAL** · Switch to MyAnimeList and tap the calendar icon in the bottom bar. Choose **Continuing TV** for returning shows, or choose **All upcoming** for announcements without a confirmed premiere. Tap the sort button to filter by genre or list status. MAL scores use a ten-point scale.
+- **MAL statistics** · Open an anime or manga, then tap **MAL statistics** under the summary on **Info**. Check list totals and see votes for each score from 1 to 10. AniList titles with an exact MAL ID offer the same breakdown.
 - **Info layout** · Open a title and choose **⋮ → Edit Info layout**. Drag a section to move it or tap the eye to hide it. Save separate layouts for anime and manga. Use **Reset → Save** to restore the defaults.
 - **Themes** · Look above Reviews on an anime page. Headphones change the default Play action. The note opens a service picker with alternate versions when available. Tap a song in the opening or ending charts for the same service picker. Song matches depend on catalog coverage and region.
 - **Appearance** · Try **Monochrome** or **Red** under **Settings → Appearance**. Both have light and dark palettes and support AMOLED black. Use **General** to adjust animation speed.
