@@ -4,7 +4,7 @@
   <p><strong>Track anime and manga, watch episodes and read chapters on Android.</strong></p>
   <p>A Dartotsu fork with customizable title pages, theme playback and AniList integration.</p>
   <p>
-    <a href="https://github.com/Nathaniel3890/Asteru/releases/download/v0.3.8/Asteru-0.3.8-arm64.apk"><img alt="Download Asteru 0.3.8 APK" src="https://img.shields.io/badge/Download_APK-0.3.8-59D6E1?style=for-the-badge&amp;logo=android&amp;logoColor=59D6E1&amp;labelColor=0C121E"></a>
+    <a href="https://github.com/Nathaniel3890/Asteru/releases/download/v0.3.9/Asteru-0.3.9-arm64.apk"><img alt="Download Asteru 0.3.9 APK" src="https://img.shields.io/badge/Download_APK-0.3.9-59D6E1?style=for-the-badge&amp;logo=android&amp;logoColor=59D6E1&amp;labelColor=0C121E"></a>
     <a href="https://github.com/Nathaniel3890/Asteru/releases"><img alt="All release downloads" src="https://img.shields.io/github/downloads/Nathaniel3890/Asteru/total?style=for-the-badge&amp;label=Downloads&amp;color=B69AF9&amp;labelColor=0C121E"></a>
     <a href="https://github.com/Nathaniel3890/Asteru/actions/workflows/asteru.yml"><img alt="Android build" src="https://img.shields.io/github/actions/workflow/status/Nathaniel3890/Asteru/asteru.yml?style=for-the-badge&amp;label=Build&amp;labelColor=0C121E"></a>
   </p>
@@ -29,7 +29,7 @@
 
 ## Get the app
 
-**[Download Asteru 0.3.8 for Android ARM64](https://github.com/Nathaniel3890/Asteru/releases/download/v0.3.8/Asteru-0.3.8-arm64.apk)** · [Release notes and SHA-256 checksum](https://github.com/Nathaniel3890/Asteru/releases/tag/v0.3.8)
+**[Download Asteru 0.3.9 for Android ARM64](https://github.com/Nathaniel3890/Asteru/releases/download/v0.3.9/Asteru-0.3.9-arm64.apk)** · [Release notes and SHA-256 checksum](https://github.com/Nathaniel3890/Asteru/releases/tag/v0.3.9)
 
 Already using 0.3.0 or newer? Open the APK and choose **Update** to keep your existing installation, settings and accounts. You can also use **Settings → About → Check now** or read the release history in **What's new**.
 
@@ -63,7 +63,9 @@ For background alerts, allow Android notifications and enable **Settings → Not
 
 If a stream cuts out, try another server for the same episode. For missing sound, check the selected audio track. Include the extension, server, episode, timestamp, phone model and Asteru version in a [bug report](https://github.com/Nathaniel3890/Asteru/issues/new).
 
-After a crash, check **Settings → About → Last unexpected exit**. Tap to copy the short diagnostic if Android recorded one. Remove account details, private links and tokens before sharing logs.
+On Android, a recent low-memory exit or native crash can trigger smaller playback buffers for new sessions for 24 hours. Seek previews, next-episode preloading and resume screenshots pause during recovery. Your selected resolution, saved settings and playback progress stay in place. A new session returns to normal once the recovery window expires, provided Android has enough memory.
+
+After a crash, check **Settings → About → Last unexpected exit**. Tap to copy the short diagnostic if Android recorded one. The memory reading is a sample. On Android 12 and newer, the diagnostic may also list components from the crashing thread. A component appearing there does not establish the cause. Remove account details, private links and tokens before sharing logs.
 
 </details>
 
