@@ -1,4 +1,4 @@
-name: Verify seasonal feed and weekly chart response formats
+name: Check public AniList season, tagged discussion and news feeds
 on:
   push:
     branches: [main]
@@ -19,24 +19,27 @@ jobs:
         run: |
           python3 - <<'PY'
           import json,urllib.request as u
-          def fetch(url,query=None):
+          def fetch(url,query=None,variables=None):
             try:
-              req=u.Request(url,data=json.dumps({"query":query}).encode() if query else None,headers={"Content-Type":"application/json","Accept":"application/json","User-Agent":"Asteru/0.3.11"})
+              req=u.Request(url,data=json.dumps({"query":query,"variables":variables}).encode() if query else None,headers={"Content-Type":"application/json","Accept":"application/json","User-Agent":"Asteru/0.3.11"})
               return json.load(u.urlopen(req,timeout=14))
             except Exception as e:
               print("error",str(e)[:100])
               if hasattr(e,"read"): print(e.read()[:250])
-          for chart in ("op-theme-songs","ed-theme-songs","top-anime","best-girl","best-boy","couple-ship"):
-            d=fetch("https://www.animetrending.com/api/charts/"+chart)
-            if d:
-              a=d[0] if isinstance(d,list) else d
-              e=a.get('entries') or [{}]
-              print("chart",chart,list(a.keys())[:25],len(e),list(e[0].keys())[:24])
-              if chart.startswith(("op-","ed-")):print("song",str(e[0].get("music"))[:425])
-          fields="id title{userPreferred} episodes startDate{year month day} endDate{year month day} status format season seasonYear studios(isMain:true){nodes{name}} mediaListEntry{id status} nextAiringEpisode{airingAt episode}"
-          for args in ["season:WINTER,seasonYear:2027","status:NOT_YET_RELEASED","startDate_lesser:20270101,endDate_greater:20270100,format_in:[TV,TV_SHORT]","startDate_lesser:20270101,status:RELEASING,format_in:[TV,TV_SHORT]"]:
-            d=fetch("https://graphql.anilist.co/", "{Page(page:1,perPage:50){pageInfo{hasNextPage currentPage} media(type:ANIME, "+args+",isAdult:false,sort:[POPULARITY_DESC,ID]){"+fields+"}}}")
-            if d:
-              p=(d.get('data') or {}).get('Page') or {}
-              print("result",args, d.get('errors'),p.get('pageInfo'),len(p.get("media",[])),str(p.get('media',[])[:1])[:325])
+          seasons,threads,discussion=["\nquery Seasonal($page: Int!, $sort: [MediaSort], $season: MediaSeason,\n  $year: Int, $formats: [MediaFormat], $status: MediaStatus,\n  $before: FuzzyDateInt, $after: FuzzyDateInt, $adult: Boolean,\n  $genre: String, $onList: Boolean) {\n  Page(page: $page, perPage: 50) {\n    pageInfo { currentPage hasNextPage }\n    media(type: ANIME, format_not: MUSIC, sort: $sort, season: $season,\n      seasonYear: $year, format_in: $formats, status: $status,\n      startDate_lesser: $before, endDate_greater: $after, isAdult: $adult,\n      genre: $genre, onList: $onList) {\n      id idMal type isAdult format status episodes season seasonYear\n      title { userPreferred romaji english }\n      coverImage { large }\n      startDate { year month day }\n      endDate { year month day }\n      studios(isMain: true) { nodes { name } }\n      description genres averageScore popularity\n      nextAiringEpisode { episode timeUntilAiring }\n      mediaListEntry { id status progress score(format: POINT_100) private repeat }\n    }\n  }\n}\n","\nquery Tagged($page: Int!, $limit: Int!, $media: Int!) {\n  Page(page: $page, perPage: $limit) {\n    pageInfo { hasNextPage }\n    threads(mediaCategoryId: $media, sort: REPLIED_AT_DESC) {\n      id title user { name } replyCount viewCount repliedAt createdAt\n      isLocked categories { name }\n    }\n  }\n}\n","\nquery Discussion($id: Int!, $page: Int!) {\n  Thread(id: $id) {\n    id title body(asHtml: true) createdAt user { name } isLocked\n  }\n  Page(page: $page, perPage: 20) {\n    pageInfo { hasNextPage }\n    threadComments(threadId: $id, sort: ID) {\n      id threadId html: comment(asHtml: true) user { name } createdAt isLocked childComments\n    }\n  }\n}\n"]
+          host="https://graphql.anilist.co/"
+          for k in [dict(year=2027,season="WINTER"),dict(formats=["TV","TV_SHORT"],status="RELEASING",before=20270101),dict(status="NOT_YET_RELEASED",genre="Action")]:
+            d=fetch(host,seasons,dict(page=1,sort=["POPULARITY_DESC","ID"],adult=False,**k))
+            if d: print('season response', k, d.get('errors'), len(d.get("data",{}).get('Page',{}).get('media',[])))
+          for mid in (1,30013):
+            d=fetch(host,threads,dict(page=1,limit=4,media=mid))
+            if not d: continue
+            t=d.get('data',{}).get('Page',{}).get('threads',[])
+            print('thread response',mid,d.get('errors'),len(t))
+            if t:
+              detail=fetch(host,discussion,dict(page=1,id=t[0]['id']))
+              if detail: print('discussion response',detail.get('errors'),len(detail.get('data',{}).get('Page',{}).get('threadComments',[])))
+          for url in ['https://kuroiru.co/api/anime/1','https://api.mangabaka.org/v1/series/1/news']:
+            d=fetch(url)
+            if d: print('news response',url,list(d.keys())[:12],len(d.get('news') or d.get('data') or []),str((d.get('news') or d.get('data') or [{}])[0].get('link'))[:90])
           PY
