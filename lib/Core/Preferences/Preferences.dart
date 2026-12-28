@@ -7,6 +7,9 @@ enum CloseAction { quit, whenBusy, always }
 class PrefName {
   PrefName._();
 
+  static Pref<String> defaultTab(String serviceId) =>
+      Pref('defaultTab.$serviceId', 'home', PrefLocation.COMMON);
+
   static const highRefreshRate = Pref(
     'highRefreshRate',
     true,

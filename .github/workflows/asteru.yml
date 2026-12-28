@@ -39,6 +39,11 @@ jobs:
       - name: Check modified Dart code
         run: |
           flutter analyze --no-fatal-infos --no-fatal-warnings --no-pub \
+            test/asteru/back_navigation.dart \
+            lib/Screen/Feed/RootBackGuard.dart \
+            lib/Screen/MainState.dart \
+            lib/Screen/MainScreen.dart \
+            lib/Screen/Settings/Categories/GeneralSettings.dart \
             test/asteru/seasonal.dart \
             lib/Screen/Navbar.dart \
             lib/Api/Services/Anilist/Seasonal.dart \

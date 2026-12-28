@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 
 import '../Core/Services/MediaServiceController.dart';
@@ -5,6 +6,7 @@ import '../Core/ThemeManager/CardStyleController.dart';
 import '../Utils/Extensions/ContextExtensions.dart';
 import '../Widgets/Components/BaseScreen.dart';
 import 'Feed/FeedTabs.dart';
+import 'Feed/RootBackGuard.dart';
 import 'Navbar.dart';
 import '../Api/Discord/DiscordPresence.dart';
 import '../Core/State/State.dart';
@@ -87,7 +89,7 @@ class MainScreenState extends BaseScreen<MainScreen>
       );
     });
 
-    return Stack(
+    final content = Stack(
       children: [
         Row(
           children: [
@@ -99,5 +101,14 @@ class MainScreenState extends BaseScreen<MainScreen>
         if (context.isPhone) _navbar(shellLaneKey),
       ],
     );
+
+    if (defaultTargetPlatform != TargetPlatform.android) return content;
+    return Watch(() => RootBackGuard(
+      serviceId: _services.currentService.value.id,
+      selectedIndex: state.tab.value,
+      defaultIndex: state.startIndex,
+      onSelect: state.select,
+      child: content,
+    ));
   }
 }

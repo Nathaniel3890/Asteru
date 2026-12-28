@@ -11,6 +11,8 @@ class FeedTab {
   final String? title;
   const FeedTab(this.type, [this.title]);
 
+  String get tabId => type?.name ?? 'home';
+
   bool get isHome => type == null;
 
   String get label => title ?? type?.label ?? 'Home';
@@ -31,6 +33,9 @@ class FeedTab {
 
 class _SeasonalTab extends FeedTab {
   const _SeasonalTab() : super(MediaType.anime, 'Seasonal');
+
+  @override
+  String get tabId => 'seasonal';
 
   @override
   IconData get icon => Icons.calendar_month_rounded;
@@ -54,3 +59,9 @@ List<FeedTab> feedTabsFor(MediaService service) {
 
 /// Index of the Home tab in [feedTabsFor].
 int homeTabIndex(MediaService service) => service.feedTypes.length ~/ 2;
+
+/// Store an ID so reordering or removing tabs cannot change the destination.
+int defaultTabIndex(MediaService service, String saved) {
+  final index = feedTabsFor(service).indexWhere((tab) => tab.tabId == saved);
+  return index < 0 ? homeTabIndex(service) : index;
+}

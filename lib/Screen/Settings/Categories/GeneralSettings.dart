@@ -8,6 +8,8 @@ import '../../../Core/Input/GamepadNav.dart';
 import '../../../Core/Preferences/PrefManager.dart';
 import '../../../Core/Security/AppLock.dart';
 import '../../../Core/Security/Biometric.dart';
+import '../../../Core/Services/MediaServiceController.dart';
+import '../../Feed/FeedTabs.dart';
 import '../../../Core/ThemeManager/LanguageSwitcher.dart';
 import '../../../Core/ThemeManager/LocaleController.dart';
 import '../../../Core/ThemeManager/language.dart';
@@ -22,6 +24,22 @@ import '../Shortcuts/ShortcutsScreen.dart';
 import '../Widgets/ServicesSheet.dart';
 import '../Widgets/SettingRows.dart';
 import '../../../Core/State/State.dart';
+
+Setting _defaultTabRow(BuildContext context) {
+  final service = find<MediaServiceController>().currentService.value;
+  final tabs = feedTabsFor(service);
+  final pref = PrefName.defaultTab(service.id).rx;
+  return choiceSetting<String>(
+    context,
+    name: 'Default tab · ${service.name}',
+    icon: Icons.home_outlined,
+    value: tabs[defaultTabIndex(service, pref.value)].tabId,
+    values: [for (final tab in tabs) tab.tabId],
+    label: (id) => tabs.firstWhere((tab) => tab.tabId == id).label,
+    onPick: (id) => pref.value = id,
+    isVisible: tabs.length > 1,
+  );
+}
 
 List<Setting> generalSettings(BuildContext context) => [
   Setting.header(getString.generalSectionBasics),
@@ -49,6 +67,7 @@ List<Setting> generalSettings(BuildContext context) => [
     ),
     onClick: () => showServicesSheet(context),
   ),
+  _defaultTabRow(context),
   Setting.slider(
     name: getString.animationSpeed,
     description: PrefName.animationSpeed.rx.value <= 0

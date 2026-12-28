@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../Api/Discord/DiscordPresence.dart';
+import '../Core/Preferences/PrefManager.dart';
 import '../Core/Services/MediaServiceController.dart';
 import '../Core/State/State.dart';
 import '../Widgets/Components/ScreenState.dart';
@@ -13,7 +14,12 @@ class MainState extends ScreenState {
 
   MediaServiceController get services => find();
 
-  late final tab = homeTabIndex(services.currentService.value).live;
+  int get startIndex {
+    final service = services.currentService.value;
+    return defaultTabIndex(service, PrefName.defaultTab(service.id).rx.value);
+  }
+
+  late final tab = startIndex.live;
   final built = <int>{};
   Disposer? _serviceSub;
   Disposer? _tabSub;
@@ -33,7 +39,7 @@ class MainState extends ScreenState {
     built.add(tab.value);
     _tabSub = onChange(tab, (_) => onPresenceChanged());
     _serviceSub = onChange(services.currentService, (_) {
-      final home = homeTabIndex(services.currentService.value);
+      final home = startIndex;
       built
         ..clear()
         ..add(home);
