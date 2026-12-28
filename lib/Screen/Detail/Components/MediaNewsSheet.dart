@@ -93,8 +93,8 @@ class _MediaNewsBodyState extends State<_MediaNewsBody> {
         label: const Text('Couldn’t load news • Retry')));
     }
     if (_items.isEmpty) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 32),
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 32),
         child: EmptyState(
           icon: Icons.newspaper_rounded,
           title: 'No news for this title yet',

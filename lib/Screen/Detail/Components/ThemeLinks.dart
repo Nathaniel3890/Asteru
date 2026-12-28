@@ -32,14 +32,17 @@ class ThemeTrack {
 
   String get kind => opening ? 'Opening' : 'Ending';
   String get index => RegExp(r'\d+').firstMatch(number)?.group(0) ?? '1';
-  String get label => '${opening ? 'OP' : 'ED'}$index';
+  String get label => number.isEmpty ? kind : '${opening ? 'OP' : 'ED'}$index';
   String get query => [
     if (title.trim().isNotEmpty) _short(title),
     if (artist.trim().isNotEmpty) _short(artist),
-    if (title.trim().isEmpty || artist.trim().isEmpty) anime,
+    if (anime.isNotEmpty && (title.trim().isEmpty || artist.trim().isEmpty)) anime,
     if (title.trim().isEmpty) label,
   ].join(' ');
-  String get videoQuery => '$anime $kind $index ${_short(title)} creditless'.trim();
+  String get videoQuery => [
+    if (anime.isNotEmpty) anime, kind, if (number.isNotEmpty) index,
+    if (title.isNotEmpty) _short(title), 'creditless',
+  ].join(' ');
 
   Uri search(ThemeService service) => switch (service) {
     ThemeService.apple => Uri.https('music.apple.com', '/us/search', {'term': query}),

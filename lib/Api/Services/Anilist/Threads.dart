@@ -116,7 +116,9 @@ List<DiscussionPost> flattenComments(Object? comments, int thread) {
     if (rows is! List) return;
     for (final row in rows.whereType<Map>()) {
       if (row['id'] is! int || (row['threadId'] ?? thread) != thread ||
-          !seen.add(row['id'] as int)) continue;
+          !seen.add(row['id'] as int)) {
+        continue;
+      }
       result.add(DiscussionPost(row, depth));
       add(row['childComments'], depth + 1);
     }
@@ -155,7 +157,7 @@ mutation NewThread($title: String, $body: String, $categories: [Int], $mediaCate
 mutation NewReply($id: Int, $parent: Int, $text: String) {
   SaveThreadComment(threadId: $id, parentCommentId: $parent, comment: $text) { id }
 }''', variables: {
-        'id': thread, if (parent != null) 'parent': parent,
+        'id': thread, 'parent': ?parent,
         'text': anilistSafeText(message.trim()),
       }, showErrors: false);
   return result[thread == null ? 'SaveThread' : 'SaveThreadComment']['id'] as int;

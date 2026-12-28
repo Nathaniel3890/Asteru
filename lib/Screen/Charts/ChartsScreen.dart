@@ -114,7 +114,7 @@ class _ChartsScreenState extends BaseScreen<ChartsScreen>
                                 sub: 'Studio',
                                 votes: 100,
                               ),
-                              false,
+                              null,
                             ),
                         ],
                       ),
@@ -184,14 +184,14 @@ class _ChartsScreenState extends BaseScreen<ChartsScreen>
     );
   }
 
-  Widget _tile(BuildContext context, TrendzEntry e, TrendzChart chart) {
+  Widget _tile(BuildContext context, TrendzEntry e, TrendzChart? chart) {
     final scheme = context.colorScheme;
     final text = context.textTheme;
     final top = e.position <= 3;
     return Padding(
       padding: EdgeInsets.only(bottom: Dimens.gapSm),
       child: Clickable(
-        onTap: chart.music
+        onTap: chart?.music == true
             ? () => showThemeOptions(context, ThemeTrack(
                 title: e.name, artist: e.artist, anime: e.anime,
                 opening: chart == TrendzChart.opening, number: '',

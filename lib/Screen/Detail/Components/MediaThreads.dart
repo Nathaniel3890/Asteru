@@ -258,7 +258,9 @@ Future<int?> _compose(BuildContext context, Media media,
     builder: (context) => StatefulBuilder(builder: (context, update) {
       Future<void> send() async {
         if (sending || anilistAuth.user.value?.id != user ||
-            find<OfflineMode>().isOffline.value) return;
+            find<OfflineMode>().isOffline.value) {
+          return;
+        }
         update(() => sending = true);
         try {
           final id = await submitDiscussion(media: media, thread: thread,
