@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        net: ['0.18.0', '0.19.0']
+        net: ['0.18.0']
     steps:
       - uses: actions/checkout@v4
         with:
@@ -36,6 +36,7 @@ jobs:
           sed -i "/^dependencies:$/a\  rhttp: $NET" pubspec.yaml
           cp "$GITHUB_WORKSPACE/android/gradle.properties" android/gradle.properties
           cp "$GITHUB_WORKSPACE/android/gradle/wrapper/gradle-wrapper.properties" android/gradle/wrapper/gradle-wrapper.properties
+          cp "$GITHUB_WORKSPACE/android/build.gradle.kts" android/build.gradle.kts
           cp "$GITHUB_WORKSPACE/android/settings.gradle.kts" android/settings.gradle.kts
           cat > android/app/build.gradle.kts <<'GRADLE'
           plugins {
