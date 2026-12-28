@@ -1,3 +1,4 @@
+import '../Detail/Components/ThemeLinks.dart';
 import '../../Utils/Function.dart';
 import 'dart:async';
 
@@ -48,6 +49,8 @@ class _ChartsScreenState extends BaseScreen<ChartsScreen>
     TrendzChart.female => getString.trendzFemale,
     TrendzChart.male => getString.trendzMale,
     TrendzChart.couple => getString.trendzCouple,
+    TrendzChart.opening => 'Opening themes',
+    TrendzChart.ending => 'Ending themes',
   };
 
   Widget _body(BuildContext context) {
@@ -134,7 +137,7 @@ class _ChartsScreenState extends BaseScreen<ChartsScreen>
                       _tile(
                         context,
                         e,
-                        state.chart.value == TrendzChart.anime,
+                        state.chart.value,
                       ),
                   SizedBox(height: Dimens.gap),
                   Center(
@@ -181,14 +184,19 @@ class _ChartsScreenState extends BaseScreen<ChartsScreen>
     );
   }
 
-  Widget _tile(BuildContext context, TrendzEntry e, bool searchable) {
+  Widget _tile(BuildContext context, TrendzEntry e, TrendzChart chart) {
     final scheme = context.colorScheme;
     final text = context.textTheme;
     final top = e.position <= 3;
     return Padding(
       padding: EdgeInsets.only(bottom: Dimens.gapSm),
       child: Clickable(
-        onTap: searchable
+        onTap: chart.music
+            ? () => showThemeOptions(context, ThemeTrack(
+                title: e.name, artist: e.artist, anime: e.anime,
+                opening: chart == TrendzChart.opening, number: '',
+              ))
+            : chart == TrendzChart.anime
             ? () => openSearch(
                 context,
                 widget.service,

@@ -11,6 +11,7 @@ import '../Auth.dart';
 import '../Data/Media.dart';
 import '../Data/User.dart';
 import '../../../../Screen/Review/ReviewsShelf.dart';
+import '../../../../Screen/Detail/Components/MediaThreads.dart';
 import '../Widgets/FollowersShelf.dart';
 import '../../../../Screen/Feed/FeedNavigation.dart';
 import '../../../../Core/ThemeManager/LanguageSwitcher.dart';
@@ -96,6 +97,10 @@ class AnilistDetailView extends DetailScreenView {
       ...prequelSequelWidgets(host, m),
       ScreenWidget.extra(
         ReviewsShelf(key: ValueKey('reviews-${m.id}'), media: m, view: this),
+      ),
+      ScreenWidget.extra(
+        MediaThreads(key: ValueKey('threads-${m.id}'), media: m,
+          service: service, loading: host.loading),
       ),
       ...linkChips('External Links', m.externalLinks),
       if (m.rankings.isNotEmpty)

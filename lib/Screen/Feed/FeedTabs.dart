@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../Core/Services/MediaService.dart';
 import '../Home/HomeFeed.dart';
 import 'BrowseFeed.dart';
+import 'SeasonalFeed.dart';
 
 /// One shell tab — a browse [type], or Home when `type` is null.
 class FeedTab {
@@ -28,6 +29,16 @@ class FeedTab {
       : BrowseFeed(service: service, type: type!);
 }
 
+class _SeasonalTab extends FeedTab {
+  const _SeasonalTab() : super(MediaType.anime, 'Seasonal');
+
+  @override
+  IconData get icon => Icons.calendar_month_rounded;
+
+  @override
+  Widget build(MediaService service) => SeasonalFeed(service: service);
+}
+
 /// The shell tabs for [service] — its browse types split around a centred
 /// Home tab (`[anime] Home [manga]`, `Home [type]` for one, `[Home]` for none).
 List<FeedTab> feedTabsFor(MediaService service) {
@@ -37,6 +48,7 @@ List<FeedTab> feedTabsFor(MediaService service) {
     for (final t in types.take(mid)) FeedTab(t, service.feedLabel(t)),
     const FeedTab(null),
     for (final t in types.skip(mid)) FeedTab(t, service.feedLabel(t)),
+    if (service.id == 'anilist') const _SeasonalTab(),
   ];
 }
 

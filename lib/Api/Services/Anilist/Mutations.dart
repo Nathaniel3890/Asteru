@@ -21,6 +21,10 @@ part 'Mutations/Social.dart';
 part 'Mutations/UpdateSettings.dart';
 
 class AnilistMutations extends Mutations {
+  // Only publish acknowledged changes, including edits from details and playback.
+  static final _listChanges = StreamController<({String id, String? status})>.broadcast();
+  static Stream<({String id, String? status})> get listChanges => _listChanges.stream;
+
   final AnilistClient client;
   final int? Function() userId;
 

@@ -31,7 +31,9 @@ enum AppTheme {
   everforest,
   kanagawa,
   monokai,
-  solarized;
+  solarized,
+  monochrome,
+  red;
 
   String get label => switch (this) {
     AppTheme.rosePine => 'Rosé Pine',
@@ -57,10 +59,43 @@ enum AppTheme {
       AppTheme.everforest => dark ? everforestDarkTheme : everforestLightTheme,
       AppTheme.kanagawa => dark ? kanagawaDarkTheme : kanagawaLightTheme,
       AppTheme.monokai => dark ? monokaiDarkTheme : monokaiLightTheme,
+      AppTheme.monochrome => _neutral(brightness),
+      AppTheme.red => _neutral(brightness, red: true),
       AppTheme.solarized => dark ? solarizedDarkTheme : solarizedLightTheme,
     };
   }
 
   static AppTheme byName(String name) =>
       values.firstWhere((e) => e.name == name, orElse: () => AppTheme.oneDark);
+}
+
+/// Red keeps the same neutral surfaces as Monochrome, including in OLED mode.
+ThemeData _neutral(Brightness brightness, {bool red = false}) {
+  final dark = brightness == Brightness.dark;
+  final accent = red
+      ? (dark ? const Color(0xFFFF676F) : const Color(0xFFBA0C29))
+      : (dark ? Colors.white : const Color(0xFF191919));
+  final ink = dark ? const Color(0xFF160F10) : Colors.white;
+  final container = red
+      ? (dark ? const Color(0xFF4D0D1B) : const Color(0xFFFFE5E7))
+      : (dark ? const Color(0xFF242424) : const Color(0xFFF1F1F1));
+  final surface = dark ? const Color(0xFF101010) : const Color(0xFFFAFAFA);
+  final scheme = ColorScheme.fromSeed(
+    seedColor: Colors.grey, brightness: brightness,
+    dynamicSchemeVariant: DynamicSchemeVariant.monochrome,
+  ).copyWith(
+    surface: surface, surfaceTint: accent,
+    primary: accent, onPrimary: red ? ink : dark ? Colors.black : Colors.white,
+    primaryContainer: container, onPrimaryContainer: dark ? Colors.white : Colors.black,
+    secondary: accent, onSecondary: red ? ink : dark ? Colors.black : Colors.white,
+    secondaryContainer: container, onSecondaryContainer: dark ? Colors.white : Colors.black,
+    inversePrimary: dark ? const Color(0xFF202020) : const Color(0xFFF3F3F3),
+  );
+  return ThemeData(
+    brightness: brightness,
+    colorScheme: scheme,
+    primaryColor: accent,
+    scaffoldBackgroundColor: surface,
+    fontFamily: 'Manrope',
+  );
 }

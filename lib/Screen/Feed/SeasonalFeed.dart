@@ -1,0 +1,347 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import '../../Api/Services/Anilist/Auth.dart';
+import '../../Api/Services/Anilist/Data/Season.dart';
+import '../../Api/Services/Anilist/Mutations.dart';
+import '../../Api/Services/Anilist/Prefs.dart';
+import '../../Api/Services/Anilist/Seasonal.dart';
+import '../../Core/Offline/OfflineMode.dart';
+import '../../Core/Services/MediaService.dart';
+import '../../Core/Services/Model/Media.dart';
+import '../../Core/State/State.dart';
+import '../../Widgets/Components/CachedNetworkImage.dart';
+import '../../Widgets/Components/PagedShelf.dart';
+import '../Detail/ListEditorSheet.dart';
+import 'FeedHeader.dart';
+import 'FeedNavigation.dart';
+
+class SeasonalFeed extends StatelessWidget {
+  final MediaService service;
+  const SeasonalFeed({super.key, required this.service});
+
+  @override
+  Widget build(BuildContext context) => Watch(() {
+    final loggedIn = service.isLoggedIn;
+    final adult = AnilistPref.displayAdult.rx.value;
+    final exclude = loggedIn && AnilistPref.excludeList.rx.value;
+    final offline = find<OfflineMode>().isOffline.value;
+    return Column(children: [
+      FeedHeader(title: 'Seasonal',
+        onCalendar: offline ? null : () => openCalendar(context, service)),
+      Expanded(child: offline
+          ? const Center(child: Text('Go online to browse seasons.'))
+          : SeasonBrowser(
+              key: ValueKey((service.feedScope, loggedIn, adult, exclude)),
+              current: AnimeSeason.fromDate(DateTime.now()),
+              allowAdult: adult, signedIn: loggedIn, excludeList: exclude,
+              load: (request, refresh) => request.fetch(anilistAuth.client, refresh: refresh),
+              onOpen: (media) => openDetail(context, service, media),
+              onEdit: (media) => showQuickListEditor(context, service, media),
+              hidden: service.isHiddenMedia,
+            )),
+    ]);
+  });
+}
+
+class SeasonBrowser extends StatefulWidget {
+  final AnimeSeason current;
+  final bool allowAdult;
+  final bool signedIn;
+  final bool excludeList;
+  final Future<SeasonPage> Function(SeasonRequest, bool) load;
+  final ValueChanged<Media> onOpen;
+  final ValueChanged<Media> onEdit;
+  final bool Function(Media) hidden;
+
+  const SeasonBrowser({
+    super.key, required this.current, required this.allowAdult,
+    required this.signedIn, required this.excludeList, required this.load,
+    required this.onOpen, required this.onEdit, required this.hidden,
+  });
+
+  @override
+  State<SeasonBrowser> createState() => _SeasonBrowserState();
+}
+
+class _SeasonBrowserState extends State<SeasonBrowser> {
+  late AnimeSeason _period = widget.current.shift(1);
+  bool _upcoming = false;
+  SeasonFormat _format = SeasonFormat.all;
+  SeasonOrder _order = SeasonOrder.popular;
+  String? _genre;
+  late bool? _onList = widget.excludeList ? false : null;
+  final _changes = <String, String?>{};
+  StreamSubscription<({String id, String? status})>? _updates;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.signedIn) {
+      _updates = AnilistMutations.listChanges.listen((change) {
+        if (mounted) setState(() => _changes[change.id] = change.status);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _updates?.cancel();
+    super.dispose();
+  }
+
+  void _jump(AnimeSeason? period) => setState(() {
+    _upcoming = period == null;
+    if (period != null) _period = period;
+    if (_upcoming && _format == SeasonFormat.continuing) _format = SeasonFormat.tv;
+  });
+
+  Future<void> _chooseSeason() async {
+    var year = _period.year;
+    final picked = await showDialog<AnimeSeason>(
+      context: context,
+      builder: (context) => StatefulBuilder(builder: (context, update) => SimpleDialog(
+        title: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+          IconButton(icon: const Icon(Icons.chevron_left), tooltip: 'Previous year',
+            onPressed: year <= 1900 ? null : () => update(() => year--)),
+          Text('$year'),
+          IconButton(icon: const Icon(Icons.chevron_right), tooltip: 'Next year',
+            onPressed: year >= 2100 ? null : () => update(() => year++)),
+        ]),
+        children: [
+          for (final (index, name) in AnimeSeason.names.indexed)
+            ListTile(
+              leading: Icon(_symbols[index]), title: Text(name),
+              subtitle: Text(_months[index]),
+              selected: !_upcoming && _period.ordinal == year * 4 + index,
+              onTap: () => Navigator.pop(context, AnimeSeason(year * 4 + index)),
+            ),
+        ],
+      )),
+    );
+    if (mounted && picked != null) _jump(picked);
+  }
+
+  static const _symbols = [Icons.ac_unit, Icons.local_florist_outlined,
+    Icons.wb_sunny_outlined, Icons.eco_outlined];
+  static const _months = ['January – March', 'April – June',
+    'July – September', 'October – December'];
+  static const _genres = ['Action', 'Adventure', 'Comedy', 'Drama', 'Ecchi',
+    'Fantasy', 'Horror', 'Mahou Shoujo', 'Mecha', 'Music', 'Mystery',
+    'Psychological', 'Romance', 'Sci-Fi', 'Slice of Life', 'Sports',
+    'Supernatural', 'Thriller'];
+
+  Future<void> _filters() async {
+    var order = _order;
+    var genre = _genre;
+    var onList = _onList;
+    final apply = await showModalBottomSheet<bool>(
+      context: context, isScrollControlled: true, useSafeArea: true,
+      backgroundColor: Theme.of(context).colorScheme.surface.withAlpha(255),
+      builder: (context) => StatefulBuilder(builder: (context, update) {
+        Widget section(String label, List<Widget> chips) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const SizedBox(height: 14),
+            Text(label, style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 6),
+            Wrap(spacing: 7, runSpacing: 3, children: chips),
+          ],
+        );
+        return SafeArea(child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              Expanded(child: Text('Seasonal filters', style: Theme.of(context).textTheme.titleLarge)),
+              TextButton(onPressed: () => update(() {
+                order = SeasonOrder.popular;
+                genre = null;
+                onList = null;
+              }), child: const Text('Reset')),
+            ]),
+            section('Sort by', [
+              for (final value in SeasonOrder.values)
+                ChoiceChip(label: Text(value.label), selected: order == value,
+                    onSelected: (_) => update(() => order = value)),
+            ]),
+            if (widget.signedIn) section('AniList', [
+              for (final (value, label) in const [(null, 'All anime'), (true, 'On my list'), (false, 'Not on my list')])
+                ChoiceChip(label: Text(label), selected: onList == value,
+                    onSelected: (_) => update(() => onList = value)),
+            ]),
+            section('Genre', [
+              for (final value in _genres)
+                FilterChip(label: Text(value), selected: genre == value,
+                    onSelected: (yes) => update(() => genre = yes ? value : null)),
+            ]),
+            const SizedBox(height: 18),
+            FilledButton(onPressed: () => Navigator.pop(context, true),
+              child: const Text('Show anime')),
+          ]),
+        ));
+      }),
+    );
+    if (!mounted || apply != true) return;
+    setState(() {
+      _order = order;
+      _genre = genre;
+      _onList = onList;
+    });
+  }
+
+  Widget _strip(List<Widget> choices) => SingleChildScrollView(
+    padding: const EdgeInsets.symmetric(horizontal: 16),
+    scrollDirection: Axis.horizontal,
+    child: Row(children: [
+      for (final choice in choices) Padding(
+        padding: const EdgeInsets.only(right: 7), child: choice),
+    ]),
+  );
+
+  String? _status(Media m) => _changes.containsKey(m.id) ? _changes[m.id] : m.userStatus;
+
+  @override
+  Widget build(BuildContext context) {
+    final current = widget.current;
+    final season = _upcoming ? null : _period;
+    final filters = [_order.label, ?_genre,
+      if (_onList != null) _onList! ? 'On my list' : 'Not on my list'];
+    final selector = Column(children: [
+      Row(children: [
+        const SizedBox(width: 5),
+        IconButton(tooltip: 'Previous season', icon: const Icon(Icons.chevron_left),
+          onPressed: _period.ordinal <= 7600 ? null : () => _jump(_period.shift(-1))),
+        Expanded(child: TextButton(
+          onPressed: _chooseSeason,
+          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Icon(_upcoming ? Icons.event_available : _symbols[_period.index], size: 21),
+            const SizedBox(width: 8),
+            Flexible(child: Text(season?.label ?? 'All upcoming',
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+              maxLines: 1, overflow: TextOverflow.ellipsis)),
+            const Icon(Icons.arrow_drop_down),
+          ]),
+        )),
+        IconButton(tooltip: 'Next season', icon: const Icon(Icons.chevron_right),
+          onPressed: _period.ordinal >= 8403 ? null : () => _jump(_period.shift(1))),
+        const SizedBox(width: 5),
+      ]),
+      _strip([
+        for (final (target, label) in [(current, 'This season'),
+            (current.shift(1), 'Next season'), (null, 'All upcoming')])
+          ChoiceChip(label: Text(label), selected: target?.ordinal == season?.ordinal,
+            showCheckmark: false, onSelected: (_) => _jump(target)),
+      ]),
+      _strip([
+        for (final value in SeasonFormat.values)
+          if (!_upcoming || value != SeasonFormat.continuing)
+            ChoiceChip(label: Text(value.label), selected: value == _format,
+              showCheckmark: false, onSelected: (_) => setState(() => _format = value)),
+      ]),
+      Padding(padding: const EdgeInsets.symmetric(horizontal: 14),
+        child: Align(alignment: Alignment.centerLeft,
+          child: TextButton.icon(onPressed: _filters, icon: const Icon(Icons.tune, size: 19),
+            label: Text(filters.join(' • '), maxLines: 1, overflow: TextOverflow.ellipsis)))),
+      if (_format == SeasonFormat.continuing && _period.ordinal > current.ordinal)
+        const Padding(padding: EdgeInsets.symmetric(horizontal: 16, vertical: 5),
+          child: Text('Ongoing series may continue into this season. End dates can change.')),
+    ]);
+    return PagedShelf<SeasonEntry>(
+      key: ValueKey((season?.ordinal, _format, _order, _genre, _onList)),
+      header: selector, columns: true, bottom: 140 + MediaQuery.paddingOf(context).bottom,
+      id: (entry) => entry.media.id,
+      load: (page, refresh) => widget.load(SeasonRequest(
+          season: season, format: _format, order: _order, page: page,
+          allowAdult: widget.allowAdult, genre: _genre, onList: _onList,
+        ), refresh),
+      visible: (entry) => !widget.hidden(entry.media) &&
+          (_onList == null || _onList == (_status(entry.media) != null)),
+      empty: Column(children: [
+        const Text('No anime match this selection.'),
+        TextButton(onPressed: () => _jump(null), child: const Text('Browse all upcoming')),
+        TextButton(onPressed: _filters, child: const Text('Edit filters')),
+      ]),
+      card: (entry) => _SeasonCard(entry, status: _status(entry.media),
+          open: () => widget.onOpen(entry.media),
+          edit: () => widget.onEdit(entry.media)),
+    );
+  }
+}
+
+class _SeasonCard extends StatelessWidget {
+  final SeasonEntry entry;
+  final String? status;
+  final VoidCallback open;
+  final VoidCallback edit;
+  const _SeasonCard(this.entry, {required this.status, required this.open, required this.edit});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final m = entry.media;
+    final votes = m.popularity ?? 0;
+    final details = [
+      if (m.format != null) m.format!.replaceAll('_', ' '),
+      if (m.totalUnits != null) '${m.totalUnits} ep',
+      if (entry.studio.isNotEmpty) entry.studio,
+    ];
+    final label = switch (status) {
+      'CURRENT' => 'Watching', 'PLANNING' => 'Planning',
+      'COMPLETED' => 'Completed', 'PAUSED' => 'Paused',
+      'DROPPED' => 'Dropped', 'REPEATING' => 'Rewatching',
+      _ => 'Add to list',
+    };
+    final small = theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant);
+    return Card(
+      margin: const EdgeInsets.fromLTRB(3, 3, 3, 11),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(onTap: open, onLongPress: edit,
+        child: Padding(padding: const EdgeInsets.all(12), child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(m.mainName, maxLines: 2, overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+            const SizedBox(height: 9),
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              ClipRRect(borderRadius: BorderRadius.circular(12),
+                child: ColoredBox(color: colors.surfaceContainerHigh, child:
+                  cachedNetworkImage(imageUrl: m.cover, width: 94, height: 137, fit: BoxFit.cover))),
+              const SizedBox(width: 12),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(entry.premiere, style: theme.textTheme.labelLarge?.copyWith(
+                    color: colors.primary, fontWeight: FontWeight.bold)),
+                if (details.isNotEmpty) Text(details.join(' • '), style: small,
+                  maxLines: 2, overflow: TextOverflow.ellipsis),
+                if (m.genres.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 5),
+                  child: Text(m.genres.take(4).join(' · '), maxLines: 2,
+                    overflow: TextOverflow.ellipsis, style: theme.textTheme.labelSmall)),
+                if (entry.summary.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6),
+                  child: Text(entry.summary, style: small, maxLines: 3, overflow: TextOverflow.ellipsis)),
+              ])),
+            ]),
+            const SizedBox(height: 6),
+            Row(children: [
+              if (m.meanScore != null) ...[
+                Icon(Icons.star_rounded, size: 18, color: colors.primary),
+                Text(' ${m.meanScore}%  ', style: small),
+              ],
+              if (votes > 0) ...[
+                Icon(Icons.people_outline, size: 17, color: colors.onSurfaceVariant),
+                Flexible(child: Text(votes < 1000 ? ' $votes' : ' ${(votes / 1000).toStringAsFixed(1)}k',
+                  style: small, overflow: TextOverflow.ellipsis)),
+              ],
+              const Spacer(),
+              Flexible(flex: 3, child: TextButton.icon(
+                icon: Icon(status == null ? Icons.playlist_add : Icons.playlist_add_check),
+                label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+                onPressed: edit,
+              )),
+            ]),
+          ],
+        )),
+      ),
+    );
+  }
+}

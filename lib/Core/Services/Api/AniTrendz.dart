@@ -8,7 +8,11 @@ enum TrendzChart {
   anime('top-anime'),
   female('best-girl'),
   male('best-boy'),
-  couple('couple-ship');
+  couple('couple-ship'),
+  opening('op-theme-songs'),
+  ending('ed-theme-songs');
+
+  bool get music => this == TrendzChart.opening || this == TrendzChart.ending;
 
   final String slug;
 
@@ -25,6 +29,8 @@ class TrendzEntry {
   final int votes;
   final String name;
   final String sub;
+  final String artist;
+  final String anime;
   final String? image;
 
   const TrendzEntry({
@@ -35,6 +41,8 @@ class TrendzEntry {
     this.votes = 0,
     required this.name,
     this.sub = '',
+    this.artist = '',
+    this.anime = '',
     this.image,
   });
 
@@ -86,13 +94,37 @@ TrendzWeek? parseTrendzPage((TrendzChart, String) input) {
       continue;
     }
     if (block['slug'] != chart.slug || block['data'] is! List) continue;
+    final week = _parseRows(chart, block, block['data'] as List);
+    if (week != null) return week;
+  }
+  return null;
+}
+
+TrendzWeek? parseTrendzApi(TrendzChart chart, Object? payload) {
+  final blocks = payload is List ? payload : [payload];
+  for (final block in blocks.whereType<Map>()) {
+    if (block['chart_slug'] != chart.slug || block['entries'] is! List) continue;
+    final week = _parseRows(chart, block, block['entries'] as List);
+    if (week != null) return week;
+  }
+  return null;
+}
+
+String _credit(Object? raw) {
+  final value = _string(raw);
+  return const {'unknown artist', 'unknown anime', 'unknown'}.contains(value.toLowerCase())
+      ? '' : value;
+}
+
+TrendzWeek? _parseRows(TrendzChart chart, Map block, List rows) {
     final entries = <TrendzEntry>[];
     final key = switch (chart) {
       TrendzChart.anime => 'anime',
       TrendzChart.couple => 'ship',
+      TrendzChart.opening || TrendzChart.ending => 'music',
       _ => 'character',
     };
-    for (final row in block['data'] as List) {
+    for (final row in rows) {
       if (row is! Map || row['unranked'] == true) continue;
       final item = row[key];
       final rank = _number(row['rank_current']);
@@ -103,25 +135,29 @@ TrendzWeek? parseTrendzPage((TrendzChart, String) input) {
         for (final size in ['medium', 'large', 'small', 'full'])
           _string(item['image_${size}_url']),
       ];
+      final artist = _credit(item['subtext']);
+      final anime = _credit(item['anime_name']);
       entries.add(TrendzEntry(
         position: rank,
         previously: _number(row['last_position']),
         peak: _number(row['peak_position']),
         weeks: _number(row['top10_count']),
         name: name,
-        sub: _string(item['subtext'] ?? item['anime_name']),
+        artist: artist, anime: anime,
+        sub: chart.music
+            ? {artist, anime}.where((s) => s.isNotEmpty).join(' • ')
+            : artist.isEmpty ? anime : artist,
         image: images.where((s) => s.startsWith('https://')).firstOrNull,
       ));
     }
-    if (entries.isEmpty) continue;
+    if (entries.isEmpty) return null;
+    entries.sort((a, b) => a.position.compareTo(b.position));
     return TrendzWeek(
       name: chart.slug,
-      date: _string(block['chartDate']),
-      week: _string(block['week']),
+      date: _string(block['display_date'] ?? block['chartDate']),
+      week: _string(block['week_number'] ?? block['week']),
       entries: entries,
     );
-  }
-  return null;
 }
 
 String _string(Object? value) => value?.toString().trim() ?? '';
@@ -158,6 +194,22 @@ class AniTrendz {
     if (!force && last != null &&
         DateTime.now().difference(last.$1) < const Duration(hours: 1)) {
       return last.$2;
+    }
+    try {
+      final api = await find<NetworkManager>().get(
+        'https://www.animetrending.com/api/charts/${chart.slug}',
+        headers: const {'Accept': 'application/json'},
+      ).timeout(const Duration(seconds: 7));
+      if (api.isOk) {
+        final payload = api.data;
+        final parsed = parseTrendzApi(chart, payload is String ? jsonDecode(payload) : payload);
+        if (parsed != null) {
+          _cache[chart] = (DateTime.now(), parsed);
+          return parsed;
+        }
+      }
+    } catch (_) {
+      // Keep Asteru's published-page reader as a second source.
     }
     final res = await find<NetworkManager>()
         .get(chart.url, decodeJson: false, headers: const {'Accept': 'text/html'})

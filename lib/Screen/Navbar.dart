@@ -327,6 +327,7 @@ class _FloatingBottomNavBarState extends State<FloatingBottomNavBar> {
               ),
               Icon(
                 item.icon,
+                semanticLabel: item.label,
                 size: 28,
                 color: selected
                     ? theme.primary

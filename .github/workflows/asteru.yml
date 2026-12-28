@@ -39,6 +39,23 @@ jobs:
       - name: Check modified Dart code
         run: |
           flutter analyze --no-fatal-infos --no-fatal-warnings --no-pub \
+            test/asteru/seasonal.dart \
+            lib/Screen/Navbar.dart \
+            lib/Api/Services/Anilist/Seasonal.dart \
+            lib/Api/Services/Anilist/Mutations.dart \
+            lib/Api/Services/Anilist/Threads.dart \
+            lib/Api/Services/MangaBaka/Community.dart \
+            lib/Api/Services/Anilist/Mutations/EditList.dart \
+            lib/Api/Services/Anilist/Mutations/DeleteFromList.dart \
+            lib/Api/Services/Anilist/Data/Season.dart \
+            lib/Screen/Feed/SeasonalFeed.dart \
+            lib/Screen/Feed/FeedTabs.dart \
+            lib/Screen/Detail/Components/DetailRelated.dart \
+            lib/Screen/Detail/Components/MediaNewsSheet.dart \
+            lib/Screen/Detail/Components/MediaThreads.dart \
+            lib/Core/ThemeManager/AppTheme.dart \
+            lib/Widgets/Components/PagedShelf.dart \
+            lib/Widgets/Components/GlassSurface.dart \
             lib/Api/Services/Anilist/Client.dart \
             lib/Api/Services/Anilist/Reads.dart \
             lib/Api/Services/Anilist/Queries.dart \

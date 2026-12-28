@@ -13,6 +13,7 @@ extension on AnilistMutations {
     media.userListId = null;
     media.userStatus = null;
     media.userProgress = null;
+    AnilistMutations._listChanges.add((id: media.id, status: null));
     _signalRefresh();
     snackString(getString.removedFromList(media.mainName));
   }

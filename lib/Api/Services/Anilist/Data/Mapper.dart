@@ -1,3 +1,4 @@
+import 'Season.dart';
 import '../../../../Core/Services/Model/Anime.dart';
 import '../../../../Core/Services/Model/Author.dart';
 import '../../../../Core/Services/Model/Character.dart';
@@ -410,14 +411,8 @@ Map<String, List<Media>> anilistNonEmpty(Map<String, List<Media>> map) {
 }
 
 (String, int) currentAnilistSeason() {
-  final now = DateTime.now();
-  final season = switch (now.month) {
-    12 || 1 || 2 => 'WINTER',
-    3 || 4 || 5 => 'SPRING',
-    6 || 7 || 8 => 'SUMMER',
-    _ => 'FALL',
-  };
-  return (season, now.month == 12 ? now.year + 1 : now.year);
+  final current = AnimeSeason.fromDate(DateTime.now());
+  return (current.name.toUpperCase(), current.year);
 }
 
 List<(String, String)> _externalLinks(Iterable<Map<String, dynamic>> links) {

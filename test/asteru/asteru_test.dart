@@ -1,3 +1,4 @@
+import 'seasonal.dart';
 import 'memory.dart';
 import 'release38.dart';
 import 'alpha.dart';
@@ -53,6 +54,7 @@ class _AmbiguousTrack extends ThemeTrack {
 }
 
 void main() {
+  group("Seasons and discussions", seasonalTests);
   group("Loading", loadingTests);
   group("Detail", alphaTests);
   group("Playback and layout", release38Tests);
@@ -315,6 +317,7 @@ void main() {
       final key = switch (chart) {
         TrendzChart.anime => 'anime',
         TrendzChart.couple => 'ship',
+        TrendzChart.opening || TrendzChart.ending => 'music',
         _ => 'character',
       };
       final payload = jsonEncode({

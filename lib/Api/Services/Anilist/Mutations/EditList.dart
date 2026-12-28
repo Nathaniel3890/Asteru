@@ -41,6 +41,9 @@ mutation (
     if (saved is Map && savedBy != null && !media.isListPrivate) {
       unawaited(ProgressMirror.queue(saved, () => userId() == savedBy));
     }
+    if (saved is Map && savedBy == userId()) {
+      AnilistMutations._listChanges.add((id: media.id, status: saved['status'] as String?));
+    }
     _signalRefresh();
   }
 }

@@ -7,14 +7,15 @@ import '../../../Core/ThemeManager/LanguageSwitcher.dart';
 import '../../Review/ReviewsShelf.dart';
 import 'DetailRelated.dart';
 import 'DetailStats.dart';
+import 'MediaThreads.dart';
 import 'StaleNotice.dart';
 
 enum InfoBlock {
   stats('Statistics'), synopsis('Synopsis'), trailers('Trailers'),
   details('Details'), community('Community'), names('Names'),
   synonyms('Synonyms'), following('Following'), genres('Genres'), tags('Tags'),
-  related('Prequel and sequel'), background('Background'), themes('Themes'),
-  reviews('Reviews'), links('External links'), rankings('Rankings'),
+  related('Related titles and news'), background('Background'), themes('Themes'),
+  reviews('Reviews'), threads('Threads'), links('External links'), rankings('Rankings'),
   characters('Characters'), staff('Staff'), relations('Relations'),
   recommendations('Recommendations'), other('Other sections');
 
@@ -66,6 +67,7 @@ InfoBlock? infoBlock(ScreenWidget item) {
   if (extra is StaleNotice) return null;
   if (extra is DetailStats) return InfoBlock.stats;
   if (extra is DetailRelated) return InfoBlock.related;
+  if (extra is MediaThreads) return InfoBlock.threads;
   if (extra is ReviewsShelf) return InfoBlock.reviews;
   if (extra is FollowersShelf) return InfoBlock.following;
   final title = item.title;
