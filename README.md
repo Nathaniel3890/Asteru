@@ -4,7 +4,7 @@
   <p><strong>Track anime and manga, watch episodes and read chapters on Android.</strong></p>
   <p>A Dartotsu fork with customizable title pages, theme playback and AniList integration.</p>
   <p>
-    <a href="https://github.com/Nathaniel3890/Asteru/releases/download/v0.3.10/Asteru-0.3.10-arm64.apk"><img alt="Download Asteru 0.3.10 APK" src="https://img.shields.io/badge/Download_APK-0.3.10-59D6E1?style=for-the-badge&amp;logo=android&amp;logoColor=59D6E1&amp;labelColor=0C121E"></a>
+    <a href="https://github.com/Nathaniel3890/Asteru/releases/download/v0.3.11/Asteru-0.3.11-arm64.apk"><img alt="Download Asteru 0.3.11 APK" src="https://img.shields.io/badge/Download_APK-0.3.11-59D6E1?style=for-the-badge&amp;logo=android&amp;logoColor=59D6E1&amp;labelColor=0C121E"></a>
     <a href="https://github.com/Nathaniel3890/Asteru/releases"><img alt="All release downloads" src="https://img.shields.io/github/downloads/Nathaniel3890/Asteru/total?style=for-the-badge&amp;label=Downloads&amp;color=B69AF9&amp;labelColor=0C121E"></a>
     <a href="https://github.com/Nathaniel3890/Asteru/actions/workflows/asteru.yml"><img alt="Android build" src="https://img.shields.io/github/actions/workflow/status/Nathaniel3890/Asteru/asteru.yml?style=for-the-badge&amp;label=Build&amp;labelColor=0C121E"></a>
   </p>
@@ -20,8 +20,9 @@
 
 | Feature | How it works |
 | --- | --- |
+| **Browse the seasons** | Choose the calendar tab on AniList to see next season, jump to another quarter, or browse all upcoming anime. Filter by format, genre and list status. Add shows from the results. |
 | **Plan your week** | Filter the airing calendar to shows on your list. Get AniList alerts with cover art, avatars and grouped updates for related activity. |
-| **Explore a title** | Browse trailers, watch order, reviews, characters, staff, AniList rankings and official links. Move your favorite sections to the top. |
+| **Explore a title** | Browse trailers, watch order, title news, reviews, staff, rankings and official links. Read and join tagged AniList threads on anime and manga pages. Move your favorite sections to the top. |
 | **Find a theme song** | Play an opening or ending, switch to audio without leaving Info, or use the music note to find the song on Apple Music, Spotify or YouTube. |
 | **Watch and read** | Resume an episode or chapter, choose audio and subtitles, download for later and adjust the player or reader. When the source identifies built-in subtitles, Asteru starts with extra subtitles off. |
 | **Keep lists in sync** | Save progress to AniList and mirror new in-app updates to MyAnimeList. Correct an episode or chapter count with the minus and plus buttons. |
@@ -29,7 +30,7 @@
 
 ## Get the app
 
-**[Download Asteru 0.3.10 for Android ARM64](https://github.com/Nathaniel3890/Asteru/releases/download/v0.3.10/Asteru-0.3.10-arm64.apk)** · [Release notes and SHA-256 checksum](https://github.com/Nathaniel3890/Asteru/releases/tag/v0.3.10)
+**[Download Asteru 0.3.11 for Android ARM64](https://github.com/Nathaniel3890/Asteru/releases/download/v0.3.11/Asteru-0.3.11-arm64.apk)** · [Release notes and SHA-256 checksum](https://github.com/Nathaniel3890/Asteru/releases/tag/v0.3.11)
 
 Already using 0.3.0 or newer? Open the APK and choose **Update** to keep your existing installation, settings and accounts. You can also use **Settings → About → Check now** or read the release history in **What's new**.
 
@@ -45,8 +46,8 @@ Asteru includes no streaming content or extension repositories. Available titles
 ## Make it yours
 
 - **Info layout** · Open a title and choose **⋮ → Edit Info layout**. Drag a section to move it or tap the eye to hide it. Save separate layouts for anime and manga. Use **Reset → Save** to restore the defaults.
-- **Themes** · Look above Reviews on an anime page. Headphones change the default Play action. The note opens a service picker with alternate versions when available. Song matches depend on catalog coverage and region.
-- **Appearance** · Choose an accent, AMOLED black or a flat tab bar under **Settings → Appearance**. Use **General** to adjust animation speed.
+- **Themes** · Look above Reviews on an anime page. Headphones change the default Play action. The note opens a service picker with alternate versions when available. Tap a song in the opening or ending charts for the same service picker. Song matches depend on catalog coverage and region.
+- **Appearance** · Try **Monochrome** or **Red** under **Settings → Appearance**. Both have light and dark palettes and support AMOLED black. Use **General** to adjust animation speed.
 - **Video** · Install the optional Anime4K pack in the shader menu and choose **MID-END → Asteru • Adaptive**. The player reduces filters if it detects repeated frame drops.
 
 <details>
@@ -63,7 +64,7 @@ For background alerts, allow Android notifications and enable **Settings → Not
 
 If a stream cuts out, try another server for the same episode. For missing sound, check the selected audio track. Include the extension, server, episode, timestamp, phone model and Asteru version in a [bug report](https://github.com/Nathaniel3890/Asteru/issues/new).
 
-Asteru checks AniList alerts in the background. Version 0.3.10 fixes a crash that could happen when a background check started while the app was already open. Playback uses your normal settings again. If Android reports low memory while watching, the player can temporarily reduce buffering and pause optional previews for that session.
+Asteru checks AniList alerts in the background. Version 0.3.10 fixed a crash that could happen when a background check started while the app was already open. Playback uses your normal settings again. If Android reports low memory while watching, the player can temporarily reduce buffering and pause optional previews for that session.
 
 After a crash, open **Settings → About → Share crash report**. Review the text, then choose **Save file** to attach it later or **Share** to choose a destination. The report includes up to five unexpected exits retained by Android. It can show events from an earlier build, the last sampled memory use, playback state, and recognized native failure details. It excludes raw logs and account information. Nothing is sent automatically.
 
@@ -89,6 +90,6 @@ See the [feature notes and device checks](FEATURES.md) for manual testing. The w
 
 ## Credits and license
 
-Asteru is an independent fork of [Dartotsu 1.2.2](https://github.com/aayush2622/Dartotsu/tree/6c9e6a671b999878b260e0eebb08fc2f8edd57b2), inspired by [Dantotsu](https://git.rebelonion.dev/rebelonion/Dantotsu). Thanks to the original contributors and to [AniList](https://anilist.co), [MyAnimeList](https://myanimelist.net) and [AnimeThemes](https://animethemes.moe) for the services behind the title pages.
+Asteru is an independent fork of [Dartotsu 1.2.2](https://github.com/aayush2622/Dartotsu/tree/6c9e6a671b999878b260e0eebb08fc2f8edd57b2), inspired by [Dantotsu](https://git.rebelonion.dev/rebelonion/Dantotsu). The new Android build also adapts title news, threads, charts and UI fixes from the [December 28 Dartotsu alpha](https://github.com/aayush2622/Dartotsu/tree/31ecbadbf49a853bc7688f674e724a1a15a58417). Thanks to the original contributors and to [AniList](https://anilist.co), [MyAnimeList](https://myanimelist.net) and [AnimeThemes](https://animethemes.moe) for the services behind the title pages.
 
 [Upstream notices](UPSTREAM.md) · [Universal Permissive License](LICENSE.md)
