@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        net: ['0.18.0']
+        net: ['0.18.0', '0.19.0']
     steps:
       - uses: actions/checkout@v4
         with:
@@ -36,7 +36,7 @@ jobs:
           sed -i "/^dependencies:$/a\  rhttp: $NET" pubspec.yaml
           cp "$GITHUB_WORKSPACE/android/gradle.properties" android/gradle.properties
           cp "$GITHUB_WORKSPACE/android/gradle/wrapper/gradle-wrapper.properties" android/gradle/wrapper/gradle-wrapper.properties
-          cp "$GITHUB_WORKSPACE/android/build.gradle.kts" android/build.gradle.kts
+          if [[ "$NET" == 0.18.0 ]]; then cp "$GITHUB_WORKSPACE/android/build.gradle.kts" android/build.gradle.kts; fi
           cp "$GITHUB_WORKSPACE/android/settings.gradle.kts" android/settings.gradle.kts
           cat > android/app/build.gradle.kts <<'GRADLE'
           plugins {
@@ -101,6 +101,11 @@ jobs:
           flutter pub get
           flutter build apk --debug --target-platform android-x64 --no-pub
           cp build/app/outputs/flutter-apk/app-debug.apk "$GITHUB_WORKSPACE/probe.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: probe-${{ matrix.net }}
+          path: probe.apk
+          retention-days: 1
       - name: Run on Android
         env:
           NET: ${{ matrix.net }}
@@ -109,10 +114,23 @@ jobs:
           sudo chmod 666 /dev/kvm
           export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
           sdkmanager "emulator" "system-images;android-35;default;x86_64"
-          echo no | avdmanager create avd -n net -k 'system-images;android-35;default;x86_64' --force
-          emulator -avd net -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect -memory 2048 > "$RUNNER_TEMP/avd.log" 2>&1 &
-          trap 'adb emu kill || true' EXIT
-          timeout 150 adb wait-for-device || (tail "$RUNNER_TEMP/avd.log"; exit 1)
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          avdmanager create avd --name net --device pixel_6 --package 'system-images;android-35;default;x86_64' --force < /dev/null
+          avdmanager list avd
+          if [ ! -f "$ANDROID_AVD_HOME/net.ini" ]; then
+            found=$(find "$HOME" "$ANDROID_HOME" -name net.ini -print -quit)
+            if [ -n "$found" ]; then export ANDROID_AVD_HOME="$(dirname "$found")"; fi
+          fi
+          emulator -list-avds
+          cat "$ANDROID_AVD_HOME/net.ini"
+          adb start-server
+          emulator -avd net -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader -memory 2048 > "$RUNNER_TEMP/avd.log" 2>&1 &
+          pid=$!
+          trap 'tail -18 "$RUNNER_TEMP/avd.log"; adb emu kill || true' EXIT
+          sleep 7
+          kill -0 "$pid"
+          timeout 150 adb wait-for-device
           for n in $(seq 1 100); do
             if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; then break; fi
             sleep 2
@@ -120,7 +138,7 @@ jobs:
           adb install probe.apk
           adb logcat -c
           adb shell am start -W -n dev.asteru.checknet/.MainActivity
-          sleep 19
+          sleep 26
           adb logcat -d > "$RUNNER_TEMP/result"
           grep -E 'NetworkCheck|assertion failed|ndk-context|Fatal signal|FATAL EXCEPTION|librhttp.so|initAndroid|rhttp.RhttpPlugin|UnsatisfiedLinkError' "$RUNNER_TEMP/result" | tail -40
           grep -F 'foreground registered' "$RUNNER_TEMP/result"
