@@ -1,3 +1,7 @@
+import 'package:dartotsu/Api/Services/Anilist/Data/Mapper.dart'
+    show mapAnilistMedia, mapAnilistDetail;
+import 'package:dartotsu/Api/Services/MyAnimeList/Data/TitleStats.dart';
+import 'package:dartotsu/Screen/Detail/Components/MalStatistics.dart';
 import 'dart:async';
 
 import 'package:dartotsu/Api/Services/Anilist/AnilistService.dart';
@@ -15,6 +19,71 @@ import 'package:flutter_test/flutter_test.dart';
 void malSeasonalTests() {
   final winter = AnimeSeason.fromDate(DateTime(2027, 1));
   const genres = {'Action': 1, 'Romance': 22};
+
+  test('statistics require an exact MAL ID and distinguish manga from anime', () {
+    final anime = mapMalMedia({'id': 7, 'mean': 8.47, 'rank': 123}, anime: true);
+    final manga = mapMalMedia({'id': 7}, anime: false);
+    expect(malStatsPath('mal', anime), '/anime/7/statistics');
+    expect(malStatsPath('mal', manga), '/manga/7/statistics');
+    expect(malExtras[anime]?.mean, 8.47);
+    final other = mapAnilistMedia({'id': 333, 'type': 'MANGA'});
+    expect(malStatsPath('anilist', other), isNull);
+    mapAnilistDetail(other, {'idMal': 555});
+    expect(malStatsPath('anilist', other), '/manga/555/statistics');
+    expect(malStatsPath('kitsu', other), isNull);
+  });
+
+  test('member count is separate from actual votes and invalid bins are ignored', () {
+    final stats = MalTitleStats.parse({'data': {
+      'watching': 50, 'completed': 180, 'on_hold': 5,
+      'dropped': 5, 'plan_to_watch': 10, 'total': 250,
+      'scores': [
+        {'score': 9, 'votes': 40}, {'score': 10, 'votes': 60},
+        {'score': 0, 'votes': 11}, {'score': 3, 'votes': -1},
+      ],
+    }}, anime: true);
+    expect(stats.votes, 100);
+    expect(stats.total, 250);
+    expect(stats.statuses['Watching'], 50);
+    expect(stats.statuses['Plan to watch'], 10);
+    expect(stats.statuses.containsKey('Reading'), isFalse);
+    expect(stats.scores, {9: 40, 10: 60});
+    expect(() => MalTitleStats.parse({}, anime: false), throwsFormatException);
+  });
+
+  testWidgets('manga chart renders status totals and ten score bars, then refreshes',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(360, 790));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final calls = <bool>[];
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: MalStatisticsSheet(
+      title: 'Example manga',
+      load: (refresh) async {
+        calls.add(refresh);
+        return MalTitleStats.parse({'data': {
+          'reading': 2000, 'completed': 600, 'on_hold': 400, 'plan_to_read': 900,
+          'dropped': 100, 'total': 4000,
+          'scores': [
+            {'score': 10, 'votes': refresh ? 0 : 80},
+            {'score': 8, 'votes': refresh ? 0 : 20},
+          ],
+        }}, anime: false);
+      },
+    ))));
+    await tester.pumpAndSettle();
+    expect(find.text('Reading'), findsOneWidget);
+    expect(find.text('Watching'), findsNothing);
+    expect(find.text('Plan to read'), findsOneWidget);
+    expect(find.text('4,000 members'), findsOneWidget);
+    expect(find.text('100 votes'), findsOneWidget);
+    expect(find.text('80.0%'), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsNWidgets(15));
+    await tester.tap(find.byTooltip('Refresh'));
+    await tester.pumpAndSettle();
+    expect(calls, [false, true]);
+    expect(find.text('No scores yet.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
   test('both tracker tabs keep Home and Manga in place', () {
     for (final service in [MalService(), AnilistService()]) {

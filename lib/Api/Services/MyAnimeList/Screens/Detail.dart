@@ -88,7 +88,7 @@ class MalDetailView extends DetailScreenView {
     final extras = malExtras[m];
     return [
       if ((m.meanScore ?? 0) > 0)
-        (getString.score, (m.meanScore! / 10).toStringAsFixed(2)),
+        (getString.score, (extras?.mean ?? m.meanScore! / 10).toStringAsFixed(2)),
       if (extras?.rank != null) (getString.rank, '#${extras!.rank}'),
       if ((m.popularity ?? 0) > 0)
         (getString.members, DetailStats.compact(m.popularity!)),

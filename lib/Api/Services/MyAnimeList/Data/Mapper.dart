@@ -104,6 +104,7 @@ int? _positive(Object? v) {
 }
 
 class MalExtras {
+  double? mean;
   int? rank;
   int? popularityRank;
   int? scoredBy;
@@ -127,6 +128,7 @@ MalExtras _extrasOf(Map<String, dynamic> node) {
   final stats = (node['statistics'] as Map?)?['status'] as Map?;
   final rating = (node['rating'] as String?)?.replaceAll('_', ' ');
   return MalExtras()
+    ..mean = (node['mean'] as num?)?.toDouble()
     ..rank = n(node['rank'])
     ..popularityRank = n(node['popularity'])
     ..scoredBy = n(node['num_scoring_users'])
@@ -222,7 +224,10 @@ Media mapMalMedia(Map<String, dynamic> node, {required bool anime}) {
                   ),
           ),
   );
-  if (node['statistics'] != null) malExtras[media] = _extrasOf(node);
+  if (node['statistics'] != null || node.containsKey('num_scoring_users') ||
+      node.containsKey('rank')) {
+    malExtras[media] = _extrasOf(node);
+  }
   final list = (node['my_list_status'] ?? node['list_status']) as Map?;
   if (list != null) applyMalListStatus(media, list.cast<String, dynamic>());
   _related(media, node, anime);

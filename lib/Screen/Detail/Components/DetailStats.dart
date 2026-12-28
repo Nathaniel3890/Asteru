@@ -10,6 +10,8 @@ import '../../../Utils/Extensions/IntExtensions.dart';
 import '../../../Utils/Extensions/Responsive.dart';
 import '../../../Core/State/State.dart';
 import '../../../Core/ThemeManager/LanguageSwitcher.dart';
+import '../../../Api/Services/MyAnimeList/Data/TitleStats.dart';
+import 'MalStatistics.dart';
 import 'MangaForecast.dart';
 
 class DetailStats extends StatelessWidget {
@@ -53,7 +55,8 @@ class DetailStats extends StatelessWidget {
     final items = this.items?.call(m) ?? _items(m);
     final airing = _airingIn(m);
     final forecast = MangaForecasts.of(m, host.service)?.value;
-    if (items.isEmpty && airing == null && forecast == null) {
+    final malPath = malStatsPath(host.service.id, m);
+    if (items.isEmpty && airing == null && forecast == null && malPath == null) {
       return const SizedBox.shrink();
     }
     final scheme = context.colorScheme;
@@ -83,6 +86,16 @@ class DetailStats extends StatelessWidget {
             ] else if (forecast != null) ...[
               if (items.isNotEmpty) SizedBox(height: Dimens.gapLg - 2),
               _forecast(context, forecast),
+            ],
+            if (malPath != null) ...[
+              if (items.isNotEmpty || airing != null || forecast != null)
+                const SizedBox(height: 8),
+              TextButton.icon(
+                onPressed: () => showMalStatistics(context, path: malPath,
+                    title: m.mainName, anime: m.isAnime),
+                icon: const Icon(Icons.bar_chart_rounded, size: 20),
+                label: const Text('MAL statistics'),
+              ),
             ],
           ],
         ),

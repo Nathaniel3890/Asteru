@@ -55,6 +55,11 @@ jobs:
             lib/Api/Services/MyAnimeList/Queries.dart \
             lib/Api/Services/MyAnimeList/Mutations.dart \
             lib/Api/Services/MyAnimeList/Seasonal.dart \
+            lib/Api/Services/MyAnimeList/Data/Mapper.dart \
+            lib/Api/Services/MyAnimeList/Data/TitleStats.dart \
+            lib/Api/Services/MyAnimeList/Screens/Detail.dart \
+            lib/Screen/Detail/Components/DetailStats.dart \
+            lib/Screen/Detail/Components/MalStatistics.dart \
             test/asteru/mal_seasonal.dart \
             lib/Screen/Feed/SeasonalFeed.dart \
             lib/Screen/Feed/FeedTabs.dart \

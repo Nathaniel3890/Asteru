@@ -144,6 +144,10 @@ Date? mapAnilistDate(Object? raw) {
 const anilistAuthorRoles = ['Original Creator', 'Story & Art', 'Story', 'Art'];
 
 void mapAnilistDetail(Media media, Map<String, dynamic> json) {
+  if (json.containsKey('idMal')) {
+    media.malId = (json['idMal'] as num?)?.toInt();
+    if (media is AnilistMedia) media.idMal = media.malId;
+  }
   media.source = json['source'] as String? ?? media.source;
   media.countryOfOrigin =
       json['countryOfOrigin'] as String? ?? media.countryOfOrigin;
