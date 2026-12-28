@@ -12,6 +12,7 @@ import 'Local/LocalMutations.dart';
 import '../Offline/OfflineMutations.dart';
 import 'ServiceAuth.dart';
 import 'Screens/ServiceScreens.dart';
+import 'Screens/SeasonalView.dart';
 
 export 'Api/Mutations.dart';
 export 'Api/Queries.dart';
@@ -83,6 +84,8 @@ abstract class MediaService {
 
   /// Serves every tab in [feedTypes].
   FeedScreenView? get feedView => null;
+
+  SeasonalView? get seasonalView => null;
 
   SearchScreenView? get searchView => null;
 

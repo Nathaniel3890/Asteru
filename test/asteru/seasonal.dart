@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:dartotsu/Api/Services/Anilist/Data/Mapper.dart';
-import 'package:dartotsu/Api/Services/Anilist/Data/Season.dart';
+import 'package:dartotsu/Core/Services/Model/Season.dart';
 import 'package:dartotsu/Api/Services/Anilist/Seasonal.dart';
 import 'package:dartotsu/Api/Services/Anilist/Threads.dart';
 import 'package:dartotsu/Core/Services/Api/AniTrendz.dart';
@@ -84,6 +84,7 @@ void seasonalTests() {
         'popularity': 12000, 'averageScore': 82, 'genres': ['Drama']}), 'Example'),
     ], more: false);
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: SeasonBrowser(
+      trackerName: 'AniList', genres: const ['Drama'],
       current: fall, signedIn: true, excludeList: false, allowAdult: false,
       onEdit: (m) => selected = m.id, onOpen: (_) {}, hidden: (_) => false,
       load: (request, refresh) async {

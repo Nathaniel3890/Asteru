@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import '../../../Core/Services/Screens/SeasonalView.dart';
 import '../../../Core/Preferences/Incognito.dart';
 import '../../../Core/Services/Api/Mutations.dart';
 import '../../../Core/Services/Model/Media.dart';
@@ -10,6 +13,9 @@ import '../../../Core/ThemeManager/LanguageSwitcher.dart';
 import '../../../Core/Services/Api/Progress.dart';
 
 class MalMutations extends Mutations {
+  final _changes = StreamController<SeasonListChange>.broadcast();
+  Stream<SeasonListChange> get listChanges => _changes.stream;
+
   final MalClient client;
   final void Function() onChanged;
 
@@ -22,8 +28,9 @@ class MalMutations extends Mutations {
       return;
     }
     try {
+      if (parseMalMediaId(media.id) == null) return;
       await saveEntry(media);
-      _done();
+      _done(media, media.userStatus);
     } on MalException catch (e) {
       snackString(getString.serviceError(getString.mal, e.message));
     }
@@ -65,7 +72,7 @@ class MalMutations extends Mutations {
         '/${ref.$1 ? 'anime' : 'manga'}/${ref.$2}/my_list_status',
       );
       clearListEntry(media);
-      _done();
+      _done(media, null);
     } on MalException catch (e) {
       snackString(getString.serviceError(getString.mal, e.message));
     }
@@ -88,18 +95,20 @@ class MalMutations extends Mutations {
                 (anime ? 'watching' : 'reading'),
     };
     try {
-      await client.put(
+      final saved = await client.put(
         '/${anime ? 'anime' : 'manga'}/$id/my_list_status',
         form,
       );
-      _done();
+      _done(media, malStatusIn(saved['status'] as String? ?? form['status'],
+          repeating: saved[anime ? 'is_rewatching' : 'is_rereading'] == true));
     } on MalException catch (e) {
       snackString(getString.serviceError(getString.mal, e.message));
     }
   }
 
-  void _done() {
+  void _done(Media media, String? status) {
     onChanged();
+    if (media.isAnime) _changes.add((id: media.id, status: status));
     findBuilt<RefreshController>()?.all();
   }
 }

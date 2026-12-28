@@ -3,6 +3,7 @@ import '../../../Core/Services/Model/Media.dart';
 import '../../../Core/Services/MediaService.dart';
 import '../../../Core/State/State.dart';
 import 'Auth.dart';
+import 'Seasonal.dart';
 import 'Screens/Entity.dart';
 import 'Screens/Feed.dart';
 import 'Screens/Search.dart';
@@ -48,6 +49,9 @@ class MalService extends MediaService {
 
   @override
   HomeScreenView get homeView => QueriesHomeView(this, () => malAuth.queries);
+
+  @override
+  MalSeasonalView get seasonalView => const MalSeasonalView();
 
   @override
   FeedScreenView get feedView => MalFeedView(this);

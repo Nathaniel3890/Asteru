@@ -2,11 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../../Api/Services/Anilist/Auth.dart';
-import '../../Api/Services/Anilist/Data/Season.dart';
-import '../../Api/Services/Anilist/Mutations.dart';
-import '../../Api/Services/Anilist/Prefs.dart';
-import '../../Api/Services/Anilist/Seasonal.dart';
+import '../../Core/Services/Model/Season.dart';
+import '../../Core/Services/Screens/SeasonalView.dart';
 import '../../Core/Offline/OfflineMode.dart';
 import '../../Core/Services/MediaService.dart';
 import '../../Core/Services/Model/Media.dart';
@@ -24,8 +21,10 @@ class SeasonalFeed extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Watch(() {
     final loggedIn = service.isLoggedIn;
-    final adult = AnilistPref.displayAdult.rx.value;
-    final exclude = loggedIn && AnilistPref.excludeList.rx.value;
+    final view = service.seasonalView!;
+    final adult = view.allowAdult;
+    final exclude = loggedIn && view.excludeList;
+    final scope = service.feedScope ?? service.auth?.user.value?.id;
     final offline = find<OfflineMode>().isOffline.value;
     return Column(children: [
       FeedHeader(title: 'Seasonal',
@@ -33,10 +32,11 @@ class SeasonalFeed extends StatelessWidget {
       Expanded(child: offline
           ? const Center(child: Text('Go online to browse seasons.'))
           : SeasonBrowser(
-              key: ValueKey((service.feedScope, loggedIn, adult, exclude)),
+              key: ValueKey((service.id, scope, loggedIn, adult, exclude)),
               current: AnimeSeason.fromDate(DateTime.now()),
               allowAdult: adult, signedIn: loggedIn, excludeList: exclude,
-              load: (request, refresh) => request.fetch(anilistAuth.client, refresh: refresh),
+              trackerName: service.name, genres: view.genres,
+              changes: loggedIn ? view.changes : null, load: view.load,
               onOpen: (media) => openDetail(context, service, media),
               onEdit: (media) => showQuickListEditor(context, service, media),
               hidden: service.isHiddenMedia,
@@ -46,6 +46,9 @@ class SeasonalFeed extends StatelessWidget {
 }
 
 class SeasonBrowser extends StatefulWidget {
+  final String trackerName;
+  final List<String> genres;
+  final Stream<SeasonListChange>? changes;
   final AnimeSeason current;
   final bool allowAdult;
   final bool signedIn;
@@ -57,6 +60,7 @@ class SeasonBrowser extends StatefulWidget {
 
   const SeasonBrowser({
     super.key, required this.current, required this.allowAdult,
+    required this.trackerName, required this.genres, this.changes,
     required this.signedIn, required this.excludeList, required this.load,
     required this.onOpen, required this.onEdit, required this.hidden,
   });
@@ -73,14 +77,19 @@ class _SeasonBrowserState extends State<SeasonBrowser> {
   String? _genre;
   late bool? _onList = widget.excludeList ? false : null;
   final _changes = <String, String?>{};
-  StreamSubscription<({String id, String? status})>? _updates;
+  int _revision = 0;
+  StreamSubscription<SeasonListChange>? _updates;
 
   @override
   void initState() {
     super.initState();
     if (widget.signedIn) {
-      _updates = AnilistMutations.listChanges.listen((change) {
-        if (mounted) setState(() => _changes[change.id] = change.status);
+      _updates = widget.changes?.listen((change) {
+        if (!mounted) return;
+        setState(() {
+          _revision++;
+          _changes[change.id] = change.status;
+        });
       });
     }
   }
@@ -127,10 +136,6 @@ class _SeasonBrowserState extends State<SeasonBrowser> {
     Icons.wb_sunny_outlined, Icons.eco_outlined];
   static const _months = ['January – March', 'April – June',
     'July – September', 'October – December'];
-  static const _genres = ['Action', 'Adventure', 'Comedy', 'Drama', 'Ecchi',
-    'Fantasy', 'Horror', 'Mahou Shoujo', 'Mecha', 'Music', 'Mystery',
-    'Psychological', 'Romance', 'Sci-Fi', 'Slice of Life', 'Sports',
-    'Supernatural', 'Thriller'];
 
   Future<void> _filters() async {
     var order = _order;
@@ -165,13 +170,13 @@ class _SeasonBrowserState extends State<SeasonBrowser> {
                 ChoiceChip(label: Text(value.label), selected: order == value,
                     onSelected: (_) => update(() => order = value)),
             ]),
-            if (widget.signedIn) section('AniList', [
+            if (widget.signedIn) section(widget.trackerName, [
               for (final (value, label) in const [(null, 'All anime'), (true, 'On my list'), (false, 'Not on my list')])
                 ChoiceChip(label: Text(label), selected: onList == value,
                     onSelected: (_) => update(() => onList = value)),
             ]),
             section('Genre', [
-              for (final value in _genres)
+              for (final value in widget.genres)
                 FilterChip(label: Text(value), selected: genre == value,
                     onSelected: (yes) => update(() => genre = yes ? value : null)),
             ]),
@@ -271,12 +276,24 @@ class _SeasonBrowserState extends State<SeasonBrowser> {
     ]);
     return PagedShelf<SeasonEntry>(
       key: ValueKey((season?.ordinal, _format, _order, _genre, _onList)),
+      skipEmptyPages: _onList != null,
       header: selector, columns: true, bottom: 140 + MediaQuery.paddingOf(context).bottom,
       id: (entry) => entry.media.id,
-      load: (page, refresh) => widget.load(SeasonRequest(
+      load: (page, refresh) async {
+        final revision = _revision;
+        final result = await widget.load(SeasonRequest(
           season: season, format: _format, order: _order, page: page,
           allowAdult: widget.allowAdult, genre: _genre, onList: _onList,
-        ), refresh),
+        ), refresh);
+        // Pull-to-refresh reconciles edits made on another device. Keep any
+        // local edits that were acknowledged while the refresh was in flight.
+        if (mounted && refresh && revision == _revision) {
+          for (final entry in result.entries) {
+            _changes.remove(entry.media.id);
+          }
+        }
+        return result;
+      },
       visible: (entry) => !widget.hidden(entry.media) &&
           (_onList == null || _onList == (_status(entry.media) != null)),
       empty: Column(children: [
@@ -345,9 +362,9 @@ class _SeasonCard extends StatelessWidget {
             ]),
             const SizedBox(height: 6),
             Row(children: [
-              if (m.meanScore != null) ...[
+              if (entry.scoreLabel != null) ...[
                 Icon(Icons.star_rounded, size: 18, color: colors.primary),
-                Text(' ${m.meanScore}%  ', style: small),
+                Text(' ${entry.scoreLabel}  ', style: small),
               ],
               if (votes > 0) ...[
                 Icon(Icons.people_outline, size: 17, color: colors.onSurfaceVariant),

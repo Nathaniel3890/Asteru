@@ -1,54 +1,47 @@
-import '../../../Core/Services/Model/Media.dart';
-import '../../../Utils/Extensions/StringExtensions.dart';
+import '../../../Core/Services/Model/Season.dart';
+import '../../../Core/Services/Screens/SeasonalView.dart';
+import 'Auth.dart';
 import 'Client.dart';
 import 'Data/Mapper.dart';
-import 'Data/Season.dart';
+import 'Mutations.dart';
+import 'Prefs.dart';
 
-enum SeasonFormat {
-  all('All', null),
-  tv('TV', ['TV', 'TV_SHORT']),
-  continuing('Continuing TV', ['TV', 'TV_SHORT']),
-  movies('Movies', ['MOVIE']),
-  ona('ONA', ['ONA']),
-  ova('OVA', ['OVA']),
-  specials('Specials', ['SPECIAL']);
+class AnilistSeasonalView extends SeasonalView {
+  const AnilistSeasonalView();
 
-  final String label;
-  final List<String>? formats;
-  const SeasonFormat(this.label, this.formats);
+  @override
+  bool get allowAdult => AnilistPref.displayAdult.rx.value;
+  @override
+  bool get excludeList => AnilistPref.excludeList.rx.value;
+  @override
+  List<String> get genres => const ['Action', 'Adventure', 'Comedy', 'Drama', 'Ecchi',
+    'Fantasy', 'Horror', 'Mahou Shoujo', 'Mecha', 'Music', 'Mystery',
+    'Psychological', 'Romance', 'Sci-Fi', 'Slice of Life', 'Sports',
+    'Supernatural', 'Thriller'];
+  @override
+  Stream<SeasonListChange> get changes => AnilistMutations.listChanges;
+  @override
+  Future<SeasonPage> load(SeasonRequest request, bool refresh) =>
+      request.fetch(anilistAuth.client, refresh: refresh);
 }
 
-enum SeasonOrder {
-  popular('Most popular', 'POPULARITY_DESC'),
-  date('Premiere date', 'START_DATE'),
-  score('Highest rated', 'SCORE_DESC'),
-  trending('Trending', 'TRENDING_DESC'),
-  name('Title', 'TITLE_ROMAJI');
+extension AnilistSeasonRequest on SeasonRequest {
+  List<String>? get _formats => switch (format) {
+    SeasonFormat.all => null,
+    SeasonFormat.tv || SeasonFormat.continuing => const ['TV', 'TV_SHORT'],
+    SeasonFormat.movies => const ['MOVIE'],
+    SeasonFormat.ona => const ['ONA'],
+    SeasonFormat.ova => const ['OVA'],
+    SeasonFormat.specials => const ['SPECIAL'],
+  };
 
-  final String label;
-  final String field;
-  const SeasonOrder(this.label, this.field);
-}
-
-class SeasonRequest {
-  // A null season deliberately includes announcements with no season or year.
-  final AnimeSeason? season;
-  final SeasonFormat format;
-  final SeasonOrder order;
-  final String? genre;
-  final bool? onList;
-  final bool allowAdult;
-  final int page;
-
-  const SeasonRequest({
-    required this.season,
-    required this.allowAdult,
-    this.format = SeasonFormat.all,
-    this.order = SeasonOrder.popular,
-    this.genre,
-    this.onList,
-    this.page = 1,
-  });
+  String get _sort => switch (order) {
+    SeasonOrder.popular => 'POPULARITY_DESC',
+    SeasonOrder.date => 'START_DATE',
+    SeasonOrder.score => 'SCORE_DESC',
+    SeasonOrder.trending => 'TRENDING_DESC',
+    SeasonOrder.name => 'TITLE_ROMAJI',
+  };
 
   Map<String, dynamic> variables(DateTime now) {
     final period = season;
@@ -57,11 +50,11 @@ class SeasonRequest {
         period.ordinal < AnimeSeason.fromDate(now).ordinal;
     return {
       'page': page,
-      'sort': [order.field, 'ID'],
+      'sort': [_sort, 'ID'],
       if (!allowAdult) 'adult': false,
       if (genre != null) 'genre': genre,
       if (onList != null) 'onList': onList,
-      if (format.formats != null) 'formats': format.formats,
+      'formats': ?_formats,
       if (period == null)
         'status': 'NOT_YET_RELEASED'
       else if (continuing) ...{
@@ -109,29 +102,6 @@ query Seasonal($page: Int!, $sort: [MediaSort], $season: MediaSeason,
   }
 }
 ''';
-
-class SeasonEntry {
-  final Media media;
-  final String studio;
-  final String summary;
-
-  SeasonEntry(this.media, this.studio)
-      : summary = (media.description ?? '').stripHtml
-            .replaceAll(RegExp(r'\s+'), ' ').trim();
-
-  String get premiere {
-    final date = media.startDate?.getFormattedDate();
-    if (date != null && date.isNotEmpty) return date;
-    final season = media.anime?.season;
-    final year = media.anime?.seasonYear;
-    if (season != null && season.isNotEmpty && year != null) {
-      return '${season[0]}${season.substring(1).toLowerCase()} $year';
-    }
-    return 'Date TBA';
-  }
-}
-
-typedef SeasonPage = ({List<SeasonEntry> entries, bool more});
 
 SeasonPage parseSeasonPage(Map<String, dynamic> data, SeasonRequest request) {
   final page = data['Page'];

@@ -1,4 +1,4 @@
-import 'Season.dart';
+import '../../../../Core/Services/Model/Season.dart';
 import '../../../../Core/Services/Model/Anime.dart';
 import '../../../../Core/Services/Model/Author.dart';
 import '../../../../Core/Services/Model/Character.dart';

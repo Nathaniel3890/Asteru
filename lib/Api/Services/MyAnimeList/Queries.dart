@@ -212,8 +212,12 @@ class MalQueries extends Queries {
     false: LibraryCache<List<Media>>(load: (_) => _loadLibrary(false)),
   };
 
-  Future<List<Media>> library({required bool anime}) =>
-      client.hasToken ? _libraries[anime]!.get() : Future.value(const []);
+  Future<List<Media>> library({required bool anime, bool refresh = false}) {
+    if (!client.hasToken) return Future.value(const []);
+    final cache = _libraries[anime]!;
+    if (refresh) cache.expire();
+    return cache.get();
+  }
 
   void invalidateLibrary() {
     for (final cache in _libraries.values) {

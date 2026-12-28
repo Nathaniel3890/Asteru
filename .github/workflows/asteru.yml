@@ -47,7 +47,15 @@ jobs:
             lib/Api/Services/MangaBaka/Community.dart \
             lib/Api/Services/Anilist/Mutations/EditList.dart \
             lib/Api/Services/Anilist/Mutations/DeleteFromList.dart \
-            lib/Api/Services/Anilist/Data/Season.dart \
+            lib/Core/Services/Model/Season.dart \
+            lib/Core/Services/Screens/SeasonalView.dart \
+            lib/Core/Services/MediaService.dart \
+            lib/Core/Services/Api/LibraryCache.dart \
+            lib/Api/Services/MyAnimeList/MalService.dart \
+            lib/Api/Services/MyAnimeList/Queries.dart \
+            lib/Api/Services/MyAnimeList/Mutations.dart \
+            lib/Api/Services/MyAnimeList/Seasonal.dart \
+            test/asteru/mal_seasonal.dart \
             lib/Screen/Feed/SeasonalFeed.dart \
             lib/Screen/Feed/FeedTabs.dart \
             lib/Screen/Detail/Components/DetailRelated.dart \

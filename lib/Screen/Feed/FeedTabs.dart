@@ -48,7 +48,7 @@ List<FeedTab> feedTabsFor(MediaService service) {
     for (final t in types.take(mid)) FeedTab(t, service.feedLabel(t)),
     const FeedTab(null),
     for (final t in types.skip(mid)) FeedTab(t, service.feedLabel(t)),
-    if (service.id == 'anilist') const _SeasonalTab(),
+    if (service.seasonalView != null) const _SeasonalTab(),
   ];
 }
 

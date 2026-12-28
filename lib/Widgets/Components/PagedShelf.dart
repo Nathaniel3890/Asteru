@@ -13,10 +13,12 @@ class PagedShelf<T> extends StatefulWidget {
   final bool Function(T)? visible;
   final double bottom;
   final bool columns;
+  final bool skipEmptyPages;
 
   const PagedShelf({
     super.key, required this.load, required this.id, required this.card,
     this.header, this.empty, this.visible, this.bottom = 32, this.columns = false,
+    this.skipEmptyPages = false,
   });
 
   @override
@@ -41,14 +43,24 @@ class _PagedShelfState<T> extends State<PagedShelf<T>> {
   Future<void> _load({bool refresh = false}) async {
     if (_loading && !refresh) return;
     final run = ++_generation;
-    final page = refresh ? 1 : _next;
+    var page = refresh ? 1 : _next;
     setState(() {
       _loading = true;
       _failed = false;
     });
     try {
-      final result = await widget.load(page, refresh);
-      if (!mounted || run != _generation) return;
+      // A local list filter can hide an entire page. Advance until there is
+      // something to show, stopping if the tab or filter changed mid-request.
+      late ShelfPage<T> result;
+      while (true) {
+        result = await widget.load(page, refresh);
+        if (!mounted || run != _generation) return;
+        if (!widget.skipEmptyPages || !result.more ||
+            result.entries.any((e) => widget.visible?.call(e) ?? true)) {
+          break;
+        }
+        page++;
+      }
       setState(() {
         if (refresh) _items.clear();
         for (final entry in result.entries) {

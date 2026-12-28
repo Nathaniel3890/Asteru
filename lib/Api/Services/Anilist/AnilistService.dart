@@ -3,6 +3,7 @@ import 'Prefs.dart';
 import '../../../Core/Services/Model/Media.dart';
 import '../../../Core/Services/MediaService.dart';
 import 'Auth.dart';
+import 'Seasonal.dart';
 import 'Screens/Calendar.dart';
 import 'Screens/Detail.dart';
 import 'Screens/Entity.dart';
@@ -68,6 +69,9 @@ class AnilistService extends MediaService {
 
   @override
   List<MediaType> get feedTypes => const [MediaType.anime, MediaType.manga];
+
+  @override
+  AnilistSeasonalView get seasonalView => const AnilistSeasonalView();
 
   @override
   FeedScreenView get feedView => AnilistFeedView(this);

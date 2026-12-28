@@ -9,6 +9,7 @@ class LibraryCache<T> {
   T? _value;
   DateTime? _at;
   Future<T>? _loading;
+  int _generation = 0;
 
   T? get value => _value;
 
@@ -17,25 +18,31 @@ class LibraryCache<T> {
 
   Future<T> get() {
     if (isFresh) return Future.value(_value as T);
-    return _loading ??= _run();
+    return _loading ??= _run(_generation);
   }
 
-  Future<T> _run() async {
+  Future<T> _run(int generation) async {
     try {
       final next = await load(_value);
+      // A request started before logout or a list edit cannot repopulate
+      // the new account's cache or replace a newer in-flight request.
+      if (generation != _generation) return next;
       _value = next;
       _at = DateTime.now();
       return next;
     } finally {
-      _loading = null;
+      if (generation == _generation) _loading = null;
     }
   }
 
-  void expire() => _at = null;
-
-  void clear() {
-    _value = null;
+  void expire() {
+    _generation++;
     _at = null;
     _loading = null;
+  }
+
+  void clear() {
+    expire();
+    _value = null;
   }
 }
