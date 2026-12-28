@@ -5,6 +5,7 @@ on:
     paths: ['.github/workflows/network-review.yml']
 permissions:
   contents: read
+  actions: read
 jobs:
   engines:
     runs-on: ubuntu-24.04
@@ -15,17 +16,21 @@ jobs:
         net: ['0.18.0', '0.19.0']
     steps:
       - uses: actions/checkout@v4
+        if: matrix.net == '0.18.0'
         with:
           persist-credentials: false
       - uses: actions/setup-java@v4
+        if: matrix.net == '0.18.0'
         with:
           distribution: temurin
           java-version: '17'
       - uses: subosito/flutter-action@v2
+        if: matrix.net == '0.18.0'
         with:
           flutter-version: '3.50.0'
           cache: true
       - name: Exercise the plugin with a foreground and background FlutterEngine
+        if: matrix.net == '0.18.0'
         env:
           NET: ${{ matrix.net }}
         run: |
@@ -85,6 +90,7 @@ jobs:
             override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
               super.configureFlutterEngine(flutterEngine)
               Handler(Looper.getMainLooper()).postDelayed({
+                if (isFinishing || isDestroyed) return@postDelayed
                 val plugin = Class.forName("com.flutter_rust_bridge.rhttp.RhttpPlugin").asSubclass(io.flutter.embedding.engine.plugins.FlutterPlugin::class.java)
                 check(flutterEngine.plugins.has(plugin))
                 Log.i("NetworkCheck", "foreground registered")
@@ -102,10 +108,17 @@ jobs:
           flutter build apk --debug --target-platform android-x64 --no-pub
           cp build/app/outputs/flutter-apk/app-debug.apk "$GITHUB_WORKSPACE/probe.apk"
       - uses: actions/upload-artifact@v4
+        if: matrix.net == '0.18.0'
         with:
           name: probe-${{ matrix.net }}
           path: probe.apk
           retention-days: 1
+      - uses: actions/download-artifact@v4
+        if: matrix.net == '0.19.0'
+        with:
+          name: probe-0.19.0
+          run-id: 52315340185
+          github-token: ${{ github.token }}
       - name: Run on Android
         env:
           NET: ${{ matrix.net }}
@@ -135,12 +148,17 @@ jobs:
             if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; then break; fi
             sleep 2
           done
+          adb shell settings put system accelerometer_rotation 0
+          adb shell settings put system user_rotation 0
+          adb shell input keyevent 82
+          adb shell wm dismiss-keyguard
           adb install probe.apk
+          sleep 16
           adb logcat -c
           adb shell am start -W -n dev.asteru.checknet/.MainActivity
           sleep 26
           adb logcat -d > "$RUNNER_TEMP/result"
-          grep -E 'NetworkCheck|assertion failed|ndk-context|Fatal signal|FATAL EXCEPTION|librhttp.so|initAndroid|rhttp.RhttpPlugin|UnsatisfiedLinkError' "$RUNNER_TEMP/result" | tail -40
+          grep -E 'NetworkCheck|assertion failed|ndk-context|Fatal signal|AndroidRuntime|FATAL EXCEPTION|librhttp.so|initAndroid|rhttp.RhttpPlugin|UnsatisfiedLinkError' "$RUNNER_TEMP/result" | tail -40
           grep -F 'foreground registered' "$RUNNER_TEMP/result"
           if [[ "$NET" == 0.18.0 ]]; then
             grep -F 'previous.is_none()' "$RUNNER_TEMP/result"
