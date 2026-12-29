@@ -1,0 +1,77 @@
+name: Check Android trailer layout
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/trailer-check.yml']
+permissions:
+  contents: read
+jobs:
+  layout:
+    timeout-minutes: 4
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: android/app/src/main/assets/asteru_trailer.html
+          sparse-checkout-cone-mode: false
+      - name: Verify portrait, landscape, and returning from fullscreen
+        shell: python
+        run: |
+          import base64, json, os, re, shutil, subprocess, time, urllib.request, zipfile
+          with open("android/app/src/main/assets/asteru_trailer.html") as template:
+              html = template.read()
+          assert 'src="https://www.youtube.com/embed/__VIDEO_ID__?' in html
+          assert 'href="https://www.youtube.com/watch?v=__VIDEO_ID__"' in html
+          # Test only the host controls, without fetching a video.
+          html = re.sub(r'src="https://www.youtube.com/embed/[^"]+"','src="about:blank"',html)
+          html = re.sub(r'<script async src="[^"]+"></script>', '', html)
+          html = html.replace("__TITLE__", "Preview · Long title " * 8)
+          url = 'data:text/html;base64,' + base64.b64encode(html.encode()).decode()
+          driver = subprocess.Popen([shutil.which("chromedriver") or "chromedriver", "--port=9515"])
+          def request(path, data=None):
+              body = None if data is None else json.dumps(data).encode()
+              req = urllib.request.Request("http://127.0.0.1:9515"+path, data=body, headers={"Content-Type":"application/json"})
+              with urllib.request.urlopen(req,timeout=12) as response:
+                  return json.load(response)['value']
+          try:
+              for i in range(30):
+                  try:
+                      if request('/status')['ready']: break
+                  except OSError: time.sleep(.15)
+              opts = {"args":["--headless=new","--disable-dev-shm-usage","--disable-background-networking"]}
+              session = request('/session',{"capabilities":{"alwaysMatch":{"browserName":"chrome","goog:chromeOptions":opts}}})
+              prefix = '/session/'+session['sessionId']
+              def cmd(action,data):
+                  return request(prefix+'/'+action,data)
+              def js(script):
+                  return cmd('execute/sync',{'script':'return '+script,'args':[]})
+              def clickFull():
+                  element = cmd("element",{"using":"css selector","value":"#expand"})
+                  cmd("element/"+next(iter(element.values()))+"/click",{})
+              def size():
+                  return js("[document.querySelector('iframe').offsetWidth,document.querySelector('iframe').offsetHeight,innerWidth,innerHeight,document.body.scrollWidth,document.body.scrollHeight]")
+              for width, height in [(411,838),(838,411),(320,596),(720,1080)]:
+                  cmd("goog/cdp/execute", {"cmd":"Emulation.setDeviceMetricsOverride","params":{"width":width,"height":height,"deviceScaleFactor":1,"mobile":True}})
+                  cmd("url",{"url":url})
+                  time.sleep(.2)
+                  normal = size()
+                  print("In-app viewport",normal,flush=True)
+                  assert normal[0] >= 200 and normal[1] >= 200 and normal[4] <= width and normal[5] <= height + 1
+                  clickFull()
+                  for i in range(40):
+                      if js("document.fullscreenElement?.id === 'stage'"): break
+                      time.sleep(.05)
+                  assert js("document.fullscreenElement?.id === 'stage'")
+                  time.sleep(.25)
+                  full = size()
+                  print("Fullscreen viewport",full,flush=True)
+                  assert full[:2] == full[2:4]
+                  js("document.exitFullscreen()")
+                  time.sleep(.25)
+                  assert js("!document.fullscreenElement")
+                  assert js("document.querySelectorAll('iframe').length") == 1
+              print("Trailer layout and fullscreen checks passed")
+          finally:
+              driver.terminate()
+              driver.wait(timeout=10)
