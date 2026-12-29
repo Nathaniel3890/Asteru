@@ -7,6 +7,7 @@ import 'package:dartotsu/Core/Services/Model/Media.dart';
 import 'package:dartotsu/Core/Services/Screens/ServiceScreens.dart';
 import 'package:dartotsu/Model/SearchResults.dart';
 import 'package:dartotsu/Screen/Calendar/CalendarState.dart';
+import 'package:dartotsu/Screen/Feed/ScreenWidgetListState.dart';
 import 'package:dartotsu/Screen/MediaList/CatchUp.dart';
 import 'package:dartotsu/Screen/Search/SavedSearch.dart';
 import 'package:dartotsu/Screen/Search/SearchState.dart';
@@ -25,7 +26,49 @@ class _Search extends SearchScreenView {
   }
 }
 
+class _Feed extends ScreenWidgetListState {
+  _Feed(List<Completer<List<Media>?>> replies)
+      : super(
+          loader: () => const Stream<List<ScreenWidget>>.empty(),
+          cacheId: null,
+          reloadOn: null,
+          sectionTypeOf: null,
+          isHiddenFn: null,
+          chips: const [FeedChip('a', 'A'), FeedChip('b', 'B')],
+          onChipFn: (_) {
+            final result = Completer<List<Media>?>();
+            replies.add(result);
+            return result.future;
+          },
+          isVisible: () => true,
+          verticalTail: false,
+        );
+
+  @override
+  bool get mounted => true;
+}
+
 void discoveryTests() {
+  test('switching feed filters A to B to A keeps only the newest A', () async {
+    final replies = <Completer<List<Media>?>>[];
+    final feed = _Feed(replies);
+    addTearDown(feed.onClose);
+    final first = feed.selectChip('a');
+    final second = feed.selectChip('b');
+    final last = feed.selectChip('a');
+    replies[0].complete([Media(shareLink: '', id: 'old')]);
+    replies[1].complete([]);
+    await Future.wait([first, second]);
+    expect(feed.chipLoading.value, isTrue);
+    expect(feed.chipMedia.value, isNull);
+    replies[2].complete([Media(shareLink: '', id: 'new')]);
+    await last;
+    expect(feed.chipMedia.value?.single.id, 'new');
+    await feed.selectChip('a');
+    expect(feed.chipLoading.value, isFalse);
+    expect(feed.chipMedia.value, isNull);
+  });
+
   test('saved searches restore exclusions, sort and list filters on page one', () {
     for (final type in SearchType.values) {
       final q = SearchResults(
@@ -77,13 +120,13 @@ void discoveryTests() {
     state.useTerm('first');
     state.controller.text = 'second';
     state.onTermChanged('second');
-    view.replies.first.complete(SearchResults(results: [Media(id: 'stale')]));
+    view.replies.first.complete(SearchResults(results: [Media(shareLink: '', id: 'stale')]));
     await tester.pump();
     expect(state.items, isEmpty);
     state.useTerm('second');
     await tester.pump(const Duration(milliseconds: 500));
     expect(view.requests.map((q) => q.search), ['first', 'second']);
-    final media = Media(id: 'latest');
+    final media = Media(shareLink: '', id: 'latest');
     view.replies.last.complete(SearchResults(results: [media], hasNextPage: true));
     await tester.pump();
     expect(state.items.single, media);
@@ -93,14 +136,14 @@ void discoveryTests() {
     expect(state.failed.value, isTrue);
     state.retryPage();
     expect(view.requests.last.page, 2);
-    view.replies.last.complete(SearchResults(results: [Media(id: 'next')]));
+    view.replies.last.complete(SearchResults(results: [Media(shareLink: '', id: 'next')]));
     await tester.pump();
     expect(state.items.length, 2);
     expect(state.failed.value, isFalse);
   });
 
   test('catch up ignores future episodes and duplicate custom list entries', () {
-    final a = Media(id: '7', status: 'RELEASING', userStatus: 'CURRENT',
+    final a = Media(shareLink: '', id: '7', status: 'RELEASING', userStatus: 'CURRENT',
         userProgress: 2, anime: Anime(totalEpisodes: 12, nextAiringEpisode: 5));
     expect(catchUpGap(a), 2);
     expect(catchUpItems([a, a]), [a]);
@@ -117,7 +160,7 @@ void discoveryTests() {
   });
 
   test('finished manga use chapter counts and require known progress', () {
-    final book = Media(id: '8', status: 'FINISHED', userStatus: 'REPEATING',
+    final book = Media(shareLink: '', id: '8', status: 'FINISHED', userStatus: 'REPEATING',
         manga: Manga(totalChapters: 85));
     expect(catchUpGap(book), 0);
     book.userProgress = 79;
@@ -140,7 +183,7 @@ void discoveryTests() {
 
   test('a calendar checkmark needs actual progress and a confirmed number', () {
     CalendarEntry entry(int? number, {bool expected = false}) => CalendarEntry(
-      media: Media(id: '3', userProgress: 6), episode: number,
+      media: Media(shareLink: '', id: '3', userProgress: 6), episode: number,
       expected: expected, airingAt: DateTime(2026),
     );
     expect(calendarCompleted(entry(6)), isTrue);

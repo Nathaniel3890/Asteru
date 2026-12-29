@@ -65,7 +65,7 @@ class _CalendarScreenState extends BaseScreen<CalendarScreen>
                     state.upcoming.value = v == -2;
                   },
                   options: [
-                    AppSegment(-2, label: 'Next up'),
+                    const AppSegment(-2, label: 'Next up'),
                     for (var i = 0; i < days.length; i++)
                       AppSegment(
                         i - 1,
@@ -120,13 +120,14 @@ class _CalendarScreenState extends BaseScreen<CalendarScreen>
               child: Watch(() {
                 final loading = state.loading.value;
                 final failed = state.failed.value || (state.listOnly.value && state.listFailed.value);
-                if (state.listOnly.value && state.listLoading.value) return _skeleton();
+                if (state.listOnly.value && state.listLoading.value) return _skeleton(timeFormat);
                 final items = state.selectedEntries;
-                if (loading && state.entries.isEmpty) return _skeleton();
+                if (loading && state.entries.isEmpty) return _skeleton(timeFormat);
                 if (items.isEmpty) {
                   return ScrollConfig(
                     context,
                     child: ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
                       children: [
                         SizedBox(
                           height: 320,
@@ -295,7 +296,7 @@ class _CalendarScreenState extends BaseScreen<CalendarScreen>
     );
   }
 
-  Widget _skeleton() => Skeletonizer(
+  Widget _skeleton(DateFormat timeFormat) => Skeletonizer(
     child: ListView.builder(
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
       itemCount: 6,
@@ -305,6 +306,7 @@ class _CalendarScreenState extends BaseScreen<CalendarScreen>
           episode: 1,
           airingAt: DateTime.now(),
         ),
+        timeFormat,
       ),
     ),
   );

@@ -246,10 +246,11 @@ class SearchState extends ScreenState {
   }
 
   Future<void> openFilters() async {
+    final host = context;
     await prepared;
-    if (!mounted) return;
+    if (!host.mounted) return;
     showSearchFilterSheet(
-      context,
+      host,
       spec: spec,
       current: query.value,
       onApply: (_) => restart(),

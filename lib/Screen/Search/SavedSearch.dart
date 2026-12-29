@@ -76,7 +76,9 @@ class SavedSearch {
         final item = SavedSearch(parts[0] as String, parts[1] as String);
         final query = item.restore();
         if (item.name.trim().isNotEmpty && query.type == type &&
-            searchCriteria(query).length > 1) result.add(item);
+            searchCriteria(query).length > 1) {
+          result.add(item);
+        }
       } catch (_) {
         // A corrupt shortcut must not block other searches.
       }

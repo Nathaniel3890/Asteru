@@ -1220,8 +1220,10 @@ class PlayerState extends ScreenState with WidgetsBindingObserver {
   }
 
   void _preloadNext() {
-    if (_closed || engine.reducedMemory || _preloading || stopAfterEpisode.value ||
-        !hasNext || request.source == null) return;
+    if (_closed || loading.value || engine.reducedMemory || _preloading ||
+        stopAfterEpisode.value || !hasNext || request.source == null) {
+      return;
+    }
     _preloading = true;
     final target = index.value + 1;
     final generation = _generation;

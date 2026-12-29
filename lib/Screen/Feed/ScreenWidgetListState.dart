@@ -311,7 +311,9 @@ class ScreenWidgetListState extends ScreenState {
 
   Future<void> loadTail(String title) async {
     if (tailLoading || tailDone.contains(title) || !isVisible() ||
-        loadMoreFns[title] == null) return;
+        loadMoreFns[title] == null) {
+      return;
+    }
     final initial = mediaByTitle[title];
     tailLoading = true;
     try {
