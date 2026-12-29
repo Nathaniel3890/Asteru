@@ -16,6 +16,15 @@ The starting point is [Dartotsu v1.2.2](https://github.com/aayush2622/Dartotsu/t
 | Tracking and discovery | [Account sync](lib/Screen/Settings/Sync/Data/SyncController.dart), [search filters](lib/Screen/Search/Components/SearchFilterSheet.dart), [profile statistics](lib/Screen/Social/Components/ProfileStatsTab.dart), [custom lists](lib/Api/Services/Anilist/Screens/Settings.dart), [list-based recommendations](lib/Api/Services/Anilist/Queries/GetHomePageData.dart) and a [rolling seven-day schedule](lib/Screen/Calendar/CalendarState.dart) already exist. Support varies by service. | A persistent **My list only** filter narrows the calendar. The [progress mirror](lib/Api/Services/Anilist/ProgressMirror.dart) sends in-app AniList progress and completions to the exact MAL ID when both accounts are connected. |
 | Appearance | [Appearance](lib/Screen/Settings/Categories/AppearanceSettings.dart) includes AMOLED black, accent colors, high refresh rate and card customization. AniList has editable home sections. | Added a flat tab bar option. No forced refresh rate or color override. |
 
+## Episode buffering and Apple Music checks
+
+[Automated tests](test/asteru/buffer_catalog.dart) cover cache decisions and catalog matching using simulated player properties and song metadata. Use a device for these checks.
+
+- On an unmetered network with at least 4 GiB free, play a remote episode with a known length. After playback starts, check how far the buffered portion advances. A fast source can reach the end while you watch. Compare with **Buffer the full episode** switched off.
+- With the default setting, switch to a metered network during playback. Standard buffering should resume without restarting the episode. Asteru checks every few seconds. Already buffered data can stay available until the stream closes.
+- Extended buffering uses the player's existing memory budget and temporary app storage. Asteru backs off on Android memory pressure, sustained frame drops, less than 2 GiB free or around 2 GiB written. The size limit is approximate. Custom mpv cache settings take priority.
+- Try a theme with Japanese credits and one with English credits. Confirm the first search uses the displayed spelling, then check a recording listed under another title. A Japanese catalog ID must resolve in the US before Asteru opens the corresponding song. Uncertain results should stay in the picker.
+
 ## Discovery and playback checks
 
 These checks cover the changes in 0.3.16. The [automated tests](test/asteru/discovery.dart) cover the data and request handling. Use a device for the interactions below.

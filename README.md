@@ -4,7 +4,7 @@
   <p><strong>Keep up with the anime you watch and the manga you read.</strong><br>
   An Android app for AniList and MyAnimeList, built on Dartotsu.</p>
   <p>
-    <a href="https://github.com/Nathaniel3890/Asteru/releases/download/v0.3.16/Asteru-0.3.16-arm64.apk"><img alt="Download Asteru 0.3.16 for Android ARM64" src="https://img.shields.io/badge/Download_APK-0.3.16-70E1CF?style=for-the-badge&amp;logo=android&amp;logoColor=70E1CF&amp;labelColor=161B26"></a>
+    <a href="https://github.com/Nathaniel3890/Asteru/releases/download/v0.3.17/Asteru-0.3.17-arm64.apk"><img alt="Download Asteru 0.3.17 for Android ARM64" src="https://img.shields.io/badge/Download_APK-0.3.17-70E1CF?style=for-the-badge&amp;logo=android&amp;logoColor=70E1CF&amp;labelColor=161B26"></a>
   </p>
   <p>
     <a href="https://github.com/Nathaniel3890/Asteru/releases/latest">Release notes &amp; checksum</a> ·
@@ -39,11 +39,11 @@
   </tr>
 </table>
 
-**Heard a song you like?** Open **Info → Themes** to play an opening or ending. Tap the music note to look it up on Apple Music, Spotify or YouTube. Matches vary by region and catalog.
+**Heard a song you like?** Open **Info → Themes** to play an opening or ending. Tap the music note to look it up on Apple Music, Spotify or YouTube. Apple Music tries alternate Japanese and English or romanized credits when the first name misses. Matches vary by region and catalog.
 
 ## Install
 
-1. Download the [Android ARM64 APK](https://github.com/Nathaniel3890/Asteru/releases/download/v0.3.16/Asteru-0.3.16-arm64.apk) from GitHub Releases.
+1. Download the [Android ARM64 APK](https://github.com/Nathaniel3890/Asteru/releases/download/v0.3.17/Asteru-0.3.17-arm64.apk) from GitHub Releases.
 2. Open the file and choose **Install**. If you have Asteru 0.3.0 or newer, choose **Update** to keep the same installation, accounts and settings.
 3. Sign in to your preferred tracker. For future updates, open **Settings → About → Check now**.
 
@@ -90,6 +90,7 @@ The stable app installs alongside the preview. In the preview, use **Settings �
 <summary><strong>Playback and troubleshooting</strong></summary>
 
 - Choose a video in **All trailers** for embedded YouTube playback. Back leaves fullscreen first. If the uploader blocks embedding, the external arrow follows your Android link preferences.
+- **Settings → Watch & read → Anime → Engine → Buffer the full episode** lets compatible streams load ahead on temporary storage. It defaults to unmetered connections. Select **Any network** to include mobile data or **Off** for standard buffering. Closing the stream releases the temporary file.
 - For dropped frames, try **MID-END → Asteru • Adaptive** in the optional Anime4K shader pack. For missing sound, check the audio track. If playback ends early, try another server for the same episode.
 - To [report a bug](https://github.com/Nathaniel3890/Asteru/issues/new), include your Asteru version, device and steps to reproduce it. For playback problems, add the extension, server, episode and timestamp.
 - After a crash, open **Settings → About → Share crash report**. Review the report before sharing. It can include earlier exits retained by Android. Keep private links, tokens and account information out of public issues.
