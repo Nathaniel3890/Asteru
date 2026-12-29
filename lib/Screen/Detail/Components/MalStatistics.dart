@@ -5,29 +5,99 @@ import '../../../Api/Services/MyAnimeList/Auth.dart';
 import '../../../Api/Services/MyAnimeList/Data/TitleStats.dart';
 import '../../../Core/Offline/OfflineGate.dart';
 
-Future<void> showMalStatistics(BuildContext context, {
-  required String path, required String title, required bool anime,
-}) => showModalBottomSheet<void>(
-  context: context,
-  isScrollControlled: true,
-  useSafeArea: true,
-  showDragHandle: true,
-  backgroundColor: Theme.of(context).colorScheme.surface.withAlpha(255),
-  builder: (context) => MalStatisticsSheet(
-    title: title,
-    load: (refresh) async {
-      if (OfflineGate.on) throw StateError('Offline');
-      final result = await malAuth.tenrai.get(path,
-        cache: refresh ? Duration.zero : const Duration(minutes: 10));
-      return MalTitleStats.parse(result, anime: anime);
-    },
-  ),
-);
+class MalStatisticsButton extends StatefulWidget {
+  final String path;
+  final String title;
+  final bool anime;
+  final double? initialScore;
+
+  const MalStatisticsButton({
+    super.key,
+    required this.path,
+    required this.title,
+    required this.anime,
+    required this.initialScore,
+  });
+
+  @override
+  State<MalStatisticsButton> createState() => _MalStatisticsButtonState();
+}
+
+class _MalStatisticsButtonState extends State<MalStatisticsButton> {
+  double? _fetched;
+  DateTime? _updated;
+  int _request = 0;
+
+  double? get _score => _updated == null ? widget.initialScore : _fetched;
+
+  // Reuse MAL detail data. For AniList, request only the linked title's
+  // mean when the sheet opens, without delaying the charts or the Info tab.
+  Future<double?> _loadScore(bool refresh) async {
+    if (!refresh && (_updated == null
+        ? widget.initialScore != null
+        : DateTime.now().difference(_updated!) < const Duration(minutes: 10))) {
+      return _score;
+    }
+    if (OfflineGate.on) throw StateError('Offline');
+    final request = ++_request;
+    final value = await fetchMalScore(widget.path, (path) =>
+        malAuth.client.get(path, query: const {'fields': 'mean'})
+            .timeout(const Duration(seconds: 8)));
+    if (mounted && request == _request) {
+      setState(() {
+        _fetched = value;
+        _updated = DateTime.now();
+      });
+    }
+    return value;
+  }
+
+  void _open() {
+    final path = widget.path;
+    final title = widget.title;
+    final anime = widget.anime;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      backgroundColor: Theme.of(context).colorScheme.surface.withAlpha(255),
+      builder: (context) => MalStatisticsSheet(
+        title: title,
+        loadScore: _loadScore,
+        load: (refresh) async {
+          if (OfflineGate.on) throw StateError('Offline');
+          final result = await malAuth.tenrai.get(path,
+            cache: refresh ? Duration.zero : const Duration(minutes: 10));
+          return MalTitleStats.parse(result, anime: anime);
+        },
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final score = _score;
+    return TextButton.icon(
+      onPressed: _open,
+      icon: const Icon(Icons.bar_chart_rounded, size: 20),
+      label: Text(score == null
+          ? 'MAL statistics'
+          : 'MAL statistics · ${score.toStringAsFixed(2)}/10'),
+    );
+  }
+}
 
 class MalStatisticsSheet extends StatefulWidget {
   final String title;
   final Future<MalTitleStats> Function(bool refresh) load;
-  const MalStatisticsSheet({super.key, required this.title, required this.load});
+  final Future<double?> Function(bool refresh) loadScore;
+  const MalStatisticsSheet({
+    super.key,
+    required this.title,
+    required this.load,
+    required this.loadScore,
+  });
 
   @override
   State<MalStatisticsSheet> createState() => _MalStatisticsSheetState();
@@ -35,11 +105,13 @@ class MalStatisticsSheet extends StatefulWidget {
 
 class _MalStatisticsSheetState extends State<MalStatisticsSheet> {
   late Future<MalTitleStats> _result = widget.load(false);
+  late Future<double?> _score = widget.loadScore(false);
 
   void _reload() {
     final next = widget.load(true);
     setState(() {
       _result = next;
+      _score = widget.loadScore(true);
     });
   }
 
@@ -67,6 +139,28 @@ class _MalStatisticsSheetState extends State<MalStatisticsSheet> {
                 IconButton(tooltip: 'Close', onPressed: () => Navigator.pop(context),
                   icon: const Icon(Icons.close_rounded)),
               ]),
+              const SizedBox(height: 8),
+              FutureBuilder<double?>(
+                future: _score,
+                builder: (context, rating) {
+                  final score = rating.data;
+                  final label = score != null
+                      ? 'MAL score · ${score.toStringAsFixed(2)}/10'
+                      : rating.hasError
+                          ? 'MAL score unavailable'
+                          : rating.connectionState == ConnectionState.done
+                              ? 'Not yet rated on MAL'
+                              : 'Loading MAL score…';
+                  final ink = theme.colorScheme.primary;
+                  return Row(children: [
+                    Icon(Icons.star_rounded, color: ink, size: 24),
+                    const SizedBox(width: 6),
+                    Expanded(child: Text(label,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        color: ink, fontWeight: FontWeight.w800))),
+                  ]);
+                },
+              ),
               const SizedBox(height: 8),
               if (waiting) const LinearProgressIndicator(),
               if (snapshot.hasError)

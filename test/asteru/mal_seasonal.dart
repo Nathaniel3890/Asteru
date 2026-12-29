@@ -26,11 +26,61 @@ void malSeasonalTests() {
     expect(malStatsPath('mal', anime), '/anime/7/statistics');
     expect(malStatsPath('mal', manga), '/manga/7/statistics');
     expect(malExtras[anime]?.mean, 8.47);
+    expect(knownMalScore('mal', anime), 8.47);
+    expect(knownMalScore('anilist', anime), isNull);
     final other = mapAnilistMedia({'id': 333, 'type': 'MANGA'});
     expect(malStatsPath('anilist', other), isNull);
     mapAnilistDetail(other, {'idMal': 555});
     expect(malStatsPath('anilist', other), '/manga/555/statistics');
     expect(malStatsPath('kitsu', other), isNull);
+  });
+
+  test('MAL title scores use the exact anime or manga ID and published mean', () async {
+    for (final kind in ['anime', 'manga']) {
+      final score = await fetchMalScore('/$kind/55/statistics', (path) async {
+        expect(path, '/$kind/55');
+        return {'id': 55, 'mean': 8.47, 'my_list_status': {'score': 6}};
+      });
+      expect(score, 8.47);
+    }
+    expect(await fetchMalScore('/manga/4/statistics', (_) async =>
+        {'id': 4, 'mean': null, 'score': 8}), isNull);
+    await expectLater(fetchMalScore('/anime/4/statistics', (_) async =>
+        {'id': 5, 'mean': 7.77}), throwsFormatException);
+    for (final value in [0, -1, 11, 'NaN', null]) {
+      expect(malTitleScore(value), isNull);
+    }
+    expect(malTitleScore(10), 10.0);
+  });
+
+  testWidgets('MAL button displays the known score without opening charts', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: Scaffold(body:
+      MalStatisticsButton(path: '/anime/55/statistics', title: 'Example anime',
+          anime: true, initialScore: 8.4))));
+    expect(find.text('MAL statistics · 8.40/10'), findsOneWidget);
+  });
+
+  testWidgets('a failed MAL score lookup leaves charts usable and can be retried',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: MalStatisticsSheet(
+      title: 'Example anime',
+      loadScore: (refresh) async {
+        if (!refresh) throw StateError('Network error');
+        return 9.02;
+      },
+      load: (_) async => MalTitleStats.parse({'data': {
+        'watching': 15, 'scores': [{'score': 7, 'votes': 100}],
+      }}, anime: true),
+    ))));
+    await tester.pumpAndSettle();
+    expect(find.text('MAL score unavailable'), findsOneWidget);
+    expect(find.text('Watching'), findsOneWidget);
+    expect(find.text('100 votes'), findsOneWidget);
+    await tester.tap(find.byTooltip('Refresh'));
+    await tester.pumpAndSettle();
+    expect(find.text('MAL score · 9.02/10'), findsOneWidget);
+    expect(find.text('MAL score · 7.00/10'), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   test('member count is separate from actual votes and invalid bins are ignored', () {
@@ -58,6 +108,7 @@ void malSeasonalTests() {
     final calls = <bool>[];
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: MalStatisticsSheet(
       title: 'Example manga',
+      loadScore: (refresh) async => refresh ? null : 8.47,
       load: (refresh) async {
         calls.add(refresh);
         return MalTitleStats.parse({'data': {
@@ -71,6 +122,7 @@ void malSeasonalTests() {
       },
     ))));
     await tester.pumpAndSettle();
+    expect(find.text('MAL score · 8.47/10'), findsOneWidget);
     expect(find.text('Reading'), findsOneWidget);
     expect(find.text('Watching'), findsNothing);
     expect(find.text('Plan to read'), findsOneWidget);
@@ -82,6 +134,8 @@ void malSeasonalTests() {
     await tester.pumpAndSettle();
     expect(calls, [false, true]);
     expect(find.text('No scores yet.'), findsOneWidget);
+    expect(find.text('Not yet rated on MAL'), findsOneWidget);
+    expect(find.text('MAL score · 8.47/10'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

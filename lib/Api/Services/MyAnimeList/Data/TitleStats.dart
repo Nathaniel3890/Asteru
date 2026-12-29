@@ -18,6 +18,30 @@ String? malStatsPath(String service, Media media) {
   return '/${media.isAnime ? 'anime' : 'manga'}/$id/statistics';
 }
 
+// Only use the published MAL title mean. Vote bins, list scores and
+// AniList's mean are different measurements.
+double? malTitleScore(Object? raw) {
+  final value = raw is num ? raw.toDouble() : double.tryParse('$raw');
+  return value != null && value >= 1 && value <= 10 ? value : null;
+}
+
+double? knownMalScore(String service, Media media) =>
+    service == 'mal' ? malTitleScore(malExtras[media]?.mean) : null;
+
+Future<double?> fetchMalScore(
+  String statsPath,
+  Future<Map<String, dynamic>> Function(String path) getTitle,
+) async {
+  final match = RegExp(r'^(/(?:anime|manga)/([1-9][0-9]*))/statistics$')
+      .firstMatch(statsPath);
+  if (match == null) throw const FormatException('Invalid MAL statistics path');
+  final title = await getTitle(match[1]!);
+  if ('${title['id']}' != match[2]) {
+    throw const FormatException('Unexpected MAL title');
+  }
+  return malTitleScore(title['mean']);
+}
+
 class MalTitleStats {
   final int? total;
   final Map<String, int> statuses;

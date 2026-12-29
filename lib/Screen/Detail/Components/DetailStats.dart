@@ -90,11 +90,12 @@ class DetailStats extends StatelessWidget {
             if (malPath != null) ...[
               if (items.isNotEmpty || airing != null || forecast != null)
                 const SizedBox(height: 8),
-              TextButton.icon(
-                onPressed: () => showMalStatistics(context, path: malPath,
-                    title: m.mainName, anime: m.isAnime),
-                icon: const Icon(Icons.bar_chart_rounded, size: 20),
-                label: const Text('MAL statistics'),
+              MalStatisticsButton(
+                key: ValueKey(malPath),
+                path: malPath,
+                title: m.mainName,
+                anime: m.isAnime,
+                initialScore: knownMalScore(host.service.id, m),
               ),
             ],
           ],
