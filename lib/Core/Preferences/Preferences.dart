@@ -320,6 +320,11 @@ class PrefName {
 
   static const lastBackupAt = Pref('lastBackupAt', '', PrefLocation.COMMON);
 
+  static const extensionUpdateAlerts = Pref(
+    'asteruExtensionUpdateAlerts',
+    true,
+    PrefLocation.COMMON,
+  );
   static const loadExtensionIcon = Pref(
     'loadExtensionIcon',
     true,

@@ -25,7 +25,8 @@ import '../../Widgets/Components/ScreenState.dart';
 import 'ExtensionBrowserState.dart';
 
 class ExtensionScreen extends StatefulWidget {
-  const ExtensionScreen({super.key});
+  final ItemType initialType;
+  const ExtensionScreen({super.key, this.initialType = ItemType.anime});
 
   @override
   State<ExtensionScreen> createState() => ExtensionScreenState();
@@ -36,7 +37,7 @@ class ExtensionScreenState extends BaseScreen<ExtensionScreen>
         TickerProviderStateMixin,
         ScreenStateHost<ExtensionScreen, ExtensionBrowserState> {
   @override
-  ExtensionBrowserState buildState() => ExtensionBrowserState();
+  ExtensionBrowserState buildState() => ExtensionBrowserState(widget.initialType);
 
   ExtensionManager get manager => state.manager;
 

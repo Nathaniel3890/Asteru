@@ -34,6 +34,18 @@ bool matchesSourceFilter(Source source, String term, Set<String> languages) =>
     (source.name?.toLowerCase().contains(term) ?? false) &&
     (languages.isEmpty || languages.contains(source.lang?.toLowerCase()));
 
+/// Keep the launch prompt and the Installed tab in sync, including its
+/// language selection. A source can appear more than once in a repository.
+List<Source> extensionUpdates(Iterable<Source> installed, Set<String> languages) {
+  final seen = <String?>{};
+  return [
+    for (final s in installed)
+      if (!s.isPlaceholder && seen.add(s.id) && s.hasUpdate == true &&
+          (languages.isEmpty || languages.contains(s.lang?.toLowerCase())))
+        s,
+  ];
+}
+
 class ExtensionListState extends ScreenState {
   final ItemType itemType;
   final bool isInstalled;
@@ -116,15 +128,9 @@ class ExtensionListState extends ScreenState {
     }
   }
 
-  static bool hasUpdate(Source source) => source.hasUpdate ?? false;
-
-  List<Source> updatable() => [
-    for (final s in applySavedOrder(dedupeById(bridgeState.installed.value)))
-      if (hasUpdate(s) &&
-          (selectedLanguages.isEmpty ||
-              selectedLanguages.contains(s.lang?.toLowerCase())))
-        s,
-  ];
+  List<Source> updatable() => applySavedOrder(
+    extensionUpdates(bridgeState.installed.value, selectedLanguages),
+  );
 
   Future<void> updateAll() async {
     if (updatingAll.value) return;

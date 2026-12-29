@@ -1,3 +1,4 @@
+import 'extension_alerts.dart';
 import 'back_navigation.dart';
 import 'mal_seasonal.dart';
 import 'seasonal.dart';
@@ -56,6 +57,7 @@ class _AmbiguousTrack extends ThemeTrack {
 }
 
 void main() {
+  group("Extension alerts", extensionAlertTests);
   group("Back navigation", backNavigationTests);
   group("MyAnimeList seasons", malSeasonalTests);
   group("Seasons and discussions", seasonalTests);

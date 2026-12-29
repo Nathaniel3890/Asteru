@@ -38,6 +38,13 @@ List<Setting> extensionSettings(BuildContext context) {
     ],
     Setting.header(getString.sectionOptions),
     Setting.switchType(
+      name: 'Extension update alerts',
+      description: 'Check installed extensions on launch and show available updates.',
+      icon: Icons.notifications_active_outlined,
+      isChecked: PrefName.extensionUpdateAlerts.rx.value,
+      onSwitchChange: (v) => PrefName.extensionUpdateAlerts.rx.value = v,
+    ),
+    Setting.switchType(
       name: getString.loadExtensionsIcon,
       description: getString.loadExtensionsIconDesc,
       icon: Icons.image_outlined,

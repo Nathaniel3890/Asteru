@@ -39,6 +39,12 @@ jobs:
       - name: Check modified Dart code
         run: |
           flutter analyze --no-fatal-infos --no-fatal-warnings --no-pub \
+            test/asteru/extension_alerts.dart \
+            lib/Screen/Extension/ExtensionUpdateAlert.dart \
+            lib/Screen/Extension/ExtensionScreen.dart \
+            lib/Screen/Extension/ExtensionBrowserState.dart \
+            lib/Screen/Extension/ExtensionListState.dart \
+            lib/Screen/Settings/Categories/ExtensionSettings.dart \
             test/asteru/back_navigation.dart \
             lib/Screen/Feed/RootBackGuard.dart \
             lib/Screen/MainState.dart \

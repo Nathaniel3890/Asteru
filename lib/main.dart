@@ -4,6 +4,7 @@ import 'Screen/Detail/Watch/Data/Providers/AniZip.dart';
 import 'Screen/Detail/Watch/Data/EpisodeMetaService.dart';
 import 'Core/Services/Api/IdMapper.dart';
 import 'Screen/Together/TogetherLink.dart';
+import 'Screen/Extension/ExtensionUpdateAlert.dart';
 
 import 'dart:async';
 import 'dart:io';
@@ -264,7 +265,8 @@ Future<void> _postInit(List<String> args) async {
   find<ActivityAlerts>().start();
   find<CommentAlerts>().start();
   find<SourceAlerts>().start();
-  unawaited(find<AppUpdater>().checkForUpdate());
+  final appCheck = find<AppUpdater>().checkForUpdate();
+  unawaited(checkExtensionUpdates(appCheck));
   find<SyncController>().startAuto();
   find<DiscordPresenceController>().start();
   find<TrayController>().start();

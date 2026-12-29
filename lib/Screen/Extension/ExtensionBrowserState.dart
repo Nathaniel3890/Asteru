@@ -19,18 +19,26 @@ import 'ExtensionListState.dart';
 class ExtensionBrowserState extends ScreenState {
   static const tabOrder = [ItemType.anime, ItemType.manga, ItemType.novel];
 
+  // Each category has two adjacent tabs, Installed followed by Available.
+  static int installedIndex(ItemType type) => tabOrder.indexOf(type) * 2;
+
+  final int _start;
+  ExtensionBrowserState([ItemType initialType = ItemType.anime])
+      : _start = installedIndex(initialType);
+
   final manager = find<ExtensionManager>();
 
   late final TabController tabs = TabController(
     length: ItemType.values.length * 2,
+    initialIndex: _start,
     vsync: vsync,
     animationDuration: animDuration(300),
   );
 
   final searchQuery = ''.live;
   final textController = TextEditingController();
-  final currentIndex = 0.live;
-  final tabPosition = 0.0.live;
+  late final currentIndex = _start.live;
+  late final tabPosition = _start.toDouble().live;
   final focusedTabIndex = Live<int?>(null);
   final appBarLaneKey = GlobalKey<DpadRegionState>();
   final tabsLaneKey = GlobalKey<DpadRegionState>();
