@@ -44,10 +44,8 @@ class _MalStatisticsButtonState extends State<MalStatisticsButton> {
         malAuth.client.get(path, query: const {'fields': 'mean'})
             .timeout(const Duration(seconds: 8)));
     if (mounted && request == _request) {
-      setState(() {
-        _fetched = value;
-        _updated = DateTime.now();
-      });
+      _fetched = value;
+      _updated = DateTime.now();
     }
     return value;
   }
@@ -77,13 +75,10 @@ class _MalStatisticsButtonState extends State<MalStatisticsButton> {
 
   @override
   Widget build(BuildContext context) {
-    final score = _score;
     return TextButton.icon(
       onPressed: _open,
       icon: const Icon(Icons.bar_chart_rounded, size: 20),
-      label: Text(score == null
-          ? 'MAL statistics'
-          : 'MAL statistics · ${score.toStringAsFixed(2)}/10'),
+      label: const Text('MAL statistics'),
     );
   }
 }
@@ -144,21 +139,45 @@ class _MalStatisticsSheetState extends State<MalStatisticsSheet> {
                 future: _score,
                 builder: (context, rating) {
                   final score = rating.data;
-                  final label = score != null
-                      ? 'MAL score · ${score.toStringAsFixed(2)}/10'
-                      : rating.hasError
+                  if (score == null) {
+                    return Text(
+                      rating.hasError
                           ? 'MAL score unavailable'
                           : rating.connectionState == ConnectionState.done
                               ? 'Not yet rated on MAL'
-                              : 'Loading MAL score…';
+                              : 'Loading MAL score…',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    );
+                  }
+                  final value = score.toStringAsFixed(2);
                   final ink = theme.colorScheme.primary;
-                  return Row(children: [
-                    Icon(Icons.star_rounded, color: ink, size: 24),
-                    const SizedBox(width: 6),
-                    Expanded(child: Text(label,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        color: ink, fontWeight: FontWeight.w800))),
-                  ]);
+                  return Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Semantics(
+                      container: true,
+                      label: 'MyAnimeList score, $value out of 10',
+                      excludeSemantics: true,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: ink.withValues(alpha: .10),
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            Icon(Icons.star_rounded, color: ink, size: 26),
+                            const SizedBox(width: 7),
+                            Text(value, style: theme.textTheme.headlineSmall?.copyWith(
+                              fontSize: 26, fontWeight: FontWeight.w800,
+                              height: 1.2, letterSpacing: -.6, color: ink,
+                            )),
+                          ]),
+                        ),
+                      ),
+                    ),
+                  );
                 },
               ),
               const SizedBox(height: 8),

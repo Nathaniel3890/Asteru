@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Asteru · Trailer</title>
+<style>
+  * { box-sizing:border-box }
+  html, body { margin:0; height:100%; background:#09090b; color:#f5f5f7;
+    font:16px system-ui,sans-serif; color-scheme:dark }
+  body { display:flex; flex-direction:column }
+  header, footer, a, button { display:flex; align-items:center }
+  header { padding:6px 10px; gap:10px; background:#121215 }
+  h1 { flex:1; font-size:16px; margin:0; overflow:hidden;
+    text-overflow:ellipsis; white-space:nowrap }
+  a, button { border:0; background:none; color:inherit; cursor:pointer;
+    text-decoration:none; justify-content:center; gap:6px; min-width:44px;
+    min-height:44px; font:600 14px system-ui; border-radius:22px }
+  a:active,button:active { background:#303037 }
+  svg { height:22px; width:22px; fill:none; stroke:currentColor;
+    stroke-width:2; stroke-linecap:round; stroke-linejoin:round }
+  main { display:flex; flex:1; flex-direction:column; justify-content:center;
+    min-height:200px; max-width:100%; width:100%; margin:auto }
+  #stage { background:black; min-height:200px; width:100%; aspect-ratio:16/9;
+    max-height:100%; margin:auto }
+  #stage:fullscreen { height:100%; width:100%; margin:0; aspect-ratio:auto }
+  iframe { border:0; width:100%; height:100%; display:block }
+  footer { gap:12px; justify-content:center; padding:8px 14px; flex-wrap:wrap }
+  #notice { display:none; margin:0 16px; color:#dbdbe3; text-align:center;
+    font-size:14px; line-height:1.5 }
+  #notice:not(:empty) { display:block; padding:10px 0 }
+  .action { background:#242429; padding:0 16px }
+  @media (max-height:440px) {
+    header { padding-block:0 }
+    footer { padding:2px }
+    main { height:calc(100% - 92px) }
+    #stage { height:100% }
+  }
+</style>
+</head>
+<body>
+<header>
+  <a href="/close" aria-label="Back to Asteru">
+    <svg viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
+  </a>
+  <h1>__TITLE__</h1>
+  <button id="expand" aria-label="Fullscreen">
+    <svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg>
+  </button>
+</header>
+<main>
+  <div id="stage">
+    <iframe id="player" title="YouTube trailer" allowfullscreen
+      allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
+      referrerpolicy="strict-origin-when-cross-origin"
+      src="https://www.youtube.com/embed/__VIDEO_ID__?playsinline=1&amp;controls=1&amp;fs=1&amp;autoplay=1&amp;enablejsapi=1&amp;origin=__ORIGIN__"></iframe>
+  </div>
+</main>
+<p id="notice" role="status"></p>
+<footer>
+  <a href="/retry" class="action">Reload</a>
+  <a href="https://www.youtube.com/watch?v=__VIDEO_ID__" class="action">YouTube
+    <svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9m-2-8H5v14h14v-4"/></svg>
+  </a>
+</footer>
+<script>
+  const notice = document.getElementById('notice');
+  const stage = document.getElementById('stage');
+  document.getElementById('expand').onclick = async () => {
+    try { await stage.requestFullscreen(); }
+    catch (_) { notice.textContent = 'Use the fullscreen control inside the video.'; }
+  };
+  let player;
+  window.pauseTrailer = () => {
+    if (player && player.pauseVideo) player.pauseVideo();
+  };
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) window.pauseTrailer();
+  });
+  window.onYouTubeIframeAPIReady = () => {
+    player = new YT.Player('player', { events: {
+      onReady: e => { if (document.hidden) e.target.pauseVideo(); },
+      onAutoplayBlocked: () => { notice.textContent = 'Tap Play inside the video to start.'; },
+      onStateChange: e => {
+        if (e.data === 1) {
+          notice.textContent = '';
+          if (document.hidden) e.target.pauseVideo();
+        }
+      },
+      onError: e => {
+        if (e.data === 101 || e.data === 150) {
+          notice.textContent = 'The uploader disabled embedded playback. You can try this trailer on YouTube.';
+        } else if (e.data === 100) {
+          notice.textContent = 'This video is private or unavailable. Try another trailer.';
+        } else {
+          notice.textContent = 'YouTube player error ' + e.data + '. Try reloading the trailer.';
+        }
+      }
+    }});
+  };
+</script>
+<script async src="https://www.youtube.com/iframe_api"></script>
+</body>
+</html>

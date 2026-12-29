@@ -53,11 +53,12 @@ void malSeasonalTests() {
     expect(malTitleScore(10), 10.0);
   });
 
-  testWidgets('MAL button displays the known score without opening charts', (tester) async {
+  testWidgets('MAL button only shows its label even when a score is known', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: Scaffold(body:
       MalStatisticsButton(path: '/anime/55/statistics', title: 'Example anime',
           anime: true, initialScore: 8.4))));
-    expect(find.text('MAL statistics · 8.40/10'), findsOneWidget);
+    expect(find.text('MAL statistics'), findsOneWidget);
+    expect(find.textContaining('8.40'), findsNothing);
   });
 
   testWidgets('a failed MAL score lookup leaves charts usable and can be retried',
@@ -78,8 +79,9 @@ void malSeasonalTests() {
     expect(find.text('100 votes'), findsOneWidget);
     await tester.tap(find.byTooltip('Refresh'));
     await tester.pumpAndSettle();
-    expect(find.text('MAL score · 9.02/10'), findsOneWidget);
-    expect(find.text('MAL score · 7.00/10'), findsNothing);
+    expect(find.text('9.02'), findsOneWidget);
+    expect(find.textContaining('/10'), findsNothing);
+    expect(find.text('7.00'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -122,7 +124,13 @@ void malSeasonalTests() {
       },
     ))));
     await tester.pumpAndSettle();
-    expect(find.text('MAL score · 8.47/10'), findsOneWidget);
+    final number = find.text('8.47');
+    expect(number, findsOneWidget);
+    final style = tester.widget<Text>(number).style!;
+    expect(style.fontSize, greaterThanOrEqualTo(24));
+    expect(style.fontWeight, FontWeight.w800);
+    expect(find.textContaining('/10'), findsNothing);
+    expect(find.bySemanticsLabel('MyAnimeList score, 8.47 out of 10'), findsOneWidget);
     expect(find.text('Reading'), findsOneWidget);
     expect(find.text('Watching'), findsNothing);
     expect(find.text('Plan to read'), findsOneWidget);
@@ -135,7 +143,7 @@ void malSeasonalTests() {
     expect(calls, [false, true]);
     expect(find.text('No scores yet.'), findsOneWidget);
     expect(find.text('Not yet rated on MAL'), findsOneWidget);
-    expect(find.text('MAL score · 8.47/10'), findsNothing);
+    expect(find.text('8.47'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

@@ -41,6 +41,7 @@ class MainActivity : FlutterActivity() {
         registerAuth(messenger)
         registerOrientation(messenger)
         registerLinks(messenger)
+        TrailerActivity.register(this, messenger)
         io.flutter.plugin.common.MethodChannel(messenger, "asteru/updates").setMethodCallHandler { call, result ->
             if (call.method != "install") {
                 result.notImplemented()

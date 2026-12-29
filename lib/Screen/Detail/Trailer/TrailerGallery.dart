@@ -5,6 +5,7 @@ import '../../../Core/Services/Model/Media.dart';
 import '../../../Widgets/Components/CachedNetworkImage.dart';
 import 'TrailerCatalog.dart';
 import 'TrailerSection.dart';
+import 'TrailerState.dart' show AndroidTrailer;
 
 class TrailerGallery extends StatefulWidget {
   final MediaService service;
@@ -22,6 +23,17 @@ class TrailerGallery extends StatefulWidget {
 class _TrailerGalleryState extends State<TrailerGallery> {
   late Future<List<Promo>> _items = TrailerCatalog.load(widget.service, widget.media);
   String? selected;
+
+  String _title(Promo clip) => '${widget.media.mainName} · ${clip.title}';
+
+  Future<void> _select(Promo clip) async {
+    setState(() => selected = clip.id);
+    if (AndroidTrailer.supported && await AndroidTrailer.open(clip.id, _title(clip))) {
+      return;
+    }
+    if (!mounted) return;
+    await Scrollable.ensureVisible(context, duration: const Duration(milliseconds: 180));
+  }
 
   void refresh() => setState(() {
     selected = null;
@@ -42,7 +54,7 @@ class _TrailerGalleryState extends State<TrailerGallery> {
       final active = items.where((e) => e.id == selected).firstOrNull ?? items.firstOrNull;
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (active != null) ...[
-          TrailerSection(key: ValueKey(active.id), url: active.url),
+          TrailerSection(key: ValueKey(active.id), url: active.url, title: _title(active)),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
             child: Text(active.title, maxLines: 2, overflow: TextOverflow.ellipsis,
@@ -82,10 +94,7 @@ class _TrailerGalleryState extends State<TrailerGallery> {
                 if (clip.source.isNotEmpty) clip.source,
               ].join(' · ')),
               trailing: Icon(clip == active ? Icons.play_circle_fill : Icons.play_circle_outline),
-              onTap: () {
-                setState(() => selected = clip.id);
-                Scrollable.ensureVisible(context, duration: const Duration(milliseconds: 180));
-              },
+              onTap: () => _select(clip),
             ),
       ]);
     },

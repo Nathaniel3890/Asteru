@@ -16,7 +16,9 @@ import 'TrailerState.dart';
 class TrailerSection extends StatefulWidget {
   final String url;
 
-  const TrailerSection({super.key, required this.url});
+  final String title;
+
+  const TrailerSection({super.key, required this.url, this.title = 'Trailer'});
 
   static bool supports(String? url) => url != null && youtubeId(url) != null;
 
@@ -51,9 +53,11 @@ class _TrailerSectionState extends State<TrailerSection>
               children: [
                 if (state.qualities.length > 1) _qualityMenu(),
                 IconButton(
-                  tooltip: getString.openInBrowser,
+                  tooltip: AndroidTrailer.supported
+                      ? 'Open in your YouTube app'
+                      : getString.openInBrowser,
                   visualDensity: VisualDensity.compact,
-                  onPressed: state.openBrowser,
+                  onPressed: _external,
                   icon: const Icon(Icons.open_in_new_rounded, size: 20),
                 ),
               ],
@@ -154,8 +158,34 @@ class _TrailerSectionState extends State<TrailerSection>
     ),
   );
 
+  Future<void> _external() async {
+    if (!AndroidTrailer.supported) {
+      await state.openBrowser();
+      return;
+    }
+    final opened = await AndroidTrailer.open(state.videoId, widget.title, external: true);
+    if (!opened && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Couldn’t open the YouTube link.'),
+      ));
+    }
+  }
+
+  Future<void> _play() async {
+    if (!AndroidTrailer.supported) {
+      await state.start();
+      return;
+    }
+    final opened = await AndroidTrailer.open(state.videoId, widget.title);
+    if (!opened && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Couldn’t open the in-app player. Tap Play to retry.'),
+      ));
+    }
+  }
+
   Widget _preview(BuildContext context) => Clickable(
-    onTap: state.start,
+    onTap: _play,
     child: Stack(
       fit: StackFit.expand,
       children: [

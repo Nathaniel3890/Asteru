@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
+import 'package:flutter/services.dart' show MethodChannel, MissingPluginException, PlatformException;
 import 'package:dartotsu_extension_bridge/player.dart';
 import 'package:dartotsu_extension_bridge/dartotsu_extension_bridge.dart'
     show Mpv;
@@ -17,24 +19,48 @@ import '../../Player/Engine/StreamProxy.dart';
 const _agent =
     'com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)';
 
+final _youtubeVideoId = RegExp(r'^[A-Za-z0-9_-]{11}$');
+
 String? youtubeId(String url) {
   final uri = Uri.tryParse(url.trim());
-  if (uri == null) return null;
-  final host = uri.host.toLowerCase().replaceFirst('www.', '');
+  if (uri == null || !const {'https', 'http'}.contains(uri.scheme)) return null;
+  final host = uri.host.toLowerCase();
   String? id;
-  if (host == 'youtu.be') {
+  if (host == 'youtu.be' || host == 'www.youtu.be') {
     id = uri.pathSegments.firstOrNull;
-  } else if (host.endsWith('youtube.com') ||
-      host.endsWith('youtube-nocookie.com')) {
+  } else if (host == 'youtube.com' || host.endsWith('.youtube.com') ||
+      host == 'youtube-nocookie.com' || host.endsWith('.youtube-nocookie.com')) {
     final segments = uri.pathSegments;
-    if (uri.queryParameters['v'] != null) {
-      id = uri.queryParameters['v'];
-    } else if (segments.length >= 2 &&
+    if (segments.length >= 2 &&
         const {'embed', 'shorts', 'v', 'live'}.contains(segments.first)) {
       id = segments[1];
+    } else if (uri.path == '/watch') {
+      id = uri.queryParameters['v'];
     }
   }
-  return id != null && RegExp(r'^[\w-]{6,20}$').hasMatch(id) ? id : null;
+  return id != null && _youtubeVideoId.hasMatch(id) ? id : null;
+}
+
+/// Android passes only a validated video ID and a display title to the
+/// private player screen. No stream extraction or external intent is needed.
+class AndroidTrailer {
+  static const channel = MethodChannel('asteru/youtube');
+  static bool get supported => defaultTargetPlatform == TargetPlatform.android;
+
+  static Future<bool> open(String id, String title, {bool external = false}) async {
+    if (!_youtubeVideoId.hasMatch(id)) return false;
+    try {
+      await channel.invokeMethod<void>(
+        external ? 'openExternal' : 'play',
+        {'id': id, 'title': title},
+      );
+      return true;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
 }
 
 class TrailerQuality {

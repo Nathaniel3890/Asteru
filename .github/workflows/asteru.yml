@@ -39,6 +39,10 @@ jobs:
       - name: Check modified Dart code
         run: |
           flutter analyze --no-fatal-infos --no-fatal-warnings --no-pub \
+            test/asteru/trailer_player.dart \
+            lib/Screen/Detail/Trailer/TrailerSection.dart \
+            lib/Screen/Detail/Trailer/TrailerState.dart \
+            lib/Screen/Settings/Categories/WatchSettings.dart \
             test/asteru/extension_alerts.dart \
             lib/Screen/Extension/ExtensionUpdateAlert.dart \
             lib/Screen/Extension/ExtensionScreen.dart \
@@ -137,6 +141,8 @@ jobs:
             lib/Core/Services/Screens/NotificationAlertSettings.dart \
             lib/Screen/Charts/ChartsScreen.dart \
             lib/Screen/Charts/ChartsState.dart
+      - name: Check embedded trailer controls
+        run: node test/asteru/trailer_embed.cjs
       - name: Test Asteru
         run: |
           set -euo pipefail
@@ -196,6 +202,7 @@ jobs:
           cp "releases/${version%+*}.md" staging/notes.md
           echo "$version" > staging/version
           cp build/app/outputs/flutter-apk/app-release.apk staging/input.bin
+          unzip -p staging/input.bin assets/asteru_trailer.html | cmp - android/app/src/main/assets/asteru_trailer.html
       - uses: actions/upload-artifact@v4
         with:
           name: internal-staging
