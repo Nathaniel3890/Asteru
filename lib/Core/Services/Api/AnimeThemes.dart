@@ -57,6 +57,8 @@ class AnimeTheme {
   final String slug;
   final String title;
   final List<String> artists;
+  final String nativeTitle;
+  final String nativeArtist;
   final int? appleResourceId;
   final List<ThemeEntry> entries;
 
@@ -65,6 +67,8 @@ class AnimeTheme {
     required this.slug,
     required this.title,
     this.artists = const [],
+    this.nativeTitle = '',
+    this.nativeArtist = '',
     this.appleResourceId,
     this.entries = const [],
   });
@@ -152,13 +156,20 @@ AnimeThemesResult? parseAnimeThemes(Map<String, dynamic> json) {
     if (kind != 'OP' && kind != 'ED') continue;
     final song = t['song'] is Map ? t['song'] as Map : const {};
     final name = song['title'];
-    final title = _text(name is Map ? name['romaji'] : name);
+    final primary = _text(name is Map ? name['romaji'] : name);
+    final native = _text(name is Map ? name['native'] : song['title_native']);
+    final title = primary.isEmpty ? native : primary;
     final artists = <String>{};
+    final nativeArtists = <String>{};
     for (final row in [..._rows(song['artists']), ..._rows(song['performances'])].whereType<Map>()) {
       final artist = row['artist'] is Map ? row['artist'] as Map : row;
       final n = artist['name'];
       final label = _text(n is Map ? n['main'] : n);
-      if (label.isNotEmpty) artists.add(label);
+      final local = _text(n is Map ? n['native'] : artist['name_native']);
+      if (label.isNotEmpty || local.isNotEmpty) {
+        artists.add(label.isEmpty ? local : label);
+        nativeArtists.add(local.isEmpty ? label : local);
+      }
     }
     final entries = <ThemeEntry>[];
     final seen = <String>{};
@@ -189,6 +200,7 @@ AnimeThemesResult? parseAnimeThemes(Map<String, dynamic> json) {
     final sequence = t['sequence'] ?? themes.where((a) => a.type == kind).length + 1;
     themes.add(AnimeTheme(
       type: kind, slug: slug.isEmpty ? '$kind$sequence' : slug, title: title,
+      nativeTitle: native, nativeArtist: nativeArtists.join(', '),
       appleResourceId: _appleId(song['resources']),
       artists: artists.toList(), entries: entries,
     ));
@@ -209,7 +221,7 @@ query Themes($site: ResourceSite!, $ids: [Int!]) {
     slug
     animethemes {
       type sequence slug
-      song { title { romaji } performances { artist { name { main } } } }
+      song { title { romaji native } performances { artist { name { main native } } } }
       animethemeentries {
         version episodes spoiler nsfw
         videos { nodes {

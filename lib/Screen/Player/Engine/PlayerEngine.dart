@@ -1,3 +1,4 @@
+import 'EpisodeBuffer.dart';
 import 'PlaybackMemory.dart';
 import 'AdaptiveShader.dart';
 import 'package:dartotsu_extension_bridge/player.dart';
@@ -219,6 +220,35 @@ class PlayerEngine {
     ),
   );
 
+  EpisodeBuffer? _episodeBuffer;
+  bool _customBuffer = false;
+
+  Future<void> _endReadAhead() async {
+    final controller = _episodeBuffer;
+    _episodeBuffer = null;
+    await controller?.stop();
+  }
+
+  void _watchReadAhead(String url, int epoch) {
+    final mpv = native;
+    if (!Platform.isAndroid || mpv == null || _customBuffer ||
+        _remoteHost(url) == null || _closing || _disposed ||
+        epoch != _streamEpoch || reducedMemory || settings.episodeBuffer == 'off') {
+      return;
+    }
+    _episodeBuffer = EpisodeBuffer(
+      read: (key) async => await mpv.getProperty(key),
+      write: (key, value) async {
+        if (!_closing && !_disposed) await mpv.setProperty(key, value);
+      },
+      mode: () => reducedMemory ? 'off' : settings.episodeBuffer,
+      memoryMb: () => _buffers.ahead,
+      ready: () => !_closing && !_disposed && epoch == _streamEpoch &&
+          playing.value && !buffering.value && !completed.value &&
+          duration.value > Duration.zero && position.value > Duration.zero,
+    )..start();
+  }
+
   bool _livePressure = false;
   bool get reducedMemory => _livePressure;
 
@@ -244,6 +274,7 @@ class PlayerEngine {
   Future<void> reduceMemory() async {
     if (!Platform.isAndroid || _closing || _disposed || _livePressure) return;
     _livePressure = true;
+    await _endReadAhead();
     await _applyAndroidBuffers();
     if (!_closing && !_disposed && _adaptive && _shaderFiles.isNotEmpty) {
       await applyShaderFiles(AdaptiveShader.levels.last);
@@ -442,6 +473,10 @@ class PlayerEngine {
     if (settings.useMpvConfig) {
       try {
         for (final line in parseMpvConf(await MpvFiles.readConf())) {
+          if (line.key == 'cache' || line.key.startsWith('cache-') ||
+              line.key.startsWith('demuxer-')) {
+            _customBuffer = true;
+          }
           await set(line.key, line.value);
         }
       } catch (e) {
@@ -842,6 +877,8 @@ class PlayerEngine {
     error.value = null;
     final epoch = _streamEpoch;
     var target = url;
+    await _endReadAhead();
+    if (_closing || epoch != _streamEpoch) return;
     await _rendition.stop();
     if (_closing || epoch != _streamEpoch) return;
     if (paired != null) {
@@ -914,6 +951,7 @@ class PlayerEngine {
       await silence();
       return;
     }
+    if (autoplay && !isTorrentSource(url)) _watchReadAhead(url, epoch);
     _watchChapters();
   }
 
@@ -1146,6 +1184,7 @@ class PlayerEngine {
 
   Future<void> silence({bool stop = true}) async {
     _closing = true;
+    await _endReadAhead();
     try {
       await player.pause();
       if (stop) await player.stop();
@@ -1168,6 +1207,7 @@ class PlayerEngine {
     if (_torrent) unawaited(stopTorrentStream());
     unawaited(_proxy.stop());
     unawaited(_rendition.stop());
+    await _endReadAhead();
     await player.dispose();
   }
 }

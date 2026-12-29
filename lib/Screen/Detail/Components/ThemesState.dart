@@ -77,7 +77,8 @@ class ThemesState {
       bool present(bool op) =>
           (result.value?.themes.any((e) => e.isOpening == op) ?? false) ||
           ((op ? media.anime?.op : media.anime?.ed)?.isNotEmpty ?? false);
-      if (present(true) && present(false)) return;
+      // Reuse cached bilingual credits even when both clips are already warm.
+      if (_malId == null && present(true) && present(false)) return;
       final mal = _malId ??
           (await IdMapper.resolve(service, media).timeout(const Duration(seconds: 8))).mal;
       if (mal == null || mal <= 0) return;

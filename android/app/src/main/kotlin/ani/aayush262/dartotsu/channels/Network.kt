@@ -10,6 +10,30 @@ import io.flutter.plugin.common.MethodChannel
 private var multicastLock: WifiManager.MulticastLock? = null
 
 fun Activity.registerNetwork(messenger: BinaryMessenger) {
+    // Filesystem queries must not block video controls on the UI thread.
+    val app = applicationContext
+    MethodChannel(
+        messenger, "asteru/episode-cache",
+        io.flutter.plugin.common.StandardMethodCodec.INSTANCE,
+        messenger.makeBackgroundTaskQueue()
+    ).setMethodCallHandler { call, result ->
+        if (call.method != "budget") {
+            result.notImplemented()
+        } else {
+            try {
+                val manager = app.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+                val dir = app.cacheDir
+                result.success(mapOf(
+                    "directory" to dir.absolutePath,
+                    "free" to dir.usableSpace,
+                    "metered" to manager.isActiveNetworkMetered
+                ))
+            } catch (_: Exception) {
+                result.success(null)
+            }
+        }
+    }
+
     MethodChannel(messenger, "dartotsu/network")
         .setMethodCallHandler { call, result ->
             when (call.method) {

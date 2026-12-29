@@ -1,6 +1,7 @@
 import 'package:dartotsu_extension_bridge/player.dart' as mp;
 import '../../../Core/Preferences/Pref.dart';
 import 'ThemeLinks.dart';
+import 'AppleCatalog.dart' show catalogNames;
 import 'ThemeSongCard.dart';
 import 'dart:async';
 
@@ -29,9 +30,10 @@ List<(ThemeTrack, AnimeTheme?)> combineSongs(
   final unmatched = [...clips];
   final matches = <ThemeTrack, AnimeTheme>{};
   for (final song in names) {
-    final title = _matchName(song.title);
-    if (title.isEmpty) continue;
-    final i = unmatched.indexWhere((t) => _matchName(t.title) == title);
+    final titles = catalogNames(song.title).map(_matchName).where((s) => s.isNotEmpty).toSet();
+    if (titles.isEmpty) continue;
+    final i = unmatched.indexWhere((t) =>
+        titles.contains(_matchName(t.title)) || titles.contains(_matchName(t.nativeTitle)));
     if (i >= 0) matches[song] = unmatched.removeAt(i);
   }
   final result = <(ThemeTrack, AnimeTheme?)>[];
@@ -40,6 +42,16 @@ List<(ThemeTrack, AnimeTheme?)> combineSongs(
     title: clip.title.isEmpty ? saved?.title ?? '' : clip.title,
     artist: clip.artists.isEmpty ? saved?.artist ?? '' : clip.artists.join(', '),
     episodes: clip.episodes.isEmpty ? saved?.episodes ?? '' : episodes(clip.episodes),
+    alternateTitles: [
+      clip.nativeTitle,
+      if (saved != null && (matches.containsKey(saved) || clip.title.isEmpty ||
+          _matchName(clip.artists.join(', ')) == _matchName(saved.artist) &&
+              saved.artist.isNotEmpty)) saved.title,
+    ],
+    alternateArtists: [
+      clip.nativeArtist,
+      if (saved != null && matches.containsKey(saved)) saved.artist,
+    ],
     appleResourceId: clip.appleResourceId,
     resourceLookup: animeSlug.isEmpty ? null : () => AnimeThemes.appleId(animeSlug, clip),
   );

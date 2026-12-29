@@ -26,9 +26,12 @@ class ThemeTrack {
   final bool opening;
   final String number;
   final String episodes;
+  final List<String> alternateTitles;
+  final List<String> alternateArtists;
 
   const ThemeTrack({required this.anime, required this.title, required this.artist,
-      required this.opening, required this.number, this.episodes = '', this.appleResourceId, this.resourceLookup});
+      required this.opening, required this.number, this.episodes = '', this.appleResourceId, this.resourceLookup,
+      this.alternateTitles = const [], this.alternateArtists = const []});
 
   String get kind => opening ? 'Opening' : 'Ending';
   String get index => RegExp(r'\d+').firstMatch(number)?.group(0) ?? '1';
@@ -51,25 +54,11 @@ class ThemeTrack {
     ThemeService.youtube => Uri.https('www.youtube.com', '/results', {'search_query': videoQuery}),
   };
 
-  Future<AppleResults> appleSongs({String? manual}) async {
-    Future<AppleResults> queryCatalog(int? resource) => findAppleSongs(
-      title: title, artist: artist, query: query, resourceId: resource,
-      manual: manual, request: _catalog,
-    );
-    final results = await queryCatalog(appleResourceId);
-    if (manual != null || appleResourceId != null || results.match != null ||
-        resourceLookup == null) return results;
-    try {
-      final id = await resourceLookup!().timeout(const Duration(seconds: 2));
-      if (id != null) {
-        final retry = await queryCatalog(id);
-        if (retry.match != null || retry.songs.length > results.songs.length) return retry;
-      }
-    } catch (_) {
-      // Keep the original search results when the optional lookup is down.
-    }
-    return results;
-  }
+  Future<AppleResults> appleSongs({String? manual}) => findAppleSongs(
+    title: title, artist: artist, query: query, resourceId: appleResourceId,
+    alternateTitles: alternateTitles, alternateArtists: alternateArtists,
+    manual: manual, request: _catalog, resourceLookup: resourceLookup,
+  );
 
   bool matchesCut(String candidate, Duration? length) {
     if (length == null || length.inSeconds < 30 || length.inSeconds > 155) return false;
@@ -206,7 +195,7 @@ class _ServicesState extends State<_Services> {
     if (!autoOpen && term.isEmpty) return;
     FocusScope.of(context).unfocus();
     setState(() => busy = ThemeService.apple);
-    final found = await widget.track.appleSongs(manual: autoOpen ? null : term)
+    final found = await widget.track.appleSongs(manual: autoOpen || term == widget.track.query ? null : term)
         .timeout(const Duration(seconds: 8),
             onTimeout: () => const AppleResults(null, [], failed: true));
     if (!mounted) return;

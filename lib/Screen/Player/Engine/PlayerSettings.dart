@@ -177,6 +177,8 @@ class PlayerSettings {
   set cacheSeconds(int v) => _v['cacheSeconds'] = v;
   int get readahead => _get('readahead', 30);
   set readahead(int v) => _v['readahead'] = v;
+  String get episodeBuffer => _get('episodeBuffer', 'unmetered');
+  set episodeBuffer(String v) => _v['episodeBuffer'] = v;
   int get bufferMb => _get('bufferMb', 64);
   set bufferMb(int v) => _v['bufferMb'] = v;
   int get decoderThreads => _get('decoderThreads', 4);

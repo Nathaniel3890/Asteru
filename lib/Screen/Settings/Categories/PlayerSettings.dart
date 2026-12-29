@@ -518,6 +518,20 @@ List<Setting> playerSettingsRows(
         label: (v) => v,
         onPick: (v) => update((x) => x.audioChannels = v),
       ),
+      if (Platform.isAndroid)
+        choiceSetting<String>(
+          context,
+          name: 'Buffer the full episode',
+          icon: Icons.downloading_rounded,
+          value: s.episodeBuffer,
+          values: const ['unmetered', 'any', 'off'],
+          label: (v) => switch (v) {
+            'unmetered' => 'Unmetered networks only',
+            'any' => 'Any network, including mobile data',
+            _ => 'Off · Standard buffering',
+          },
+          onPick: (v) => update((x) => x.episodeBuffer = v),
+        ),
       sliderSetting(
         getString.playerBuffer,
         getString.playerBufferDesc,

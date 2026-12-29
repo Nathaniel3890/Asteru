@@ -50,6 +50,11 @@ jobs:
             lib/Screen/Search/SavedSearch.dart \
             lib/Screen/Search/SearchScreen.dart \
             lib/Screen/Search/SearchState.dart \
+            lib/Screen/Detail/Components/AppleCatalog.dart \
+            lib/Screen/Player/Engine/EpisodeBuffer.dart \
+            lib/Screen/Player/Engine/PlayerSettings.dart \
+            lib/Screen/Settings/Categories/PlayerSettings.dart \
+            test/asteru/buffer_catalog.dart \
             test/asteru/discovery.dart \
             test/asteru/trailer_player.dart \
             lib/Screen/Detail/Trailer/TrailerSection.dart \
