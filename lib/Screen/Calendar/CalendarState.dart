@@ -11,6 +11,15 @@ import '../../Widgets/Components/ScreenState.dart';
 
 enum CalendarFilter { all, anime, manga }
 
+bool calendarUpcoming(DateTime airing, DateTime now) =>
+    !airing.isBefore(now) && airing.isBefore(DateTime(now.year, now.month, now.day + 6));
+
+bool calendarCompleted(CalendarEntry entry) {
+  final number = entry.episode;
+  return !entry.expected && number != null && number > 0 &&
+      (entry.media.userProgress ?? -1) >= number;
+}
+
 class CalendarState extends ScreenState {
   final CalendarScreenView view;
 
@@ -20,6 +29,11 @@ class CalendarState extends ScreenState {
   final loading = true.live;
   final failed = false.live;
   final day = 0.live;
+  final upcoming = false.live;
+  Timer? _clock;
+  final now = DateTime.now().live;
+  int _scheduleRequest = 0;
+  Completer<void>? _pending;
   final listOnly = PrefName.listCalendar.rx;
   final listLoading = false.live;
   final listFailed = false.live;
@@ -65,7 +79,7 @@ class CalendarState extends ScreenState {
 
   static DateTime dayOf(DateTime t) => DateTime(t.year, t.month, t.day);
 
-  final today = dayOf(DateTime.now());
+  DateTime get today => dayOf(now.value);
 
   StreamSubscription<List<CalendarEntry>>? _sub;
 
@@ -88,11 +102,13 @@ class CalendarState extends ScreenState {
 
   List<CalendarEntry> get selectedEntries {
     final selected = _day(day.value);
+    final next = upcoming.value;
+    final time = now.value;
     final only = listOnly.value;
     final ids = membership.value;
     return [
       for (final e in entries)
-        if (dayOf(e.airingAt) == selected && _shown(e) &&
+        if ((next ? calendarUpcoming(e.airingAt, time) : dayOf(e.airingAt) == selected) && _shown(e) &&
             (!only || calendarMember(e.media.id, e.media.userListId, e.media.userStatus, ids))) e,
     ];
   }
@@ -101,7 +117,15 @@ class CalendarState extends ScreenState {
       DiscordPresence.browsing(getString.calendarTitle);
 
   @override
-  void onInit() => unawaited(load());
+  void onInit() {
+    unawaited(load());
+    _clock = Timer.periodic(const Duration(minutes: 1), (_) {
+      final current = DateTime.now();
+      final rolledOver = dayOf(current) != today;
+      now.value = current;
+      if (rolledOver) unawaited(load());
+    });
+  }
 
   void _show(List<CalendarEntry> list, List<CalendarEntry> extra) {
     entries.value = [...list, ...extra]
@@ -111,34 +135,50 @@ class CalendarState extends ScreenState {
   }
 
   Future<void> load() async {
-    unawaited(_loadList());
+    final request = ++_scheduleRequest;
+    final previous = _pending;
+    if (previous != null && !previous.isCompleted) previous.complete();
+    final membershipLoad = _loadList();
     await _sub?.cancel();
+    if (!mounted || request != _scheduleRequest) return;
     loading.value = true;
     failed.value = false;
     final done = Completer<void>();
+    _pending = done;
     final extra = view is SubscriptionCalendarView
         ? const <CalendarEntry>[]
         : subscriptionCalendar(serviceId: service.id, chapters: true);
 
     _sub = view.schedule().listen(
-      (list) => _show(list, extra),
+      (list) {
+        if (mounted && request == _scheduleRequest) _show(list, extra);
+      },
       onError: (_) {
+        if (!mounted || request != _scheduleRequest) return;
         if (entries.isEmpty) _show(const [], extra);
         failed.value = entries.isEmpty;
         loading.value = false;
         if (!done.isCompleted) done.complete();
       },
       onDone: () {
+        if (!mounted || request != _scheduleRequest) return;
         if (entries.isEmpty) _show(const [], extra);
         loading.value = false;
         if (!done.isCompleted) done.complete();
       },
     );
-    await done.future;
+    await Future.wait([done.future, membershipLoad]);
   }
 
   @override
-  void onClose() => unawaited(_sub?.cancel());
+  void onClose() {
+    _scheduleRequest++;
+    _request++;
+    _clock?.cancel();
+    final pending = _pending;
+    if (pending != null && !pending.isCompleted) pending.complete();
+    unawaited(_sub?.cancel());
+  }
 }
 
 bool calendarMember(String id, int? entryId, String? status, Set<String> ids) =>

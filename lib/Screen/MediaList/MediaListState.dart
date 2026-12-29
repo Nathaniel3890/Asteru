@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'CatchUp.dart';
 import 'dart:math';
 
 import 'package:collection/collection.dart';
@@ -55,6 +57,23 @@ class MediaListState extends ScreenState {
     this.userName,
     this.initialKind,
   });
+
+  static const catchUpKey = '\u0000catch-up';
+  bool get personal => userId == null || userId == '${service.auth?.user.value?.id}';
+
+  Timer? _typing;
+  Timer? _reload;
+  StreamSubscription<Object?>? _updates;
+  int _request = 0;
+
+  void searchList(String value) {
+    _typing?.cancel();
+    if (value.trim().isEmpty) {
+      query.value = '';
+    } else {
+      _typing = Timer(const Duration(milliseconds: 140), () => query.value = value);
+    }
+  }
 
   static const loadingKey = 'Loading';
 
@@ -123,7 +142,7 @@ class MediaListState extends ScreenState {
     final order = sort.value;
     final flip = reversed.value;
     final inKind = _inKind;
-    return {
+    final filteredLists = {
       for (final entry in source.entries)
         entry.key: _arrange(
           [
@@ -138,6 +157,14 @@ class MediaListState extends ScreenState {
           order,
           flip,
         ),
+    };
+    if (!personal || source.isEmpty) return filteredLists;
+    final first = filteredLists.entries.first;
+    final active = catchUpItems(filteredLists.values.expand((items) => items));
+    return {
+      first.key: first.value,
+      catchUpKey: order == ListSort.listOrder ? active : _arrange(active, order, flip),
+      for (final entry in filteredLists.entries.skip(1)) entry.key: entry.value,
     };
   }
 
@@ -170,13 +197,14 @@ class MediaListState extends ScreenState {
       ListSort.average => (b.meanScore ?? 0).compareTo(a.meanScore ?? 0),
       ListSort.listOrder => 0,
     };
-    final sorted = [...items]..sort(by);
-    return flip ? sorted.reversed.toList() : sorted;
+    items.sort(by);
+    return flip ? items.reversed.toList() : items;
   }
 
   void toggleSearch() {
     searching.value = !searching.value;
     if (!searching.value) {
+      _typing?.cancel();
       searchController.clear();
       query.value = '';
     }
@@ -195,8 +223,9 @@ class MediaListState extends ScreenState {
     kind.value = null;
   }
 
-  Media? randomPick(List<String> keys) {
+  Media? randomPick() {
     final lists = shown;
+    final keys = lists.keys.toList();
     if (keys.isEmpty) return null;
     final index = (_tabs?.index ?? 0).clamp(0, keys.length - 1);
     final pool = lists[keys[index]] ?? const <Media>[];
@@ -218,9 +247,20 @@ class MediaListState extends ScreenState {
       DiscordPresence.browsing('Browsing a ${anime ? 'anime' : 'manga'} list');
 
   @override
-  void onInit() => load();
+  void onInit() {
+    unawaited(load());
+    if (anime && personal && service.isLoggedIn) {
+      _updates = service.seasonalView?.changes.listen((_) {
+        _reload?.cancel();
+        _reload = Timer(const Duration(milliseconds: 400), () {
+          if (mounted) unawaited(load());
+        });
+      });
+    }
+  }
 
   Future<void> load() async {
+    final request = ++_request;
     final user = service.auth?.user.value;
     final queries = service.getQueries;
     if (queries == null) {
@@ -232,12 +272,12 @@ class MediaListState extends ScreenState {
         anime: anime,
         userId: userId == null ? user?.id : int.tryParse(userId!),
       );
-      if (!mounted) return;
+      if (!mounted || request != _request) return;
       lists.value = result;
       failed.value = false;
     } catch (e, st) {
       logError('MediaListState', e, st);
-      if (mounted) failed.value = true;
+      if (mounted && request == _request && lists.value == null) failed.value = true;
     }
   }
 
@@ -256,6 +296,9 @@ class MediaListState extends ScreenState {
 
   @override
   void onClose() {
+    _typing?.cancel();
+    _reload?.cancel();
+    _updates?.cancel();
     _tabs?.dispose();
     searchController.dispose();
   }

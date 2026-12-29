@@ -553,25 +553,21 @@ class MalQueries extends Queries {
       (d) => dayName.startsWith(d.substring(0, 3)),
     );
     if (weekday < 0) return null;
-    final jstNow = nowUtc.add(const Duration(hours: 9));
-    final start = DateTime.utc(
-      jstNow.year,
-      jstNow.month,
-      jstNow.day,
-    ).subtract(const Duration(days: 1));
-    for (var k = 0; k < 7; k++) {
-      final d = start.add(Duration(days: k));
-      if (d.weekday == weekday + 1) {
-        return DateTime.utc(
-          d.year,
-          d.month,
-          d.day,
-          int.tryParse(time[0]) ?? 0,
-          int.tryParse(time[1]) ?? 0,
-        ).subtract(const Duration(hours: 9));
-      }
-    }
-    return null;
+    final hour = int.tryParse(time[0]);
+    final minute = int.tryParse(time[1]);
+    if (hour == null || hour < 0 || hour > 23 ||
+        minute == null || minute < 0 || minute > 59) return null;
+    // The broadcast weekday belongs to Japan. Pick the occurrence that
+    // falls in the viewer's displayed week, even across the date line.
+    final local = nowUtc.toLocal();
+    final start = DateTime(local.year, local.month, local.day - 1).toUtc();
+    final end = DateTime(local.year, local.month, local.day + 6).toUtc();
+    final jst = start.add(const Duration(hours: 9));
+    var at = DateTime.utc(jst.year, jst.month,
+        jst.day + (weekday + 1 - jst.weekday) % 7, hour, minute)
+        .subtract(const Duration(hours: 9));
+    if (at.isBefore(start)) at = at.add(const Duration(days: 7));
+    return at.isBefore(end) ? at : null;
   }
 
   @override

@@ -202,6 +202,16 @@ class PlayerState extends ScreenState with WidgetsBindingObserver {
   final pipHover = false.live;
 
   final nextCountdown = Live<int?>(null);
+  final stopAfterEpisode = false.live;
+
+  void setStopAfterEpisode(bool enabled) {
+    stopAfterEpisode.value = enabled;
+    if (!enabled) return;
+    cancelCountdown();
+    _nextStreams = null;
+    _nextFor = null;
+    _preloading = false;
+  }
   Timer? _countdownTimer;
   final metaLoading = false.live;
   final descriptionOpen = false.live;
@@ -739,6 +749,7 @@ class PlayerState extends ScreenState with WidgetsBindingObserver {
       _commitWatched();
       final moved = items.indexWhere((e) => e.key == key);
       if (moved >= 0) next = moved;
+      if (item.key != key) stopAfterEpisode.value = false;
       index.value = next;
       chunk.value = null;
       _tagEpisode(next);
@@ -1209,14 +1220,16 @@ class PlayerState extends ScreenState with WidgetsBindingObserver {
   }
 
   void _preloadNext() {
-    if (_closed || engine.reducedMemory || _preloading ||
+    if (_closed || engine.reducedMemory || _preloading || stopAfterEpisode.value ||
         !hasNext || request.source == null) return;
     _preloading = true;
     final target = index.value + 1;
+    final generation = _generation;
     unawaited(() async {
       try {
         final list = await fetchStreams(items[target]);
-        if (!_closed && !engine.reducedMemory && index.value + 1 == target) {
+        if (!_closed && generation == _generation && !stopAfterEpisode.value &&
+            !engine.reducedMemory && index.value + 1 == target) {
           _nextStreams = list;
           _nextFor = target;
         }
@@ -1248,7 +1261,7 @@ class PlayerState extends ScreenState with WidgetsBindingObserver {
       }
     }
     _interrupted = null;
-    if (!settings.autoPlay || !hasNext) return;
+    if (stopAfterEpisode.value || !settings.autoPlay || !hasNext) return;
     final delay = settings.autoPlayDelay;
     if (delay <= 0) {
       playNextNow();

@@ -1,3 +1,5 @@
+import '../../Core/Preferences/Incognito.dart';
+import 'SavedSearch.dart';
 import 'Components/BarcodeSheet.dart';
 import 'Components/SauceSheet.dart';
 import '../../Logger.dart';
@@ -139,7 +141,8 @@ class SearchState extends ScreenState {
 
   bool get hasCriteria =>
       (query.value.search?.isNotEmpty ?? false) ||
-      (isMedia && query.value.toChipList().isNotEmpty);
+      (isMedia && (query.value.onList != null || query.value.isAdult == true ||
+          query.value.toChipList().isNotEmpty));
 
   late final Future<void> prepared = view.prepare();
 
@@ -162,6 +165,7 @@ class SearchState extends ScreenState {
 
   @override
   void onClose() {
+    _generation++;
     debounce?.cancel();
     scroll.dispose();
     controller.dispose();
@@ -169,15 +173,25 @@ class SearchState extends ScreenState {
 
   void onTermChanged(String value) {
     debounce?.cancel();
-    debounce = Timer(const Duration(milliseconds: 400), () {
-      query.value.search = value.trim();
+    // Invalidate the old page immediately, even during the typing delay.
+    _generation++;
+    hasMore = false;
+    if (value.trim().isEmpty) {
       restart();
-    });
+      return;
+    }
+    debounce = Timer(const Duration(milliseconds: 320), restart);
   }
 
   int _generation = 0;
 
   void restart() {
+    debounce?.cancel();
+    query.value.search = controller.text.trim();
+    hasMore = false;
+    if (scroll.hasClients && scroll.positions.length == 1 && scroll.offset != 0) {
+      scroll.jumpTo(0);
+    }
     _generation++;
     loading.value = false;
     query.value.page = 1;
@@ -202,11 +216,18 @@ class SearchState extends ScreenState {
     failed.value = false;
     final generation = _generation;
     try {
-      final res = await view.search(query.value);
+      // Some providers append results and change page on the request itself.
+      final res = await view.search(searchRequest(query.value));
       if (generation != _generation) return;
+      if (res == null) {
+        hasMore = false;
+        failed.value = true;
+        return;
+      }
       query.value.page = (query.value.page ?? 1) + 1;
-      hasMore = res?.hasNextPage ?? false;
-      if (res != null) items.addAll(pick(res));
+      final page = pick(res);
+      hasMore = page.isNotEmpty && (res.hasNextPage ?? false);
+      items.addAll(page);
     } catch (e, st) {
       if (generation != _generation) return;
       logError('SearchState', e, st);
@@ -220,18 +241,13 @@ class SearchState extends ScreenState {
   void setType(SearchType t) {
     if (t == type.value) return;
     type.value = t;
-    query.value
-      ..type = t
-      ..genres = null
-      ..excludedGenres = null
-      ..tags = null
-      ..excludedTags = null;
+    query.value = SearchResults(type: t, perPage: 30);
     restart();
   }
 
   Future<void> openFilters() async {
     await prepared;
-    if (!context.mounted) return;
+    if (!mounted) return;
     showSearchFilterSheet(
       context,
       spec: spec,
@@ -245,16 +261,65 @@ class SearchState extends ScreenState {
     restart();
   }
 
+  void retryPage() {
+    hasMore = true;
+    unawaited(search());
+  }
+
+  void resetSearch() {
+    controller.clear();
+    query.value = SearchResults(type: type.value, perPage: 30);
+    restart();
+  }
+
+  String get savedKey {
+    final service = find<MediaServiceController>().currentService.value;
+    return savedSearchKey(service.id, service.auth?.user.value?.id, type.value);
+  }
+
+  bool get privateSearch => isIncognito;
+  List<SavedSearch> get saved {
+    historyTick.value;
+    if (isIncognito) return const [];
+    return SavedSearch.read(loadCustomData<List<String>>(savedKey) ?? const [], type.value);
+  }
+
+  void _writeSaved(List<SavedSearch> shortcuts) {
+    if (isIncognito) return;
+    saveCustomData<List<String>>(savedKey, [for (final s in shortcuts) s.encode()]);
+    historyTick.value++;
+  }
+
+  void forgetSaved(SavedSearch item) =>
+      _writeSaved(saved.where((s) => s.criteria != item.criteria).toList());
+
+  void addSaved(String name, String criteria) {
+    if (name.trim().isEmpty || isIncognito) return;
+    _writeSaved([
+      SavedSearch(name.trim(), criteria),
+      ...saved.where((s) => s.criteria != criteria),
+    ]);
+  }
+
+  void applySaved(SavedSearch item) {
+    final q = item.restore();
+    if (q.type != type.value || isIncognito) return;
+    query.value = q;
+    controller.text = q.search ?? '';
+    controller.selection = TextSelection.collapsed(offset: controller.text.length);
+    restart();
+  }
+
   String get historyKey =>
       'search_history/${find<MediaServiceController>().currentService.value.id}/${type.value.name}';
 
-  List<String> get history =>
+  List<String> get history => isIncognito ? const [] :
       loadCustomData<List<String>>(historyKey, location: PrefLocation.CACHE) ??
       const <String>[];
 
   void remember(String term) {
     final t = term.trim();
-    if (t.length < 2) return;
+    if (isIncognito || t.length < 2) return;
     final next = [
       t,
       ...history.where((e) => e.toLowerCase() != t.toLowerCase()),
@@ -277,6 +342,12 @@ class SearchState extends ScreenState {
   }
 
   void useTerm(String term) {
+    if (debounce?.isActive != true && term == query.value.search &&
+        !failed.value && controller.text == term &&
+        (loading.value || items.isNotEmpty)) {
+      debounce?.cancel();
+      return;
+    }
     controller.text = term;
     controller.selection = TextSelection.collapsed(offset: term.length);
     debounce?.cancel();

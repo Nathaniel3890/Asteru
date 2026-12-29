@@ -1,3 +1,5 @@
+import '../../Widgets/Components/CachedNetworkImage.dart';
+import 'CatchUp.dart';
 import '../../Model/SectionLayout.dart';
 import '../../Utils/Extensions/StringExtensions.dart';
 
@@ -109,7 +111,7 @@ class _MediaListScreenState extends BaseScreen<MediaListScreen>
   Widget _searchField(BuildContext context) => TextField(
     controller: state.searchController,
     autofocus: true,
-    onChanged: (v) => state.query.value = v,
+    onChanged: state.searchList,
     decoration: InputDecoration(
       hintText: getString.listSearchHint,
       border: InputBorder.none,
@@ -154,7 +156,7 @@ class _MediaListScreenState extends BaseScreen<MediaListScreen>
   }
 
   void _random(BuildContext context) {
-    final media = state.randomPick(state.shown.keys.toList());
+    final media = state.randomPick();
     if (media == null) return;
     openDetail(context, widget.service, media, heroTag: 'list:${media.id}');
   }
@@ -292,7 +294,7 @@ class _MediaListScreenState extends BaseScreen<MediaListScreen>
         onAction: () {
           state.clearFilters();
           state.searchController.clear();
-          state.query.value = '';
+          state.searchList('');
         },
       );
     }
@@ -310,7 +312,8 @@ class _MediaListScreenState extends BaseScreen<MediaListScreen>
               items: [
                 for (final key in keys)
                   AppTabItem(
-                    loading ? getString.loadingList : key,
+                    loading ? getString.loadingList
+                        : key == MediaListState.catchUpKey ? 'Catch up' : key,
                     count: loading ? 0 : lists[key]!.length,
                   ),
               ],
@@ -324,7 +327,10 @@ class _MediaListScreenState extends BaseScreen<MediaListScreen>
               controller: controller,
               children: [
                 for (final key in keys)
-                  _grid(context, lists[key]!, skeleton: loading),
+                  if (key == MediaListState.catchUpKey)
+                    _catchUp(context, lists[key]!)
+                  else
+                    _grid(context, lists[key]!, skeleton: loading, section: key),
               ],
             ),
           ),
@@ -355,14 +361,81 @@ class _MediaListScreenState extends BaseScreen<MediaListScreen>
     );
   }
 
+  Widget _catchUp(BuildContext context, List<Media> items) {
+    final colors = Theme.of(context).colorScheme;
+    final unit = widget.anime ? 'episode' : 'chapter';
+    return RefreshIndicator(
+      onRefresh: state.load,
+      child: ListView.builder(
+        key: const PageStorageKey('catch-up'),
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: EdgeInsets.fromLTRB(Dimens.pagePad, 12, Dimens.pagePad, 52),
+        itemCount: items.length + 1,
+        itemBuilder: (ctx, index) {
+          if (index == 0) {
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: Text(items.isEmpty
+                  ? 'No new ${unit}s found for active titles with a known release count.'
+                  : 'In progress · Only released ${unit}s with a known count.',
+                style: Theme.of(ctx).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant)),
+            );
+          }
+          final media = items[index - 1];
+          final last = availableThrough(media);
+          final next = (media.userProgress ?? 0) + 1;
+          final gap = catchUpGap(media);
+          if (last == null || gap == 0) return const SizedBox.shrink();
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Material(
+              color: colors.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(18),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () => openDetail(context, widget.service, media),
+                onLongPress: () => showQuickListEditor(context, widget.service, media),
+                child: Padding(
+                  padding: const EdgeInsets.all(10),
+                  child: Row(children: [
+                    ClipRRect(borderRadius: BorderRadius.circular(10),
+                      child: cachedNetworkImage(imageUrl: media.cover,
+                          width: 58, height: 84, fit: BoxFit.cover)),
+                    const SizedBox(width: 12),
+                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(media.mainName, maxLines: 2, overflow: TextOverflow.ellipsis,
+                          style: Theme.of(ctx).textTheme.titleSmall),
+                        const SizedBox(height: 6),
+                        Text('Next $unit $next · $gap left',
+                          style: Theme.of(ctx).textTheme.labelLarge?.copyWith(color: colors.primary)),
+                        const SizedBox(height: 8),
+                        LinearProgressIndicator(value: (next - 1) / last,
+                          borderRadius: BorderRadius.circular(8)),
+                      ],
+                    )),
+                    const SizedBox(width: 6),
+                    const Icon(Icons.chevron_right_rounded, size: 20),
+                  ]),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   Widget _grid(
     BuildContext context,
     List<Media> media, {
     required bool skeleton,
+    required String section,
   }) {
     final style = tryFind<CardStyleController>()?.current ?? CardStyle.cozy;
     final grid = DpadColumn(
       child: GridView.builder(
+        key: PageStorageKey('list-$section'),
         padding: EdgeInsets.fromLTRB(
           Dimens.pagePad,
           Dimens.gapSm,

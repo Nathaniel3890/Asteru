@@ -1,3 +1,4 @@
+import 'SavedSearch.dart';
 import '../../Model/SectionLayout.dart';
 
 import 'dart:async';
@@ -87,6 +88,7 @@ class _SearchScreenState extends BaseScreen<SearchScreen>
           Expanded(
             child: Watch(() {
               final hint = SearchState.label(state.type.value);
+              final filtered = state.hasCriteria;
               return TextField(
                 controller: state.controller,
                 autofocus: true,
@@ -104,32 +106,43 @@ class _SearchScreenState extends BaseScreen<SearchScreen>
                   contentPadding: const EdgeInsets.symmetric(horizontal: 20),
                   suffixIcon: Padding(
                     padding: const EdgeInsetsDirectional.only(end: 8),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (state.canSearchBarcode)
+                    child: ValueListenableBuilder<TextEditingValue>(
+                      valueListenable: state.controller,
+                      builder: (_, value, shortcuts) {
+                        if (value.text.isEmpty && !filtered) return shortcuts!;
+                        return IconButton(
+                          tooltip: 'Clear search and filters',
+                          onPressed: state.resetSearch,
+                          icon: Icon(value.text.isEmpty
+                              ? Icons.filter_alt_off_rounded : Icons.close_rounded),
+                        );
+                      },
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (state.canSearchBarcode)
+                            IconButton(
+                              tooltip: getString.barcodeTooltip,
+                              icon: Icon(
+                                Icons.qr_code_scanner_rounded,
+                                color: scheme.onSurface,
+                              ),
+                              onPressed: () => unawaited(state.searchByBarcode()),
+                            ),
                           IconButton(
-                            tooltip: getString.barcodeTooltip,
+                            tooltip:
+                                state.type.value == SearchType.MANGA ||
+                                    state.type.value == SearchType.NOVEL
+                                ? getString.sauceTooltip
+                                : getString.imageSearchTooltip,
                             icon: Icon(
-                              Icons.qr_code_scanner_rounded,
+                              Icons.image_search_rounded,
                               color: scheme.onSurface,
                             ),
-                            onPressed: () => unawaited(state.searchByBarcode()),
+                            onPressed: () => unawaited(state.searchByImage()),
                           ),
-                        IconButton(
-                          tooltip:
-                              state.type.value == SearchType.MANGA ||
-                                  state.type.value == SearchType.NOVEL
-                              ? getString.sauceTooltip
-                              : getString.imageSearchTooltip,
-                          icon: Icon(
-                            Icons.image_search_rounded,
-                            color: scheme.onSurface,
-                          ),
-                          onPressed: () => unawaited(state.searchByImage()),
-                        ),
-                        Icon(Icons.search_rounded, color: scheme.onSurface),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                   border: OutlineInputBorder(
@@ -315,13 +328,14 @@ class _SearchScreenState extends BaseScreen<SearchScreen>
       ),
       child: Row(
         children: [
-          Text(
+          Expanded(child: Text(
             getString.searchResults,
+            maxLines: 1, overflow: TextOverflow.ellipsis,
             style: context.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.w600,
             ),
-          ),
-          const Spacer(),
+          )),
+          if (!state.privateSearch) _saveAction(),
           if (state.isMedia)
             for (final (mode, icon) in const [
               (ResultView.grid, Icons.grid_view_rounded),
@@ -345,10 +359,69 @@ class _SearchScreenState extends BaseScreen<SearchScreen>
 
   // --- body ---------------------------------------------------------------
 
+  Widget _saveAction() {
+    final criteria = searchSignature(state.query.value);
+    final match = state.saved.where((e) => e.criteria == criteria).firstOrNull;
+    return IconButton(
+      tooltip: match == null ? 'Save search' : 'Remove saved search',
+      color: context.colorScheme.primary,
+      icon: Icon(match == null ? Icons.bookmark_add_outlined : Icons.bookmark_rounded),
+      onPressed: () => match == null ? _nameSearch() : _removeSaved(match),
+    );
+  }
+
+  Future<void> _removeSaved(SavedSearch item) async {
+    final remove = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Remove saved search?'),
+        content: Text(item.name),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Remove')),
+        ],
+      ),
+    );
+    if (mounted && remove == true) state.forgetSaved(item);
+  }
+
+  Future<void> _nameSearch() async {
+    final query = searchRequest(state.query.value)..search = state.controller.text.trim();
+    if (searchCriteria(query).length <= 1) return;
+    final summary = searchSummary(query);
+    final suggested = summary.characters.take(40).toString();
+    var name = suggested;
+    final result = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Save search'),
+        content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start, children: [
+            TextFormField(
+              initialValue: suggested,
+              maxLength: 40, autofocus: true,
+              decoration: const InputDecoration(labelText: 'Name'),
+              onChanged: (v) => name = v,
+              onFieldSubmitted: (v) => Navigator.pop(ctx, v),
+            ),
+            Text(summary, style: Theme.of(ctx).textTheme.bodySmall),
+          ])),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, name), child: const Text('Save')),
+        ],
+      ),
+    );
+    if (mounted && result != null && query.type == state.type.value) {
+      state.addSaved(result.trim().isEmpty ? suggested : result, searchSignature(query));
+    }
+  }
+
   Widget _historyView() => Watch(() {
     state.historyTick.value;
     final items = state.history;
-    if (items.isEmpty) return _empty();
+    final saved = state.saved;
+    if (items.isEmpty && saved.isEmpty) return _empty();
     final scheme = context.colorScheme;
     return ScrollConfig(
       context,
@@ -360,7 +433,26 @@ class _SearchScreenState extends BaseScreen<SearchScreen>
           Dimens.gapXl,
         ),
         children: [
-          Row(
+          if (saved.isNotEmpty) ...[
+            Text('Saved searches', style: context.textTheme.titleSmall),
+            const SizedBox(height: 10),
+            Wrap(spacing: 8, runSpacing: 6, children: [
+              for (final item in saved)
+                InputChip(
+                  avatar: Icon(Icons.bookmark_rounded, size: 17, color: scheme.primary),
+                  label: Text(item.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  tooltip: searchSummary(item.restore()),
+                  onPressed: () {
+                    FocusScope.of(context).unfocus();
+                    state.applySaved(item);
+                  },
+                  onDeleted: () => _removeSaved(item),
+                  deleteButtonTooltipMessage: 'Remove saved search',
+                ),
+            ]),
+            const SizedBox(height: 16),
+          ],
+          if (items.isNotEmpty) Row(
             children: [
               Text(
                 getString.recentSearches,
@@ -414,10 +506,11 @@ class _SearchScreenState extends BaseScreen<SearchScreen>
   Widget _body() => Watch(() {
     if (!state.hasCriteria) return _historyView();
     if (state.loading.value && state.items.isEmpty) {
-      return _grid(_skeletons(), skeleton: true);
+      return _grid(const [], skeleton: true);
     }
     if (state.items.isEmpty) return _empty();
-    return NotificationListener<ScrollNotification>(
+    return Column(children: [
+      Expanded(child: NotificationListener<ScrollNotification>(
       onNotification: (n) {
         if (n.depth == 0) {
           if (state.hasMore &&
@@ -429,8 +522,17 @@ class _SearchScreenState extends BaseScreen<SearchScreen>
       },
       child: state.isMedia && state.mode.value != ResultView.grid
           ? _rows(banner: state.mode.value == ResultView.banner)
-          : _grid([for (final item in state.items) _card(item)]),
-    );
+          : _grid(state.items.toList(growable: false)),
+      )),
+      if (state.failed.value)
+        TextButton.icon(
+          onPressed: state.retryPage,
+          icon: const Icon(Icons.refresh_rounded),
+          label: const Text('Retry loading more results'),
+        )
+      else if (state.loading.value)
+        const LinearProgressIndicator(minHeight: 2),
+    ]);
   });
 
   Widget _rows({required bool banner}) {
@@ -618,7 +720,11 @@ class _SearchScreenState extends BaseScreen<SearchScreen>
       state.type.value == SearchType.STUDIO ||
       state.type.value == SearchType.USER;
 
-  Widget _grid(List<Widget> children, {bool skeleton = false}) {
+  Widget _grid(List<Object> items, {bool skeleton = false}) {
+    final count = skeleton ? 12 : items.length;
+    Widget card(int index) => skeleton
+        ? _card(Media.skeleton(), skeleton: true)
+        : _card(items[index]);
     final style = tryFind<CardStyleController>()?.current ?? CardStyle.cozy;
     final padding = EdgeInsets.fromLTRB(
       Dimens.pagePad,
@@ -637,8 +743,8 @@ class _SearchScreenState extends BaseScreen<SearchScreen>
                 crossAxisSpacing: Dimens.gap,
                 mainAxisSpacing: Dimens.gapSm,
               ),
-              itemCount: children.length,
-              itemBuilder: (_, i) => children[i],
+              itemCount: count,
+              itemBuilder: (_, i) => card(i),
             ),
           )
         : DpadColumn(
@@ -646,18 +752,14 @@ class _SearchScreenState extends BaseScreen<SearchScreen>
               controller: state.scroll,
               padding: padding,
               gridDelegate: style.posterGrid(context),
-              itemCount: children.length,
+              itemCount: count,
               itemBuilder: (_, i) =>
-                  Align(alignment: Alignment.topCenter, child: children[i]),
+                  Align(alignment: Alignment.topCenter, child: card(i)),
             ),
           );
     final scrolling = ScrollConfig(context, child: grid);
     return skeleton ? Skeletonizer(child: scrolling) : scrolling;
   }
-
-  List<Widget> _skeletons() => [
-    for (var i = 0; i < 12; i++) _card(Media.skeleton(), skeleton: true),
-  ];
 
   Widget _empty() {
     if (state.failed.value) {

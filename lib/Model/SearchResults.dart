@@ -136,13 +136,13 @@ class SearchResults {
         genres?.remove(chip.text);
         break;
       case "EXCLUDED_GENRE":
-        excludedGenres?.remove(chip.text);
+        excludedGenres?.remove(chip.text.replaceFirst('Exclude Genre: ', ''));
         break;
       case "TAG":
         tags?.remove(chip.text);
         break;
       case "EXCLUDED_TAG":
-        excludedTags?.remove(chip.text);
+        excludedTags?.remove(chip.text.replaceFirst('Exclude Tag: ', ''));
         break;
     }
   }

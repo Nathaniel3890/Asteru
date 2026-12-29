@@ -40,14 +40,16 @@ class _CalendarScreenState extends BaseScreen<CalendarScreen>
   @override
   Widget buildContent(BuildContext context) {
     final locale = Localizations.localeOf(context).toString();
-    final days = state.days;
+    final timeFormat = DateFormat.jm(locale);
+    final dateFormat = DateFormat.MMMEd(locale);
     return Scaffold(
       backgroundColor: Colors.transparent,
       appBar: AppScreenBar(title: getString.calendarTitle),
       body: Column(
         children: [
           Watch(() {
-            final selected = state.day.value;
+            final days = state.days;
+            final selected = state.upcoming.value ? -2 : state.day.value;
             return ScrollConfig(
               context,
               child: SingleChildScrollView(
@@ -58,8 +60,12 @@ class _CalendarScreenState extends BaseScreen<CalendarScreen>
                 ),
                 child: AppChoiceChips<int>(
                   value: selected,
-                  onChanged: (v) => state.day.value = v,
+                  onChanged: (v) {
+                    if (v != -2) state.day.value = v;
+                    state.upcoming.value = v == -2;
+                  },
                   options: [
+                    AppSegment(-2, label: 'Next up'),
                     for (var i = 0; i < days.length; i++)
                       AppSegment(
                         i - 1,
@@ -128,6 +134,8 @@ class _CalendarScreenState extends BaseScreen<CalendarScreen>
                             icon: Icons.event_busy_rounded,
                             title: failed
                                 ? getString.calendarFailed
+                                : state.upcoming.value
+                                    ? 'No upcoming releases match these filters.'
                                 : state.listOnly.value
                                     ? 'No releases from your list on this day.'
                                     : getString.calendarEmpty,
@@ -139,9 +147,12 @@ class _CalendarScreenState extends BaseScreen<CalendarScreen>
                     ),
                   );
                 }
+                final agenda = state.upcoming.value;
                 return ScrollConfig(
                   context,
                   child: ListView.builder(
+                    key: PageStorageKey((state.day.value, agenda, state.filter.value, state.listOnly.value)),
+                    physics: const AlwaysScrollableScrollPhysics(),
                     padding: EdgeInsets.fromLTRB(
                       Dimens.gap,
                       Dimens.gapXs,
@@ -149,7 +160,22 @@ class _CalendarScreenState extends BaseScreen<CalendarScreen>
                       Dimens.gapXl,
                     ),
                     itemCount: items.length,
-                    itemBuilder: (_, i) => _row(items[i]),
+                    itemBuilder: (_, i) {
+                      final item = items[i];
+                      final row = _row(item, timeFormat);
+                      if (!agenda || (i > 0 &&
+                          DateUtils.isSameDay(items[i - 1].airingAt, item.airingAt))) {
+                        return row;
+                      }
+                      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(8, 14, 8, 6),
+                          child: Text(dateFormat.format(item.airingAt),
+                            style: context.textTheme.titleSmall?.copyWith(color: context.colorScheme.primary)),
+                        ),
+                        row,
+                      ]);
+                    },
                   ),
                 );
               }),
@@ -160,7 +186,7 @@ class _CalendarScreenState extends BaseScreen<CalendarScreen>
     );
   }
 
-  Widget _row(CalendarEntry e) {
+  Widget _row(CalendarEntry e, DateFormat timeFormat) {
     final scheme = context.colorScheme;
     final aired = e.airingAt.isBefore(DateTime.now());
     final service = state.service;
@@ -188,6 +214,7 @@ class _CalendarScreenState extends BaseScreen<CalendarScreen>
                       height: 72,
                       child: cachedNetworkImage(
                         imageUrl: e.media.cover,
+                        width: 52, height: 72,
                         fit: BoxFit.cover,
                       ),
                     ),
@@ -226,9 +253,7 @@ class _CalendarScreenState extends BaseScreen<CalendarScreen>
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       Text(
-                        DateFormat.jm(
-                          Localizations.localeOf(context).toString(),
-                        ).format(e.airingAt),
+                        timeFormat.format(e.airingAt),
                         style: context.textTheme.labelLarge?.copyWith(
                           color: e.expected
                               ? scheme.tertiary
@@ -256,11 +281,9 @@ class _CalendarScreenState extends BaseScreen<CalendarScreen>
                           ],
                         )
                       else if (aired)
-                        Icon(
-                          Icons.check_circle_rounded,
-                          size: 16,
-                          color: scheme.onSurfaceVariant,
-                        ),
+                        Text(calendarCompleted(e) ? (e.chapter ? 'Read' : 'Watched') : 'Aired',
+                          style: context.textTheme.labelSmall?.copyWith(
+                            color: calendarCompleted(e) ? scheme.primary : scheme.onSurfaceVariant)),
                     ],
                   ),
                 ],

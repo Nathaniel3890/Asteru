@@ -575,6 +575,15 @@ Future<void> showPlayerOptions(BuildContext context, PlayerState state) =>
                 return SettingsGroup(
                   key: ValueKey(perTitle),
                   settings: [
+                    if (state.hasNext &&
+                        (state.settings.autoPlay || state.stopAfterEpisode.value))
+                      Setting.switchType(
+                        name: 'Stop after this episode',
+                        description: 'Pause autoplay just for this episode.',
+                        icon: Icons.bedtime_outlined,
+                        isChecked: state.stopAfterEpisode.value,
+                        onSwitchChange: state.setStopAfterEpisode,
+                      ),
                     if (state.request.tracked)
                       Setting.switchType(
                         name: getString.playerPerTitle,

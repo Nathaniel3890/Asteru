@@ -40,12 +40,17 @@ extension on AnilistQueries {
 }
 
 String calendarSelection(int page, int now) {
+  // Query the complete seven local dates shown in Calendar. Use local
+  // midnights so the first and last day survive daylight saving changes.
+  final date = DateTime.fromMillisecondsSinceEpoch(now * 1000);
+  final start = DateTime(date.year, date.month, date.day - 1);
+  final end = DateTime(date.year, date.month, date.day + 6);
   String block(String alias, int index) => '''
   $alias: Page(page: $index, perPage: 50) {
     pageInfo { hasNextPage }
     airingSchedules(
-      airingAt_greater: ${now - 86400},
-      airingAt_lesser: ${now + 86400 * 6},
+      airingAt_greater: ${start.millisecondsSinceEpoch ~/ 1000 - 1},
+      airingAt_lesser: ${end.millisecondsSinceEpoch ~/ 1000},
       sort: TIME_DESC
     ) {
       episode airingAt

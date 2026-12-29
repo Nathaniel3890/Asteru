@@ -39,6 +39,18 @@ jobs:
       - name: Check modified Dart code
         run: |
           flutter analyze --no-fatal-infos --no-fatal-warnings --no-pub \
+            lib/Api/Services/Anilist/Queries/GetCalendarData.dart \
+            lib/Model/SearchResults.dart \
+            lib/Screen/Calendar/CalendarScreen.dart \
+            lib/Screen/Calendar/CalendarState.dart \
+            lib/Screen/MediaList/CatchUp.dart \
+            lib/Screen/MediaList/MediaListScreen.dart \
+            lib/Screen/MediaList/MediaListState.dart \
+            lib/Screen/Player/Components/PlayerSheets.dart \
+            lib/Screen/Search/SavedSearch.dart \
+            lib/Screen/Search/SearchScreen.dart \
+            lib/Screen/Search/SearchState.dart \
+            test/asteru/discovery.dart \
             test/asteru/trailer_player.dart \
             lib/Screen/Detail/Trailer/TrailerSection.dart \
             lib/Screen/Detail/Trailer/TrailerState.dart \

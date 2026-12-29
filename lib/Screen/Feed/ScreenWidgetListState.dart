@@ -206,7 +206,11 @@ class ScreenWidgetListState extends ScreenState {
       _running = null;
       if (queued && mounted) {
         queued = false;
-        unawaited(refresh());
+        if (isVisible()) {
+          unawaited(refresh());
+        } else {
+          dirty = true;
+        }
       }
     }
   }
@@ -306,11 +310,14 @@ class ScreenWidgetListState extends ScreenState {
   }
 
   Future<void> loadTail(String title) async {
-    if (tailLoading || tailDone.contains(title)) return;
+    if (tailLoading || tailDone.contains(title) || !isVisible() ||
+        loadMoreFns[title] == null) return;
+    final initial = mediaByTitle[title];
     tailLoading = true;
     try {
       final more = await loadMoreSection(title);
-      if (!mounted) return;
+      // A refresh may have replaced or removed this section in flight.
+      if (!mounted || !identical(initial, mediaByTitle[title])) return;
       final known = {
         for (final m in mediaByTitle[title] ?? const <Media>[]) m.id,
       };
@@ -323,7 +330,9 @@ class ScreenWidgetListState extends ScreenState {
       } else {
         mediaByTitle[title] = [...?mediaByTitle[title], ...fresh];
       }
-      compose(current.toList());
+      composeThrottled(pendingCompose ?? current.toList());
+    } catch (_) {
+      // loadMoreSection logged the error and rolled the page back for retry.
     } finally {
       tailLoading = false;
     }
@@ -376,11 +385,15 @@ class ScreenWidgetListState extends ScreenState {
     return title == firstTitle || isHidden(title) ? toggleHidden : null;
   }
 
+  int _chipRequest = 0;
+
   Future<void> selectChip(String? id) async {
     final onChip = onChipFn;
     if (onChip == null) return;
+    final request = ++_chipRequest;
     if (id == null || id == chip.value) {
       chip.value = null;
+      chipLoading.value = false;
       chipMedia.value = null;
       return;
     }
@@ -389,12 +402,12 @@ class ScreenWidgetListState extends ScreenState {
     try {
       final picked = chips.firstWhere((c) => c.id == id);
       final media = await onChip(picked);
-      if (chip.value == id) chipMedia.value = media;
+      if (mounted && request == _chipRequest) chipMedia.value = media;
     } catch (e, st) {
       logError('ScreenWidgetListState', e, st);
-      if (chip.value == id) chipMedia.value = null;
+      if (mounted && request == _chipRequest) chipMedia.value = null;
     } finally {
-      if (chip.value == id) chipLoading.value = false;
+      if (mounted && request == _chipRequest) chipLoading.value = false;
     }
   }
 
