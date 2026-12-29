@@ -16,6 +16,21 @@ The starting point is [Dartotsu v1.2.2](https://github.com/aayush2622/Dartotsu/t
 | Tracking and discovery | [Account sync](lib/Screen/Settings/Sync/Data/SyncController.dart), [search filters](lib/Screen/Search/Components/SearchFilterSheet.dart), [profile statistics](lib/Screen/Social/Components/ProfileStatsTab.dart), [custom lists](lib/Api/Services/Anilist/Screens/Settings.dart), [list-based recommendations](lib/Api/Services/Anilist/Queries/GetHomePageData.dart) and a [rolling seven-day schedule](lib/Screen/Calendar/CalendarState.dart) already exist. Support varies by service. | A persistent **My list only** filter narrows the calendar. The [progress mirror](lib/Api/Services/Anilist/ProgressMirror.dart) sends in-app AniList progress and completions to the exact MAL ID when both accounts are connected. |
 | Appearance | [Appearance](lib/Screen/Settings/Categories/AppearanceSettings.dart) includes AMOLED black, accent colors, high refresh rate and card customization. AniList has editable home sections. | Added a flat tab bar option. No forced refresh rate or color override. |
 
+## Discovery and playback checks
+
+These checks cover the changes in 0.3.16. The [automated tests](test/asteru/discovery.dart) cover the data and request handling. Use a device for the interactions below.
+
+| Try this | Expected behavior |
+| --- | --- |
+| Bookmark a filtered anime search, including an excluded genre. Clear the field and reopen the bookmark. | The same filters and sort order return on page one. Delete the excluded genre chip to include that genre again. |
+| Switch search type, account or service. Enable incognito and search for a new term. | Each context has separate saved searches. Incognito hides the shortcuts and leaves the new query out of recent searches. |
+| Scroll through several pages. Start a different search while a page is loading. | Earlier results stay out of the new grid. If a later page fails, retry it without losing the preceding pages. |
+| Open **Catch up** with the same show in two custom lists, 2 watched, episode 5 airing next and 12 planned. | One row shows episode 3 next and 2 left. Advance to episode 4 and refresh. The row disappears. |
+| Check an unfinished series with only a planned total, then a finished manga with 79 of 85 chapters read. | The series stays out until release data is available. The manga shows chapter 80 next and 6 left. |
+| In Calendar, enable **My list only** and **Next up**. Compare with day tabs, including a broadcast near midnight. | The agenda starts at the current time and ends after the fifth following local date. A confirmed episode at or below tracked progress gets a watched label after airing. |
+| Change Home filters quickly, leave the tab during a refresh, then return. | The final filter wins, and queued refreshes wait for a visible tab. |
+| With autoplay enabled, choose **Stop after this episode**. Change quality, finish the episode, then manually start another. | A quality change keeps the preference. The episode ends without a countdown. Autoplay is available again on the next episode. |
+
 ## Charts and notifications
 
 The previous chart API returned HTTP 404 for every tab. The [chart reader](lib/Core/Services/Api/AniTrendz.dart) now extracts the matching ranking data from the current public pages, with the chart slug and date checked in automated tests. Changes to the site can affect parsing.
