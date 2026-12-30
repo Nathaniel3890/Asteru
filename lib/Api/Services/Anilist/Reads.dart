@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:collection';
 import 'dart:convert';
 
 class _PendingRead {
@@ -14,7 +13,7 @@ class _PendingRead {
 /// Only successfully parsed, explicitly opted-in reads can be reused.
 class AniListReads {
   final _pending = <String, _PendingRead>{};
-  final _recent = LinkedHashMap<String, ({DateTime at, String body})>();
+  final _recent = <String, ({DateTime at, String body})>{};
   final DateTime Function() _clock;
   String? _session;
   int _size = 0;

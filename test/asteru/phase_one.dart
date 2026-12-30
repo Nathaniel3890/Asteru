@@ -54,7 +54,7 @@ void phaseOneTests() {
   test('12 incremental sections build 12 descriptors and preserve order', () async {
     var builds = 0;
     final frames = await sectionWidgets(
-      List.generate<SectionJob>(12, (i) => () async => {'row$i': [show(i)]}),
+      List<SectionJob>.generate(12, (i) => () async => {'row$i': [show(i)]}),
       build: (title, rows) {
         builds++;
         return ScreenWidget.media(title, rows);
@@ -80,7 +80,7 @@ void phaseOneTests() {
     final entered = Completer<void>();
     var started = 0;
     final result = scope.run(() => runSectionJobsIndexed(
-      List.generate<SectionJob>(14, (i) => () async {
+      List<SectionJob>.generate(14, (i) => () async {
         started++;
         if (started == 4) entered.complete();
         await gate.future;

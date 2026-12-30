@@ -184,7 +184,9 @@ class ScreenWidgetListState extends ScreenState {
     }
     final scope = SectionReload(force: manual);
     _scope = scope;
-    return _running = scope.run(() => Future<void>.microtask(_refresh));
+    final next = scope.run<Future<void>>(() => Future<void>.microtask(_refresh));
+    _running = next;
+    return next;
   }
 
   Future<void> _refresh() async {

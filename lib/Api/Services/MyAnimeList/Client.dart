@@ -47,7 +47,7 @@ class MalClient {
   final _reads = <String, Future<NetworkResponse<dynamic>>>{};
   String? _session;
 
-  MalClient(this._token, this._refresh, {NetworkManager? network}) : _network = network;
+  MalClient(this._token, this._refresh, {this._network});
 
   NetworkManager get _net => _network ?? find<NetworkManager>();
 
@@ -91,7 +91,7 @@ class MalClient {
     try {
       return await request;
     } finally {
-      if (identical(_reads[key], request)) _reads.remove(key);
+      if (identical(_reads[key], request)) unawaited(_reads.remove(key));
       if (_reads.isEmpty) _session = null;
     }
   }
