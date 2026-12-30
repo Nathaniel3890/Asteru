@@ -55,6 +55,8 @@ jobs:
             lib/Screen/Player/Engine/PlayerSettings.dart \
             lib/Screen/Settings/Categories/PlayerSettings.dart \
             test/asteru/buffer_catalog.dart \
+            lib/Screen/Extension/Data/DirectoryGuides.dart \
+            test/asteru/repository_live.dart \
             lib/Screen/Extension/Data/RepositoryCatalog.dart \
             lib/Screen/Extension/Data/RepositoryDirectory.dart \
             lib/Screen/Extension/RepositoryDirectoryScreen.dart \
@@ -169,6 +171,10 @@ jobs:
         run: |
           set -euo pipefail
           flutter test --no-pub test/asteru/asteru_test.dart
+      - name: Check live repository directories on request
+        if: contains(github.event.head_commit.message, '[check directories]')
+        continue-on-error: true
+        run: flutter test --no-pub --reporter expanded test/asteru/repository_live.dart
       - name: Check native report redaction and truncated input
         run: |
           javac -d "$RUNNER_TEMP" android/app/src/main/java/ani/aayush262/dartotsu/NativeTrace.java test/asteru/NativeTraceTest.java

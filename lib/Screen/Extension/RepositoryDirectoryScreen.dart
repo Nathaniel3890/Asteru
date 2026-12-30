@@ -35,6 +35,8 @@ class _DirectoryState extends State<RepositoryDirectoryScreen> {
   final _directory = RepositoryDirectory();
   final _saved = <(String, ItemType), List<Repo>>{};
   late ItemType? _type = widget.initial;
+  static const _all = 'All directories';
+  String _source = _all;
   String _query = '';
   bool _refreshing = false;
   String? _busy;
@@ -54,9 +56,15 @@ class _DirectoryState extends State<RepositoryDirectoryScreen> {
       setState(() {});
     }
     final previous = _directory.listings.map((e) => e.key).toSet();
-    await _directory.refresh(force: !initial);
+    try {
+      await _directory.refresh(force: !initial);
+    } catch (_) {
+      if (mounted) _notice('Couldn’t check for new repositories. Try again later.');
+      return;
+    } finally {
+      if (mounted) setState(() => _refreshing = false);
+    }
     if (!mounted) return;
-    setState(() => _refreshing = false);
     if (!initial && _directory.failed.isEmpty) {
       final count = _directory.listings.where((e) => !previous.contains(e.key)).length;
       _notice(count == 0 ? 'Directory up to date' : 'New repositories found · $count');
@@ -97,7 +105,7 @@ class _DirectoryState extends State<RepositoryDirectoryScreen> {
             children: [
               Text('${repositoryKindName(type)} · ${service.name} · ${item.origin}'),
               const SizedBox(height: 12),
-              SelectableText(item.url, style: Theme.of(context).textTheme.bodySmall),
+              SelectableText(item.installUrl, style: Theme.of(context).textTheme.bodySmall),
               const SizedBox(height: 16),
               if (switching)
                 Text('This changes the ${type.name} manager from '
@@ -134,7 +142,7 @@ class _DirectoryState extends State<RepositoryDirectoryScreen> {
       await service.initializeInstalled(type);
       if (!mounted) return;
       if (existing == null) {
-        await service.addRepo(item.url, type).drain<void>();
+        await service.addRepo(item.installUrl, type).drain<void>();
       } else {
         await service.selectRepo(existing, type);
       }
@@ -158,9 +166,12 @@ class _DirectoryState extends State<RepositoryDirectoryScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final failed = _directory.failed.map((e) => e.label).join(' and ');
+    final failed = _directory.failed.map((e) => e.label).toSet().join(', ');
+    final sources = {_all, ...DirectorySource.values.map((e) => e.label)};
     final results = _directory.listings.where((item) =>
-        (_type == null || _type == item.type) && item.matches(_query) && _service(item) != null)
+        (_type == null || _type == item.type) &&
+        (_source == _all || item.fromDirectory(_source)) &&
+        item.matches(_query) && _service(item) != null)
         .toList()..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
     return PopScope<ItemType>(
       canPop: _busy == null,
@@ -209,9 +220,27 @@ class _DirectoryState extends State<RepositoryDirectoryScreen> {
                       ),
                   ]),
                   const SizedBox(height: 12),
-                  Text('Third-party repositories · ${results.length}', style: theme.textTheme.titleMedium),
+                  Row(children: [
+                    Icon(Icons.filter_list_rounded, color: theme.colorScheme.primary),
+                    const SizedBox(width: 10),
+                    Expanded(child: DropdownButtonHideUnderline(
+                      child: DropdownButton<String>(
+                        value: _source,
+                        isExpanded: true,
+                        borderRadius: BorderRadius.circular(18),
+                        items: [
+                          for (final label in sources)
+                            DropdownMenuItem(value: label, child: Text(label,
+                                maxLines: 1, overflow: TextOverflow.ellipsis)),
+                        ],
+                        onChanged: _busy != null ? null : (s) => setState(() => _source = s ?? _all),
+                      ),
+                    )),
+                    const SizedBox(width: 16),
+                    Text('${results.length} found', style: theme.textTheme.labelLarge),
+                  ]),
                   const SizedBox(height: 4),
-                  Text('Extensions Hub and community listings refresh when you open this page after 12 hours. Pull down to check now.',
+                  Text('Third-party listings refresh when opened after 12 hours. Pull down to check now.',
                       style: theme.textTheme.bodySmall),
                   if (failed.isNotEmpty && !_refreshing)
                     TextButton.icon(
@@ -222,7 +251,7 @@ class _DirectoryState extends State<RepositoryDirectoryScreen> {
                   const SizedBox(height: 12),
                   if (results.isEmpty && !_refreshing)
                     const Padding(padding: EdgeInsets.symmetric(vertical: 40),
-                        child: Text('No matches. Try All or clear your search.', textAlign: TextAlign.center)),
+                        child: Text('No matches. Try all directories, another category or a shorter search.', textAlign: TextAlign.center)),
                   for (final item in results) _tile(item, theme),
                 ],
               ),
@@ -246,7 +275,15 @@ class _DirectoryState extends State<RepositoryDirectoryScreen> {
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
         onTap: open,
         title: Text(item.name, style: theme.textTheme.titleMedium),
-        subtitle: Text('${repositoryKindName(item.type)} · ${item.managerLabel}\n${item.project}'),
+        subtitle: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('${repositoryKindName(item.type)} · ${item.managerLabel}'),
+            Text(item.origin, style: theme.textTheme.labelSmall?.copyWith(
+                color: theme.colorScheme.primary)),
+          ],
+        ),
         trailing: _busy == item.key
             ? const SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2))
             : saved == null

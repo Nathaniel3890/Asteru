@@ -15,6 +15,9 @@ String repositoryKindName(ItemType type) => switch (type) {
 /// index representations. Preserve case-sensitive branch and subfolder names.
 String repositoryIdentity(String input) {
   final raw = input.trim().replaceAll(RegExp(r'/+$'), '');
+  if (raw == 'https://repo.shosetsu.app/universe') {
+    return 'https://gitlab.com/shosetsuorg/extensions/-/raw/dev';
+  }
   final uri = Uri.tryParse(raw);
   if (uri == null || uri.hasQuery || uri.hasFragment) return raw;
   final parts = uri.pathSegments.toList();
@@ -43,11 +46,27 @@ class RepositoryListing {
   final String origin;
   const RepositoryListing(this.name, this.url, this.type, this.manager, this.origin);
 
-  String get key => '${type.name}/$manager/${repositoryIdentity(url)}';
-  String get project => Uri.parse(url).pathSegments.take(2).join('/');
+  // Shosetsu's bridge appends index.json itself and stores the directory.
+  String get installUrl => manager == 'shosetsu'
+      ? url.substring(0, url.length - 'index.json'.length) : url;
+
+  String get key => '${type.name}/$manager/${repositoryIdentity(installUrl)}';
+
+  String get project {
+    final uri = Uri.parse(url);
+    if (uri.host.endsWith('.github.io')) {
+      return '${uri.host}/${uri.pathSegments.first}';
+    }
+    return uri.pathSegments.take(2).join('/');
+  }
+
+  bool fromDirectory(String label) => origin.split(' · ').contains(label);
+
   String get managerLabel => switch (manager) {
     'aniyomi' => type == ItemType.manga ? 'Aniyomi · Mihon' : 'Aniyomi',
     'ireader' => 'IReader',
+    'lnreader' => 'LNReader',
+    'shosetsu' => 'Shosetsu',
     'tsundoku' => 'Tsundoku',
     'mangayomi' => 'Mangayomi',
     _ => manager,
@@ -76,13 +95,22 @@ class RepositoryListing {
         RegExp(r'[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]').hasMatch(name)) {
       return null;
     }
-    if (!RegExp(r'^https://raw\.githubusercontent\.com/[a-zA-Z0-9-]+/[a-zA-Z0-9_.-]+/([a-zA-Z0-9_.-]+/)+[a-zA-Z0-9_.-]+$').hasMatch(url) &&
+    const shosetsuIndexes = {
+      'https://gitlab.com/shosetsuorg/extensions/-/raw/dev/index.json',
+      'https://repo.shosetsu.app/universe/index.json',
+      'https://jobobby04.github.io/ShosetsuExtensions/master/index.json',
+    };
+    if (!(manager == 'shosetsu' && shosetsuIndexes.contains(url)) &&
+        !RegExp(r'^https://raw\.githubusercontent\.com/[a-zA-Z0-9-]+/[a-zA-Z0-9_.-]+/([a-zA-Z0-9_.-]+/)+[a-zA-Z0-9_.-]+$').hasMatch(url) &&
         !RegExp(r'^https://codeberg\.org/[a-zA-Z0-9_-]+/[a-zA-Z0-9_.-]+/raw/branch/([a-zA-Z0-9_.-]+/)+[a-zA-Z0-9_.-]+$').hasMatch(url)) {
       return null;
     }
     if (url.split('/').any((p) => p == '.' || p == '..')) return null;
     final file = url.split('/').last;
-    if (manager == 'mangayomi') {
+    if (manager == 'lnreader' || manager == 'shosetsu') {
+      final expected = manager == 'lnreader' ? 'plugins.min.json' : 'index.json';
+      if (type != ItemType.novel || file != expected) return null;
+    } else if (manager == 'mangayomi') {
       final expected = switch (type) {
         ItemType.anime => 'anime_index.json',
         ItemType.manga => 'index.json',
@@ -94,7 +122,9 @@ class RepositoryListing {
           ? const {'ireader', 'tsundoku'}
           : const {'aniyomi'};
       if (!allowed.contains(manager) ||
-          !const {'index.min.json', 'index.pb'}.contains(file)) return null;
+          !const {'index.min.json', 'index.pb'}.contains(file)) {
+        return null;
+      }
     }
     return RepositoryListing(name.trim(), url, type, manager, origin);
   }
@@ -103,7 +133,17 @@ class RepositoryListing {
 List<RepositoryListing> distinctRepositories(Iterable<RepositoryListing> input) {
   final byKey = <String, RepositoryListing>{};
   for (final item in input) {
-    byKey.putIfAbsent(item.key, () => item);
+    final key = item.key;
+    final existing = byKey[key];
+    if (existing == null) {
+      byKey[key] = item;
+      continue;
+    }
+    final origins = {...existing.origin.split(' · '), ...item.origin.split(' · ')};
+    // Keep the current protobuf endpoint if another directory still lists JSON.
+    final chosen = item.url.endsWith('/index.pb') ? item : existing;
+    byKey[key] = RepositoryListing(existing.name, chosen.url, item.type,
+        item.manager, origins.join(' · '));
   }
   return byKey.values.toList();
 }
@@ -142,7 +182,9 @@ List<RepositoryListing> decodeHub(String body, String origin) {
         'github/ni3x/aniyomi-extensions/repo',
         'github/yuzono/manga-repo/repo',
         'github/dannovels/novel-extensions/repo',
-      }.contains(identity)) continue;
+      }.contains(identity)) {
+        continue;
+      }
       if (const {
         'github/secozzi/aniyomi-extensions/repo',
         'github/keiyoushi/extensions/repo',
@@ -167,8 +209,8 @@ List<RepositoryListing> decodeHub(String body, String origin) {
 }
 
 String? savedDirectoryUrl(RepositoryListing item, Iterable<String> urls) {
-  if (urls.contains(item.url)) return item.url;
-  final identity = repositoryIdentity(item.url);
+  if (urls.contains(item.installUrl)) return item.installUrl;
+  final identity = repositoryIdentity(item.installUrl);
   return urls.where((url) {
     // An obsolete JSON-only endpoint cannot substitute for its replacement.
     if (item.url.endsWith('/index.pb') && url.endsWith('/index.min.json')) return false;
