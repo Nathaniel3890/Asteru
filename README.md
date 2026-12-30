@@ -4,7 +4,7 @@
   <p><strong>Keep up with the anime you watch and the manga you read.</strong><br>
   An Android app for AniList and MyAnimeList, built on Dartotsu.</p>
   <p>
-    <a href="https://github.com/Nathaniel3890/Asteru/releases/download/v0.3.19/Asteru-0.3.19-arm64.apk"><img alt="Download Asteru 0.3.19 for Android ARM64" src="https://img.shields.io/badge/Download_APK-0.3.19-70E1CF?style=for-the-badge&amp;logo=android&amp;logoColor=70E1CF&amp;labelColor=161B26"></a>
+    <a href="https://github.com/Nathaniel3890/Asteru/releases/download/v0.3.20/Asteru-0.3.20-arm64.apk"><img alt="Download Asteru 0.3.20 for Android ARM64" src="https://img.shields.io/badge/Download_APK-0.3.20-70E1CF?style=for-the-badge&amp;logo=android&amp;logoColor=70E1CF&amp;labelColor=161B26"></a>
   </p>
   <p>
     <a href="https://github.com/Nathaniel3890/Asteru/releases/latest">Release notes &amp; checksum</a> ·
@@ -43,7 +43,7 @@
 
 ## Install
 
-1. Download the [Android ARM64 APK](https://github.com/Nathaniel3890/Asteru/releases/download/v0.3.19/Asteru-0.3.19-arm64.apk) from GitHub Releases.
+1. Download the [Android ARM64 APK](https://github.com/Nathaniel3890/Asteru/releases/download/v0.3.20/Asteru-0.3.20-arm64.apk) from GitHub Releases.
 2. Open the file and choose **Install**. If you have Asteru 0.3.0 or newer, choose **Update** to keep the same installation, accounts and settings.
 3. Sign in to your preferred tracker. For future updates, open **Settings → About → Check now**.
 
@@ -86,7 +86,11 @@ Pull down or tap refresh to check for new repositories. The directory also check
 - Connect both accounts and enable **Settings → Account → Sync lists → Options → AniList → MyAnimeList progress**. In-app edits use exact MAL IDs and preserve higher progress, scores and notes. Private and incognito entries are skipped. Use full sync for changes made outside Asteru.
 - Open **Info → MAL statistics** to see the score, vote distribution and list totals. From AniList, the title needs a matching MAL ID.
 - Allow Android notifications, enable **Settings → Notifications → AniList → System notifications**, and turn on airing alerts on AniList. Related notifications are grouped. Android battery restrictions can delay delivery.
-- Asteru checks installed extensions at launch. Choose a category to review updates or adjust **Settings → Extensions → Extension update alerts**.
+- At launch, the extension update sheet shows how many updates are available and which extensions have them. Tap a category to review installed extensions. Swipe down or choose **Later** to dismiss. Manage the alert under **Settings → Extensions → Extension update alerts**.
+
+<p align="center">
+  <img src="docs/screenshots/extension-updates-red.png" width="330" alt="Extension updates in the Red theme with sample anime, manga and novel updates">
+</p>
 
 </details>
 
