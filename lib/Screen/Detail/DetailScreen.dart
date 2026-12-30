@@ -1,3 +1,4 @@
+import 'DetailTabHistory.dart';
 import 'Components/InfoLayout.dart';
 import 'dart:async';
 
@@ -58,6 +59,7 @@ class DetailScreen extends StatefulWidget {
 class _DetailScreenState extends BaseScreen<DetailScreen>
     with ScreenStateHost<DetailScreen, DetailState> {
   Animation<double>? _entrance;
+  late final _history = DetailTabHistory(state.tab.value);
 
   @override
   void didChangeDependencies() {
@@ -171,10 +173,18 @@ class _DetailScreenState extends BaseScreen<DetailScreen>
         ],
       ),
     );
-    return Scaffold(
+    final page = Scaffold(
       backgroundColor: Colors.transparent,
       body: FloatingNavLayout(nav: nav, content: content),
     );
+    return Watch(() {
+      state.tab.value;
+      return DetailTabBack(
+        previous: _history.previous,
+        select: _selectTab,
+        child: page,
+      );
+    });
   }
 
   Widget _sheet(BuildContext context) {
@@ -253,7 +263,7 @@ class _DetailScreenState extends BaseScreen<DetailScreen>
         !next.hidden.contains(InfoBlock.themes) && !find<OfflineMode>().isOffline.value) {
       unawaited(state.themes.load());
     }
-    _selectTab(0);
+    _selectTab(0, resetScroll: true);
     if (state.scroll.hasClients) state.scroll.jumpTo(0);
   }
 
@@ -322,10 +332,24 @@ class _DetailScreenState extends BaseScreen<DetailScreen>
     );
   }
 
-  void _selectTab(int index) {
-    final reset = index == 3 || state.tab.value == 3;
+  void _selectTab(int index, {bool resetScroll = false}) {
+    final from = state.tab.value;
+    if (from == index) return;
+    final scroll = state.scroll;
+    final offset = scroll.hasClients ? scroll.offset : null;
+    final saved = _history.visit(index, offset);
     state.selectTab(index);
-    if (reset && state.scroll.hasClients) state.scroll.jumpTo(0);
+    if (resetScroll || offset == null) return;
+    final target = saved ?? (index == 3 || from == 3
+        ? 0.0
+        : offset.clamp(0.0, detailHeaderCollapseRange()).toDouble());
+    // Sliver extents belong to the old tab until the next layout.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || state.tab.value != index || !scroll.hasClients) return;
+      final p = scroll.position;
+      final value = target.clamp(p.minScrollExtent, p.maxScrollExtent).toDouble();
+      if ((p.pixels - value).abs() > 0.5) scroll.jumpTo(value);
+    });
   }
 
   Widget _trailers(bool gallery) {

@@ -1,3 +1,5 @@
+import '../HomeHides.dart';
+import '../../Detail/ListEditorSheet.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -37,7 +39,10 @@ class _ResumeShelfState extends State<ResumeShelf> {
 
   Widget _build(BuildContext context) {
     ResumeStore.entries.length;
-    final list = ResumeStore.visible(widget.service);
+    final hidden = HomeHides.forService(widget.service).pref.rx.value;
+    final list = ResumeStore.visible(widget.service)
+        .where((e) => !hidden.contains(HomeHides.resumeKey(e)))
+        .toList();
     if (list.isEmpty) return const SizedBox.shrink();
     void openAll() => unawaited(
       navigateToPage(context, ResumeScreen(service: widget.service)),
@@ -50,7 +55,7 @@ class _ResumeShelfState extends State<ResumeShelf> {
       onTrailingIconTap: openAll,
       onTitleTap: openAll,
       items: [
-        for (final entry in list) resumeItem(context, widget.service, entry),
+        for (final entry in list) resumeItem(context, widget.service, entry, fromHome: true),
       ],
     );
   }
@@ -69,8 +74,9 @@ CardStyle resumeCardStyle(double scale, {required int lines}) {
 ShelfCardItem resumeItem(
   BuildContext context,
   MediaService service,
-  ResumeEntry entry,
-) {
+  ResumeEntry entry, {
+  bool fromHome = false,
+}) {
   final left = resumeLeft(entry);
   final subtitle = resumeDetail(entry);
   return ShelfCardItem(
@@ -81,7 +87,9 @@ ShelfCardItem resumeItem(
     progress: entry.fraction.clamp(0.0, 1.0),
     progressText: left,
     onTap: () => openResume(context, service, entry),
-    onLongPress: () => ResumeStore.remove(entry),
+    onLongPress: fromHome
+        ? () => showQuickListEditor(context, service, entry.buildMedia(), fromHome: true)
+        : () => ResumeStore.remove(entry),
     cardBuilder: (card) => Stack(
       children: [
         card,

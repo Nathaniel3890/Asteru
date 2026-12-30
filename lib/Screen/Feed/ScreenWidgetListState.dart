@@ -1,3 +1,4 @@
+import '../Home/HomeHides.dart';
 import '../../Model/SectionLayout.dart';
 
 import 'dart:async';
@@ -118,7 +119,9 @@ class ScreenWidgetListState extends ScreenState {
   final chip = Live<String?>(null);
   final chipMedia = Live<List<Media>?>(null);
   final chipLoading = false.live;
-  final showHidden = false.live;
+  final _visibilityChanged = Trigger();
+  String? _revealAt;
+  bool _hasHidden = false;
   String? firstTitle;
 
   final seen = <String>{};
@@ -375,15 +378,21 @@ class ScreenWidgetListState extends ScreenState {
   }
 
   List<ScreenWidget> visible(List<ScreenWidget> list) {
-    final visible = [
-      for (final e in list)
-        if (!e.isCarousel && (showHidden.value || !isHidden(e.title))) e,
-    ];
-    final shown = [
-      ...visible.where((e) => isHidden(e.title)),
-      ...visible.where((e) => !isHidden(e.title)),
-    ];
-    firstTitle = shown.firstWhereOrNull((e) => e.title != null)?.title;
+    _visibilityChanged.track();
+    final hidden = <ScreenWidget>[];
+    final shown = <ScreenWidget>[];
+    for (final item in list) {
+      if (item.isCarousel) continue;
+      (isHidden(item.title) ? hidden : shown).add(item);
+    }
+    firstTitle = shown.firstWhereOrNull((e) => e.isMedia)?.title;
+    _hasHidden = hidden.isNotEmpty;
+    if (!_hasHidden) _revealAt = null;
+    final anchor = _revealAt;
+    if (anchor != null) {
+      final index = shown.indexWhere((item) => item.title == anchor);
+      shown.insertAll(index + 1, hidden);
+    }
     return shown;
   }
 
@@ -396,14 +405,22 @@ class ScreenWidgetListState extends ScreenState {
   bool isHidden(String? title) =>
       title != null && (isHiddenFn?.call(title) ?? false);
 
-  void toggleHidden() {
-    showHidden.value = !showHidden.value;
-    unawaited(HapticFeedback.mediumImpact());
+  void concealHidden() {
+    if (_revealAt == null) return;
+    _revealAt = null;
+    _visibilityChanged.fire();
   }
 
   VoidCallback? titleLongPress(String title) {
-    if (!current.any((e) => isHidden(e.title))) return null;
-    return title == firstTitle || isHidden(title) ? toggleHidden : null;
+    if (!_hasHidden) return null;
+    if (title != firstTitle && !isHidden(title) && !isContinueTitle(title)) {
+      return null;
+    }
+    return () {
+      _revealAt = _revealAt == null && !isHidden(title) ? title : null;
+      _visibilityChanged.fire();
+      unawaited(HapticFeedback.mediumImpact());
+    };
   }
 
   int _chipRequest = 0;

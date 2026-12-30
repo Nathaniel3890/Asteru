@@ -111,6 +111,7 @@ class MediaSection extends StatelessWidget {
   static const _unreadSections = {
     'Continue Watching',
     'Continue Reading',
+    'Hidden from Home',
     kHiddenMediaTitle,
   };
 

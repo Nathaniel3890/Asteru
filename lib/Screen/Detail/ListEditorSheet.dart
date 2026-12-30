@@ -1,3 +1,4 @@
+import '../Home/HomeHides.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -21,6 +22,7 @@ CustomBottomDialog _editorDialog(
   required ListEditorScreenView view,
   required Mutations mutations,
   required Future<void> Function() onSaved,
+  Widget? homeAction,
 }) {
   final session = ListEditorSession(
     media: media,
@@ -31,6 +33,7 @@ CustomBottomDialog _editorDialog(
   return CustomBottomDialog(
     title: media.mainName,
     viewList: [
+      ?homeAction,
       for (final w in view.build(media, session.draft)) ScreenWidgetView(w),
       const SizedBox(height: 12),
     ],
@@ -64,9 +67,11 @@ CustomBottomDialog _localRemoveDialog(
   BuildContext context,
   MediaService service,
   Media media,
+  Widget? homeAction,
 ) => CustomBottomDialog(
   title: media.mainName,
   viewList: [
+    ?homeAction,
     Padding(
       padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
       child: Text(getString.localEntryNote),
@@ -94,25 +99,35 @@ CustomBottomDialog _localRemoveDialog(
 void showQuickListEditor(
   BuildContext context,
   MediaService service,
-  Media media,
-) {
+  Media media, {
+  bool fromHome = false,
+}) {
+  final hides = HomeHides.forService(service);
+  final action = fromHome || hides.contains(media)
+      ? HomeHideAction(hides: hides, media: media)
+      : null;
   if (media.isLocal && service.isLoggedIn) {
     unawaited(HapticFeedback.mediumImpact());
     showCustomBottomDialog(
       context,
-      _localRemoveDialog(context, service, media),
+      _localRemoveDialog(context, service, media, action),
     );
     return;
   }
   final mutations = service.getMutations;
   if (mutations == null) {
+    if (action != null) {
+      showCustomBottomDialog(context,
+          CustomBottomDialog(title: media.mainName, viewList: [action]));
+      return;
+    }
     snackString(getString.noListToEdit(service.name));
     return;
   }
   unawaited(HapticFeedback.mediumImpact());
   showCustomBottomDialog(
     context,
-    _QuickListEditor(service: service, media: media, mutations: mutations),
+    _QuickListEditor(service: service, media: media, mutations: mutations, homeAction: action),
   );
 }
 
@@ -121,7 +136,10 @@ class _QuickListEditor extends StatefulWidget {
   final Media media;
   final Mutations mutations;
 
+  final Widget? homeAction;
+
   const _QuickListEditor({
+    this.homeAction,
     required this.service,
     required this.media,
     required this.mutations,
@@ -152,6 +170,7 @@ class _QuickListEditorState extends State<_QuickListEditor>
         view: state.view,
         mutations: widget.mutations,
         onSaved: state.invalidate,
+        homeAction: widget.homeAction,
       );
     }
     final draft = ListEditorDraft(
@@ -161,6 +180,7 @@ class _QuickListEditorState extends State<_QuickListEditor>
     return CustomBottomDialog(
       title: widget.media.mainName,
       viewList: [
+        ?widget.homeAction,
         Skeletonizer(
           child: Column(
             children: [

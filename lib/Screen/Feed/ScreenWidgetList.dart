@@ -1,3 +1,4 @@
+import '../../Core/Services/SectionTitles.dart';
 import '../../Model/SectionLayout.dart';
 
 import 'dart:async';
@@ -28,6 +29,7 @@ class ScreenWidgetList extends StatefulWidget {
   final String? cacheId;
   final String? cacheScope;
   final Widget? header;
+  final List<ScreenWidget> Function(List<ScreenWidget>)? project;
   final void Function(Media media, String? heroTag)? onMediaTap;
   final void Function(Media media)? onMediaLongPress;
   final Stream<Object?>? reloadOn;
@@ -45,6 +47,7 @@ class ScreenWidgetList extends StatefulWidget {
     this.cacheId,
     this.cacheScope,
     this.header,
+    this.project,
     this.onMediaTap,
     this.onMediaLongPress,
     this.reloadOn,
@@ -123,6 +126,7 @@ class _ScreenWidgetListState extends State<ScreenWidgetList>
 
   void _flush() {
     if (!mounted) return;
+    if (_tickers?.value == false) state.concealHidden();
     final animation = ModalRoute.of(context)?.secondaryAnimation;
     if (animation == null || animation.isDismissed) {
       state.flushDirty();
@@ -157,7 +161,7 @@ class _ScreenWidgetListState extends State<ScreenWidgetList>
     return RefreshIndicator(
       onRefresh: () => Future.wait([state.pull(), ?widget.onPull?.call()]),
       child: Watch(() {
-        final list = state.current;
+        final list = widget.project?.call(state.current) ?? state.current;
         final empty = list.isEmpty;
         final showError = state.error.value != null && empty;
         final showEmpty = empty && !showError && state.loaded.value;
@@ -240,10 +244,6 @@ class _ScreenWidgetListState extends State<ScreenWidgetList>
   }
 
   List<Widget> _sections(List<ScreenWidget> sections) {
-    final hidden = [
-      for (final item in sections)
-        if (state.isHidden(item.title)) item,
-    ];
     final out = <Widget>[];
     var chunk = <ScreenWidget>[];
     var chunkIndex = 0;
@@ -263,10 +263,8 @@ class _ScreenWidgetListState extends State<ScreenWidgetList>
       }
     }
 
-    hidden.forEach(add);
-    flush();
     for (final item in sections) {
-      if (!hidden.contains(item)) add(item);
+      add(item);
     }
     flush();
     return out;
@@ -373,6 +371,14 @@ class _ScreenWidgetListState extends State<ScreenWidgetList>
 
   Widget _section(int index, ScreenWidget item) {
     final title = item.title!;
+    final hold = state.titleLongPress(title);
+    if (hold != null && item.media!.isEmpty) {
+      return Padding(
+        key: ValueKey('section-$title'),
+        padding: EdgeInsets.symmetric(horizontal: Dimens.pagePad, vertical: 14),
+        child: SectionHeader(title: sectionLabel(title), onLongPress: hold),
+      );
+    }
     final firstSeen = state.seen.add(title) && index < 4;
     final data = MediaSectionData(
       type: item.sectionType,
@@ -383,8 +389,7 @@ class _ScreenWidgetListState extends State<ScreenWidgetList>
       onMediaLongPress: widget.onMediaLongPress == null
           ? null
           : (ctx, idx, m) => widget.onMediaLongPress!(m),
-      onTitleTap: state.titleLongPress(title),
-      onTitleLongPress: state.titleLongPress(title),
+      onTitleLongPress: hold,
       onLoadMore: state.loadMoreFns[title] == null
           ? null
           : () => state.loadMoreSection(title),

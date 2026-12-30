@@ -65,6 +65,13 @@ jobs:
             lib/Api/Services/MyAnimeList/Client.dart \
             lib/Widgets/Shelf/MediaCarousel.dart \
             test/asteru/phase_one.dart \
+            lib/Screen/Detail/DetailTabHistory.dart \
+            lib/Screen/Detail/ListEditorSheet.dart \
+            lib/Screen/Feed/ScreenWidgetList.dart \
+            lib/Screen/Home/Components/ResumeShelf.dart \
+            lib/Screen/Home/HomeHides.dart \
+            lib/Widgets/Shelf/MediaSection.dart \
+            test/asteru/home_and_back.dart \
             test/asteru/discovery.dart \
             test/asteru/trailer_player.dart \
             lib/Screen/Detail/Trailer/TrailerSection.dart \

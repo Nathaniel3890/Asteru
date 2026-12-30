@@ -1,3 +1,5 @@
+import 'HomeHides.dart';
+import '../Detail/Watch/Data/Media/ResumeStore.dart';
 import '../../Core/Offline/OfflineMode.dart';
 import '../Downloads/Components/OfflineFeed.dart';
 
@@ -32,8 +34,26 @@ class HomeFeed extends StatelessWidget {
     final view = service.homeView;
     final id = '${service.id}/home/${signedIn ? 'api' : 'local'}';
 
-    final scope = service.feedScope;
+    final account = signedIn ? service.auth?.user.value?.id : null;
+    final scope = service.feedScope ?? (account == null ? null : 'account/$account');
+    final hides = HomeHides.forService(service);
+    final showResume = watchResumeShelfPref.rx.value;
+    final mergePrivate = view.isHiddenSection(kHiddenMediaTitle);
+
     return ScreenWidgetList(
+      project: (rows) {
+        final keys = hides.pref.rx.value;
+        return homeRows(
+          rows,
+          keys,
+          mergePrivate: mergePrivate && rows.any((e) => e.title == kHiddenMediaTitle),
+          resume: showResume && keys.isNotEmpty
+              ? ResumeStore.visible(service)
+                  .where((e) => keys.contains(HomeHides.resumeKey(e)))
+                  .map((e) => e.buildMedia())
+              : const [],
+        );
+      },
       cacheScope: scope,
       key: ValueKey(scope == null ? id : '$id/$scope'),
       header: Column(
@@ -63,11 +83,11 @@ class HomeFeed extends StatelessWidget {
       ),
       onPull: () => StoriesRow.reload(service),
       loader: signedIn ? view.screenStreamWithLocal : view.screenStream,
-      isHidden: view.isHiddenSection,
+      isHidden: (title) => title == hiddenHomeTitle || view.isHiddenSection(title),
       cacheId: id,
-      reloadOn: scope == null ? service.auth?.user.stream : null,
+      reloadOn: service.feedScope == null ? service.auth?.user.stream : null,
       onMediaTap: (m, tag) => openDetail(context, service, m, heroTag: tag),
-      onMediaLongPress: (m) => showQuickListEditor(context, service, m),
+      onMediaLongPress: (m) => showQuickListEditor(context, service, m, fromHome: true),
     );
   }
 }

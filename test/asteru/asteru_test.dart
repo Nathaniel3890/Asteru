@@ -1,3 +1,4 @@
+import 'home_and_back.dart';
 import 'phase_one.dart';
 import 'repository_catalog.dart';
 import 'buffer_catalog.dart';
@@ -62,6 +63,7 @@ class _AmbiguousTrack extends ThemeTrack {
 }
 
 void main() {
+  group('Home and title navigation', homeAndBackTests);
   group('Phase one', phaseOneTests);
   group("Repository directory", repositoryCatalogTests);
   group("Episode buffer and theme matching", bufferCatalogTests);
