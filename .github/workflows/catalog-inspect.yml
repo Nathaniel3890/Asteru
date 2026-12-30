@@ -1,0 +1,39 @@
+name: Check public repository directory
+on:
+  push:
+    paths: ['.github/workflows/catalog-inspect.yml']
+permissions: {}
+jobs:
+  directory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check directory layout and availability of public index metadata
+        run: |
+          python3 - <<'PY'
+          import re, urllib.request as u, urllib.parse as p, json, concurrent.futures as cf
+          origin="https://extension-download-rho.vercel.app/"
+          def read(url,limit):
+              with u.urlopen(url,timeout=12) as r:
+                  return r.read(limit).decode("utf-8",errors="ignore")
+          def log(t): print("directory | "+json.dumps(t,ensure_ascii=True))
+          try:
+              page=read(origin,400000)
+              links=[p.urljoin(origin,x) for x in re.findall(r'<script[^>]*?src=["\x27]([^"\x27]+)',page,re.I)]
+              log([len(page),links[:10]])
+              def inspect(body):
+                  log([len(body),[s.strip()[:214] for s in body.splitlines() if re.search(r"index\.min\.json|almightyhak|yuzono|dannovels|repositories\.|\.json['\x22]|repoUrl|repoURL|repo\.url|const repos",s,re.I)][:40]])
+              inspect(page)
+              for link in links[:6]:
+                  if link.startswith(origin):
+                      inspect(read(link,380000))
+          except Exception as e: log(str(e))
+          def check(pair):
+              url='https://raw.githubusercontent.com/'+pair
+              try:
+                  body=read(url,1500)
+                  log([pair,re.findall(r'"name"\s*:\s*"([^"]{1,70})"',body)[:2],body[:58]])
+              except Exception as e: log([pair,str(e)])
+          with cf.ThreadPoolExecutor(4) as pool:
+              list(pool.map(check,["almightyhak/extensions/repo/index.min.json","yuzono/anime-repo/repo/index.min.json","Secozzi/aniyomi-extensions/repo/index.min.json","Claudemirovsky/cursedyomi-extensions/repo/index.min.json","keiyoushi/extensions/repo/index.min.json","yuzono/manga-repo/repo/index.min.json","Kareadita/tach-extension/repo/index.min.json","Suwayomi/tachiyomi-extension/repo/index.min.json","dannovels/novel-extensions/repo/index.min.json","kodjodevf/mangayomi-extensions/main/novel_index.json","kodjodevf/mangayomi-extensions/main/index.json","Mallyd11/mangayomi-anime-extensions/main/anime_index.json"]))
+          PY
