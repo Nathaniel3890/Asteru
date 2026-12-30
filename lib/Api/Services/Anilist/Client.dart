@@ -41,6 +41,7 @@ class AnilistClient {
   final _reads = AniListReads();
 
   void clearReads() => _reads.clear();
+  void trimReads() => _reads.trim();
 
   AnilistClient(this._tokenProvider);
 

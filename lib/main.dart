@@ -1,3 +1,5 @@
+import 'Api/Services/Anilist/Auth.dart' show AnilistAuth;
+import 'Api/Services/MyAnimeList/Auth.dart' show MalAuth;
 import 'Core/Services/Api/AnimeThemes.dart';
 import 'Core/Services/Screens/DetailCache.dart';
 import 'Screen/Detail/Watch/Data/Providers/AniZip.dart';
@@ -281,6 +283,8 @@ class _MemoryObserver extends WidgetsBindingObserver {
     // Drop only rebuildable in-memory data. No on-disk data is deleted.
     final cache = PaintingBinding.instance.imageCache;
     if (cache.maximumSizeBytes > (48 << 20)) cache.maximumSizeBytes = 48 << 20;
+    findBuilt<AnilistAuth>()?.client.trimReads();
+    findBuilt<MalAuth>()?.tenrai.trim();
     DetailCache.trim();
     EpisodeMetaService.clearCache();
     AniZipProvider.trim();

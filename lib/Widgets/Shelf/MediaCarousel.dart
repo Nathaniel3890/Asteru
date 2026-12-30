@@ -31,33 +31,24 @@ class _MediaCarouselState extends State<MediaCarousel> {
 
   final _controller = PageController(initialPage: _seed);
   final _page = 0.live;
-  Timer? _timer;
   DateTime _pausedUntil = DateTime.fromMillisecondsSinceEpoch(0);
 
   List<Media> get _items => widget.data.mediaList ?? const [];
 
-  @override
-  void initState() {
-    super.initState();
-    _timer = Timer.periodic(const Duration(seconds: 5), (_) {
-      if (!mounted ||
-          !_controller.hasClients ||
-          _items.length < 2 ||
-          DateTime.now().isBefore(_pausedUntil)) {
-        return;
-      }
-      unawaited(
-        _controller.nextPage(
-          duration: animDuration(800),
-          curve: Curves.fastOutSlowIn,
-        ),
-      );
-    });
+  void _advance() {
+    if (!mounted || _controller.positions.length != 1 || _items.length < 2 ||
+        _controller.position.isScrollingNotifier.value ||
+        DateTime.now().isBefore(_pausedUntil)) {
+      return;
+    }
+    unawaited(_controller.nextPage(
+      duration: animDuration(800),
+      curve: Curves.fastOutSlowIn,
+    ));
   }
 
   @override
   void dispose() {
-    _timer?.cancel();
     _controller.dispose();
     super.dispose();
   }
@@ -95,7 +86,13 @@ class _MediaCarouselState extends State<MediaCarousel> {
       responsive(mobile: 400.0, tablet: 340.0, desktop: 340.0);
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => CarouselAutoAdvance(
+    enabled: !widget.data.loading && _items.length > 1,
+    advance: _advance,
+    child: _content(context),
+  );
+
+  Widget _content(BuildContext context) {
     final scheme = context.colorScheme;
     final items = _items;
     if (widget.data.loading) {
@@ -197,6 +194,77 @@ class _MediaCarouselState extends State<MediaCarousel> {
       ),
     );
   }
+}
+
+/// A periodic Dart timer is independent of Flutter's TickerMode. Stop it
+/// while the owning tab or route is hidden and restart with a full interval.
+class CarouselAutoAdvance extends StatefulWidget {
+  final bool enabled;
+  final VoidCallback advance;
+  final Widget child;
+
+  const CarouselAutoAdvance({
+    super.key,
+    required this.enabled,
+    required this.advance,
+    required this.child,
+  });
+
+  @override
+  State<CarouselAutoAdvance> createState() => _CarouselAutoAdvanceState();
+}
+
+class _CarouselAutoAdvanceState extends State<CarouselAutoAdvance>
+    with WidgetsBindingObserver {
+  Timer? _timer;
+  bool _foreground = false;
+  bool _visible = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final binding = WidgetsBinding.instance;
+    _foreground = binding.lifecycleState == AppLifecycleState.resumed;
+    binding.addObserver(this);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _visible = TickerMode.of(context) && (ModalRoute.isCurrentOf(context) ?? true);
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(CarouselAutoAdvance oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _sync();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _foreground = state == AppLifecycleState.resumed;
+    _sync();
+  }
+
+  void _sync() {
+    if (!_foreground || !_visible || !widget.enabled) {
+      _timer?.cancel();
+      _timer = null;
+      return;
+    }
+    _timer ??= Timer.periodic(const Duration(seconds: 5), (_) => widget.advance());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 class _Slide extends StatelessWidget {

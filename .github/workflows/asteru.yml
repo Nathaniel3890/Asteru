@@ -62,6 +62,9 @@ jobs:
             lib/Screen/Extension/RepositoryDirectoryScreen.dart \
             lib/Screen/Extension/Widgets/ExtensionReposSheet.dart \
             test/asteru/repository_catalog.dart \
+            lib/Api/Services/MyAnimeList/Client.dart \
+            lib/Widgets/Shelf/MediaCarousel.dart \
+            test/asteru/phase_one.dart \
             test/asteru/discovery.dart \
             test/asteru/trailer_player.dart \
             lib/Screen/Detail/Trailer/TrailerSection.dart \

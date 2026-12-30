@@ -2,25 +2,39 @@ import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
 
+class _PendingRead {
+  final Future<String> body;
+  int consumers = 0;
+  bool cacheable = true;
+
+  _PendingRead(this.body);
+}
+
 /// Share immutable response bodies. Consumers decode independent models.
 /// Only successfully parsed, explicitly opted-in reads can be reused.
 class AniListReads {
-  final _pending = <String, Future<String>>{};
+  final _pending = <String, _PendingRead>{};
   final _recent = LinkedHashMap<String, ({DateTime at, String body})>();
   final DateTime Function() _clock;
   String? _session;
   int _size = 0;
-  int _generation = 0;
   static const _units = 2 * 1024 * 1024;
   static const _ttl = Duration(seconds: 45);
 
   AniListReads({DateTime Function()? clock}) : _clock = clock ?? DateTime.now;
 
-  void clear() {
-    _generation++;
+  void trim() {
     _recent.clear();
-    _pending.clear();
     _size = 0;
+    // Let active callers finish without immediately refilling the cache.
+    for (final read in _pending.values) {
+      read.cacheable = false;
+    }
+  }
+
+  void clear() {
+    trim();
+    _pending.clear();
     _session = null;
   }
 
@@ -52,11 +66,9 @@ class AniListReads {
       _session = session;
     }
     final key = jsonEncode([authenticated, doc, variables]);
-    if (fresh) {
-      _generation++;
-      _pending.remove(key);
-    }
-    final generation = _generation;
+    // Only this query is superseded by a manual refresh. Other tabs may
+    // still be decoding an unrelated response.
+    if (fresh) _pending.remove(key);
     final cached = _recent.remove(key);
     if (cached != null) {
       _size -= cached.body.length;
@@ -67,22 +79,27 @@ class AniListReads {
         return decode(cached.body);
       }
     }
-    final request = _pending[key] ??= Future.sync(load);
-    final String body;
+    final request = _pending[key] ??= _PendingRead(Future.sync(load));
+    request.consumers++;
     try {
-      body = await request;
-    } finally {
-      if (identical(_pending[key], request)) _pending.remove(key);
-    }
-    final parsed = await decode(body);
-    if (reuse && generation == _generation && body.length <= _units &&
-        !_recent.containsKey(key) && !body.contains('"errors"')) {
-      while (_recent.length >= 24 || _size + body.length > _units) {
-        _size -= _recent.remove(_recent.keys.first)!.body.length;
+      final body = await request.body;
+      // Each caller still gets its own parsed models. Keep sharing the wire
+      // response until the last parser finishes, including isolate work.
+      final parsed = await decode(body);
+      if (reuse && request.cacheable && identical(_pending[key], request) &&
+          body.length <= _units && !_recent.containsKey(key) && !body.contains('"errors"')) {
+        while (_recent.length >= 24 || _size + body.length > _units) {
+          _size -= _recent.remove(_recent.keys.first)!.body.length;
+        }
+        _recent[key] = (at: _clock(), body: body);
+        _size += body.length;
       }
-      _recent[key] = (at: _clock(), body: body);
-      _size += body.length;
+      return parsed;
+    } finally {
+      request.consumers--;
+      if (request.consumers == 0 && identical(_pending[key], request)) {
+        _pending.remove(key);
+      }
     }
-    return parsed;
   }
 }

@@ -100,6 +100,11 @@ class ScreenWidgetListState extends ScreenState {
 
   @override
   void onClose() {
+    _scope?.cancel();
+    final active = _active;
+    _active = null;
+    if (active != null) unawaited(active.cancel());
+    pendingCompose = null;
     composeTimer?.cancel();
     cacheTimer?.cancel();
     reloadSub?.cancel();
@@ -164,34 +169,38 @@ class ScreenWidgetListState extends ScreenState {
       await running;
       if (!mounted) return;
     }
-    SectionReload.manual = true;
-    try {
-      await refresh();
-    } finally {
-      SectionReload.manual = false;
-    }
+    await refresh(manual: true);
   }
 
+  SectionReload? _scope;
   Future<void>? _running;
+  StreamIterator<List<ScreenWidget>>? _active;
 
-  Future<void> refresh() {
+  Future<void> refresh({bool manual = false}) {
     final running = _running;
     if (running != null) {
       queued = true;
       return running;
     }
-    return _running = _refresh();
+    final scope = SectionReload(force: manual);
+    _scope = scope;
+    return _running = scope.run(() => Future<void>.microtask(_refresh));
   }
 
   Future<void> _refresh() async {
+    if (!mounted) return;
     refreshing = true;
     error.value = null;
     List<ScreenWidget>? last;
     try {
-      await for (final list in loader()) {
+      final stream = StreamIterator(loader());
+      _active = stream;
+      final applied = <String, ScreenWidget>{};
+      while (await stream.moveNext()) {
         if (!mounted) return;
+        final list = stream.current;
         last = list;
-        patch(list);
+        patch(list, applied);
         loaded.value = true;
       }
       if (mounted && last != null) prune(last);
@@ -200,10 +209,14 @@ class ScreenWidgetListState extends ScreenState {
         'Feed ${cacheId ?? ''} load failed: $e\n$st',
         logLevel: LogLevel.error,
       );
-      if (current.isEmpty) error.value = e.toString();
+      if (mounted && current.isEmpty) error.value = e.toString();
     } finally {
+      final active = _active;
+      _active = null;
+      if (active != null) unawaited(active.cancel());
       refreshing = false;
       _running = null;
+      _scope = null;
       if (queued && mounted) {
         queued = false;
         if (isVisible()) {
@@ -215,7 +228,7 @@ class ScreenWidgetListState extends ScreenState {
     }
   }
 
-  void patch(List<ScreenWidget> list) {
+  void patch(List<ScreenWidget> list, Map<String, ScreenWidget> applied) {
     String? previous;
     for (final item in list) {
       if (!item.isMedia) continue;
@@ -225,6 +238,8 @@ class ScreenWidgetListState extends ScreenState {
         order.insert(at < 0 ? 0 : at + 1, title);
       }
       previous = title;
+      if (identical(applied[title], item)) continue;
+      applied[title] = item;
       final incoming = item.media!;
       mediaByTitle[title] = incoming;
       pages.remove(title);
@@ -234,6 +249,7 @@ class ScreenWidgetListState extends ScreenState {
       types[title] = item.sectionType;
     }
     composeThrottled(list);
+    if (cache == null) return;
     cacheTimer?.cancel();
     cacheTimer = Timer(const Duration(milliseconds: 900), () {
       if (mounted && mediaByTitle.isNotEmpty) {
@@ -267,6 +283,7 @@ class ScreenWidgetListState extends ScreenState {
     sectionBuilders.removeWhere((t, _) => !keep.contains(t));
     types.removeWhere((t, _) => !keep.contains(t));
     composeThrottled(finalList);
+    if (cache == null) return;
     cacheTimer?.cancel();
     cacheTimer = Timer(const Duration(milliseconds: 350), () {
       if (mounted && mediaByTitle.isNotEmpty) unawaited(cache?.write(_ordered));

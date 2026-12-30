@@ -43,9 +43,13 @@ class MalClient {
   final String? Function() _token;
   final Future<bool> Function() _refresh;
 
-  MalClient(this._token, this._refresh);
+  final NetworkManager? _network;
+  final _reads = <String, Future<NetworkResponse<dynamic>>>{};
+  String? _session;
 
-  NetworkManager get _net => find();
+  MalClient(this._token, this._refresh, {NetworkManager? network}) : _network = network;
+
+  NetworkManager get _net => _network ?? find<NetworkManager>();
 
   bool get hasToken => (_token() ?? '').isNotEmpty;
 
@@ -67,41 +71,70 @@ class MalClient {
     return res;
   }
 
-  Future<Map<String, dynamic>> get(String path, {Map<String, String>? query}) =>
-      _run(
-        (h) => _net.get(
-          path.startsWith('http') ? path : '$malApi$path',
-          query: query,
-          headers: h,
-        ),
-      ).then(_decode);
+  // Share only in-flight GETs for this session. The immutable response
+  // string can be decoded independently by ordinary reads and custom parsers.
+  Future<NetworkResponse<dynamic>> _read(
+    String path,
+    Map<String, String>? query,
+  ) async {
+    final session = _token();
+    if (_session != session) {
+      _reads.clear();
+      _session = session;
+    }
+    final url = path.startsWith('http') ? path : '$malApi$path';
+    final params = query == null ? null : SplayTreeMap<String, String>.of(query);
+    final key = jsonEncode([url, params]);
+    final request = _reads[key] ??= _run((h) => _net.get(
+      url, query: params, headers: h, decodeJson: false,
+    ));
+    try {
+      return await request;
+    } finally {
+      if (identical(_reads[key], request)) _reads.remove(key);
+      if (_reads.isEmpty) _session = null;
+    }
+  }
+
+  Future<Map<String, dynamic>> get(String path, {Map<String, String>? query}) async {
+    final res = await _read(path, query);
+    final body = res.data;
+    if (body is String && body.length > 32768) return compute(_decode, res);
+    return _decode(res);
+  }
 
   Future<R> getParsed<R>(
     String path,
     R Function(String body) parse, {
     Map<String, String>? query,
   }) async {
-    final res = await _run(
-      (h) => _net.get(
-        path.startsWith('http') ? path : '$malApi$path',
-        query: query,
-        headers: h,
-        decodeJson: false,
-      ),
-    );
+    final res = await _read(path, query);
     if (res.statusCode >= 400) {
       throw MalException('HTTP ${res.statusCode}', res.statusCode);
     }
     return compute(parse, '${res.data}');
   }
 
+  // Never attach a post-edit reader to a request made before or during the edit.
+  Future<NetworkResponse<dynamic>> _write(
+    Future<NetworkResponse<dynamic>> Function(Map<String, String>) send,
+  ) async {
+    _reads.clear();
+    try {
+      return await _run(send);
+    } finally {
+      _reads.clear();
+      _session = null;
+    }
+  }
+
   Future<Map<String, dynamic>> put(String path, Map<String, String> form) =>
-      _run(
+      _write(
         (h) => _net.put('$malApi$path', data: HttpBody.form(form), headers: h),
       ).then(_decode);
 
   Future<void> delete(String path) async {
-    final res = await _run((h) => _net.delete('$malApi$path', headers: h));
+    final res = await _write((h) => _net.delete('$malApi$path', headers: h));
     if (res.statusCode >= 400 && res.statusCode != 404) {
       throw MalException('HTTP ${res.statusCode}', res.statusCode);
     }
@@ -117,6 +150,12 @@ class TenraiClient {
   final _inflight = <String, Future<Map<String, dynamic>>>{};
   final _waiting = Queue<Completer<void>>();
   var _running = 0;
+  int _generation = 0;
+
+  void trim() {
+    _generation++;
+    _cache.clear();
+  }
 
   NetworkManager get _net => find();
 
@@ -131,9 +170,10 @@ class TenraiClient {
     if (hit != null && DateTime.now().difference(hit.$1) < cache) {
       return Future.value(hit.$2);
     }
+    final generation = _generation;
     return _inflight[key] ??= _fetch(path, query)
         .then((data) {
-          _cache[key] = (DateTime.now(), data);
+          if (generation == _generation) _cache[key] = (DateTime.now(), data);
           return data;
         })
         .whenComplete(() {
