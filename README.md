@@ -4,7 +4,7 @@
   <p><strong>Keep up with the anime you watch and the manga you read.</strong><br>
   An Android app for AniList and MyAnimeList, built on Dartotsu.</p>
   <p>
-    <a href="https://github.com/Nathaniel3890/Asteru/releases/download/v0.3.18/Asteru-0.3.18-arm64.apk"><img alt="Download Asteru 0.3.18 for Android ARM64" src="https://img.shields.io/badge/Download_APK-0.3.18-70E1CF?style=for-the-badge&amp;logo=android&amp;logoColor=70E1CF&amp;labelColor=161B26"></a>
+    <a href="https://github.com/Nathaniel3890/Asteru/releases/download/v0.3.19/Asteru-0.3.19-arm64.apk"><img alt="Download Asteru 0.3.19 for Android ARM64" src="https://img.shields.io/badge/Download_APK-0.3.19-70E1CF?style=for-the-badge&amp;logo=android&amp;logoColor=70E1CF&amp;labelColor=161B26"></a>
   </p>
   <p>
     <a href="https://github.com/Nathaniel3890/Asteru/releases/latest">Release notes &amp; checksum</a> ·
@@ -43,7 +43,7 @@
 
 ## Install
 
-1. Download the [Android ARM64 APK](https://github.com/Nathaniel3890/Asteru/releases/download/v0.3.18/Asteru-0.3.18-arm64.apk) from GitHub Releases.
+1. Download the [Android ARM64 APK](https://github.com/Nathaniel3890/Asteru/releases/download/v0.3.19/Asteru-0.3.19-arm64.apk) from GitHub Releases.
 2. Open the file and choose **Install**. If you have Asteru 0.3.0 or newer, choose **Update** to keep the same installation, accounts and settings.
 3. Sign in to your preferred tracker. For future updates, open **Settings → About → Check now**.
 
@@ -62,10 +62,12 @@ The stable app installs alongside the preview. In the preview, use **Settings �
 <summary><strong>Find and switch extension repositories</strong></summary>
 
 1. Open **Extensions → GitHub icon → Browse repositories**, or use the shortcut on an empty extension tab.
-2. Choose **Anime**, **Manga**, **Novels** or **All**. Search by repository name or manager. Review the project and index URL before choosing **Add & view**.
+2. Choose **Anime**, **Manga**, **Novels** or **All**. Tap **All directories** to filter by source, or search by name, manager or directory. Shared listings show all their sources. Check the URL and manager before choosing **Add & view**.
 3. If prompted, confirm the manager change and review any required plugin. Choose the individual extensions you want from the Available tab. Select **Open** in the directory to return to a saved listing.
 
-Pull down or tap refresh to check [Extensions Hub](https://extension-download-rho.vercel.app/) and the [community directory](catalog/repositories.json). The directory also checks when opened after 12 hours. If a source is unreachable, Asteru shows its last usable list. Refreshing leaves your saved repositories alone. Use **Add by URL** for other compatible indexes.
+Asteru combines [Extensions Hub](https://extension-download-rho.vercel.app/), the [community directory](catalog/repositories.json), [Wotaku](https://wotaku.wiki/ext/) and EverythingMoe’s guides for [Aniyomi](https://everythingmoe.com/post/aniyomirepo.html), [Mihon](https://everythingmoe.com/post/mihonguide.html) and [Mangayomi](https://everythingmoe.com/post/mangayomirepo.html). Only supported index formats appear.
+
+Pull down or tap refresh to check for new repositories. The directory also checks when opened after 12 hours. If one guide is unavailable, Asteru keeps that guide’s last usable listings while the others update. Refreshing leaves your saved repositories alone. Use **Add by URL** for other compatible indexes.
 
 </details>
 
