@@ -67,6 +67,7 @@ jobs:
             lib/Screen/Detail/Trailer/TrailerSection.dart \
             lib/Screen/Detail/Trailer/TrailerState.dart \
             lib/Screen/Settings/Categories/WatchSettings.dart \
+            test/asteru/extension_preview.dart \
             test/asteru/extension_alerts.dart \
             lib/Screen/Extension/ExtensionUpdateAlert.dart \
             lib/Screen/Extension/ExtensionScreen.dart \
@@ -171,6 +172,17 @@ jobs:
         run: |
           set -euo pipefail
           flutter test --no-pub test/asteru/asteru_test.dart
+      - name: Render themed extension alert previews
+        if: contains(github.event.head_commit.message, '[preview alerts]')
+        run: flutter test --no-pub --reporter expanded test/asteru/extension_preview.dart
+      - name: Save themed previews
+        if: contains(github.event.head_commit.message, '[preview alerts]')
+        uses: actions/upload-artifact@v4
+        with:
+          name: extension-previews
+          path: build/extension-previews/
+          if-no-files-found: error
+          retention-days: 7
       - name: Check live repository directories on request
         if: contains(github.event.head_commit.message, '[check directories]')
         continue-on-error: true

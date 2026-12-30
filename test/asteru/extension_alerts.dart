@@ -1,3 +1,5 @@
+import 'package:dartotsu/Core/ThemeManager/ThemeManager.dart';
+import 'package:dartotsu/Utils/Nav/DpadNav.dart' show Dpad, DpadThemeData;
 import 'package:dartotsu/Screen/Extension/ExtensionBrowserState.dart';
 import 'package:dartotsu/Screen/Extension/ExtensionListState.dart';
 import 'package:dartotsu/Screen/Extension/ExtensionUpdateAlert.dart';
@@ -45,37 +47,107 @@ void extensionAlertTests() {
     expect(state.availableInitialized, isTrue);
   });
 
-  testWidgets('Later dismisses and a category opens its installed tab', (tester) async {
-    ItemType? chosen;
-    await tester.pumpWidget(MaterialApp(home: Scaffold(
-      body: Builder(builder: (context) => TextButton(
-        onPressed: () async {
-          chosen = await showDialog<ItemType>(
-            context: context,
-            builder: (_) => ExtensionUpdateDialog(groups: {
-              ItemType.anime: [Source(name: 'A'), Source(name: 'B')],
-              ItemType.manga: [Source(name: 'C')],
-            }),
-          );
-        },
-        child: const Text('Show'),
-      )),
-    )));
+  Future<void> launch(
+    WidgetTester tester,
+    Map<ItemType, List<Source>> groups, {
+    ValueChanged<ItemType?>? onResult,
+    Size size = const Size(411, 891),
+    double scale = 1,
+    AppTheme palette = AppTheme.red,
+    Brightness brightness = Brightness.dark,
+  }) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = size;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final theme = buildAppTheme(palette.themeFor(brightness), isOled: true);
+    await tester.pumpWidget(MaterialApp(
+      theme: theme,
+      builder: Dpad.wrap(onBack: () => false, theme: const DpadThemeData()),
+      home: Scaffold(
+        body: Builder(builder: (context) => Center(child: TextButton(
+          onPressed: () async {
+            final choice = await showModalBottomSheet<ItemType>(
+              context: context,
+              isScrollControlled: true,
+              useSafeArea: true,
+              backgroundColor: theme.colorScheme.surfaceContainerHigh,
+              builder: (context) => MediaQuery(
+                data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
+                child: ExtensionUpdatePanel(groups: groups),
+              ),
+            );
+            onResult?.call(choice);
+          },
+          child: const Text('Show'),
+        ))),
+      ),
+    ));
     await tester.tap(find.text('Show'));
     await tester.pumpAndSettle();
-    expect(find.text('Anime (2)'), findsOneWidget);
-    expect(find.text('A, B'), findsOneWidget);
+  }
+
+  testWidgets('update counts, previews and Later dismissal', (tester) async {
+    ItemType? chosen = ItemType.anime;
+    await launch(tester, {
+      ItemType.manga: [Source(name: 'C')],
+      ItemType.anime: [Source(name: 'A'), Source(name: 'B')],
+      ItemType.novel: [],
+    }, onResult: (item) => chosen = item);
+    expect(find.text('3 updates available'), findsOneWidget);
+    expect(find.text('2'), findsOneWidget);
+    expect(find.text('1'), findsOneWidget);
+    expect(find.text('A · B'), findsOneWidget);
+    expect(find.text('Novels'), findsNothing);
     await tester.tap(find.text('Later'));
     await tester.pumpAndSettle();
     expect(chosen, isNull);
     expect(find.text('Later'), findsNothing);
-    await tester.tap(find.text('Show'));
+  });
+
+  for (final (type, title, index) in [
+    (ItemType.anime, 'Anime', 0),
+    (ItemType.manga, 'Manga', 2),
+    (ItemType.novel, 'Novels', 4),
+  ]) {
+    testWidgets('$title returns the corresponding Installed tab', (tester) async {
+      ItemType? chosen;
+      await launch(tester, {type: [Source(name: '   ', id: 'Sample')]},
+          onResult: (v) => chosen = v, palette: AppTheme.monochrome);
+      expect(find.text('1 update available'), findsOneWidget);
+      expect(find.text('Sample'), findsOneWidget);
+      await tester.tap(find.text(title));
+      await tester.pumpAndSettle();
+      expect(chosen, type);
+      expect(ExtensionBrowserState.installedIndex(chosen!), index);
+    });
+  }
+
+  testWidgets('long previews and large type stay scrollable on small screens', (tester) async {
+    await launch(tester, {
+      ItemType.anime: [for (var i = 1; i <= 12; i++) Source(name: 'Example $i')],
+      ItemType.manga: [Source(name: 'VeryLongSourceWithoutAnySpaces' * 6)],
+      ItemType.novel: [Source()],
+    }, size: const Size(320, 400), scale: 2, palette: AppTheme.oneDark,
+       brightness: Brightness.light);
+    expect(find.text('14 updates available'), findsOneWidget);
+    expect(find.textContaining('+9 more'), findsOneWidget);
+    expect(find.text('Unnamed extension'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.ensureVisible(find.text('Later'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Manga (1)'));
+    await tester.tap(find.text('Later'));
     await tester.pumpAndSettle();
-    expect(chosen, ItemType.manga);
-    expect(ExtensionBrowserState.installedIndex(chosen!), 2);
-    expect(ExtensionBrowserState.installedIndex(ItemType.anime), 0);
-    expect(ExtensionBrowserState.installedIndex(ItemType.novel), 4);
+    expect(find.byType(ExtensionUpdatePanel), findsNothing);
+  });
+
+  testWidgets('dragging the sheet away makes no selection', (tester) async {
+    ItemType? chosen = ItemType.novel;
+    await launch(tester, {ItemType.manga: [Source(name: 'Reader')]},
+        onResult: (v) => chosen = v);
+    await tester.fling(find.text('EXTENSIONS'), const Offset(0, 480), 1400);
+    await tester.pumpAndSettle();
+    expect(chosen, isNull);
+    expect(find.byType(ExtensionUpdatePanel), findsNothing);
   });
 }
