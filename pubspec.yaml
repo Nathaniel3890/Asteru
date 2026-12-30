@@ -4,7 +4,7 @@ description: "Asteru for Android, based on Dartotsu 1.2.2"
 publish_to: 'none'
 
 # Application version and build number
-version: 0.3.17+117
+version: 0.3.18+118
 
 # Dart SDK constraints
 environment:
@@ -152,6 +152,8 @@ flutter:
   # Assets
   assets:
     - .env
+    - catalog/hub.html
+    - catalog/repositories.json
     - assets/images/logo.png
     - assets/svg/
 

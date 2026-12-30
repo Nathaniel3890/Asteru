@@ -55,6 +55,11 @@ jobs:
             lib/Screen/Player/Engine/PlayerSettings.dart \
             lib/Screen/Settings/Categories/PlayerSettings.dart \
             test/asteru/buffer_catalog.dart \
+            lib/Screen/Extension/Data/RepositoryCatalog.dart \
+            lib/Screen/Extension/Data/RepositoryDirectory.dart \
+            lib/Screen/Extension/RepositoryDirectoryScreen.dart \
+            lib/Screen/Extension/Widgets/ExtensionReposSheet.dart \
+            test/asteru/repository_catalog.dart \
             test/asteru/discovery.dart \
             test/asteru/trailer_player.dart \
             lib/Screen/Detail/Trailer/TrailerSection.dart \

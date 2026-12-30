@@ -1,0 +1,26 @@
+[
+  {
+    "name": "IReader",
+    "type": "novel",
+    "manager": "ireader",
+    "url": "https://raw.githubusercontent.com/IReaderorg/IReader-extensions/repov2/index.min.json"
+  },
+  {
+    "name": "Mallyd11",
+    "type": "anime",
+    "manager": "mangayomi",
+    "url": "https://raw.githubusercontent.com/Mallyd11/mangayomi-anime-extensions/main/anime_index.json"
+  },
+  {
+    "name": "Mallyd11",
+    "type": "manga",
+    "manager": "mangayomi",
+    "url": "https://raw.githubusercontent.com/Mallyd11/mangayomi-anime-extensions/main/index.json"
+  },
+  {
+    "name": "Mallyd11",
+    "type": "novel",
+    "manager": "mangayomi",
+    "url": "https://raw.githubusercontent.com/Mallyd11/mangayomi-anime-extensions/main/novel_index.json"
+  }
+]

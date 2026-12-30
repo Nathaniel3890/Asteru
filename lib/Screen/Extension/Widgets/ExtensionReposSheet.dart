@@ -15,6 +15,7 @@ import '../../../Widgets/Components/LoadSvg.dart';
 import '../../../Widgets/Components/SectionCard.dart';
 import '../../../Widgets/Components/SheetTile.dart';
 import '../ExtensionBrowserState.dart';
+import '../RepositoryDirectoryScreen.dart';
 
 void showExtensionReposSheet(
   BuildContext context,
@@ -35,6 +36,15 @@ void showExtensionReposSheet(
             shrinkWrap: true,
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
             children: [
+              FilledButton.icon(
+                onPressed: ext.loadingRepo.value ? null : () {
+                  Navigator.of(sheet).pop();
+                  openRepositoryDirectory(context, state, type);
+                },
+                icon: const Icon(Icons.travel_explore_rounded),
+                label: const Text('Browse repositories'),
+              ),
+              const SizedBox(height: 12),
               _progress(
                 sheet,
                 ext.loadingRepo.value,
@@ -68,10 +78,10 @@ void showExtensionReposSheet(
                   ),
                 ),
               const SizedBox(height: 12),
-              FilledButton.icon(
+              OutlinedButton.icon(
                 onPressed: () => state.addRepository(type),
                 icon: const Icon(Icons.add_rounded),
-                label: Text(getString.addRepository),
+                label: const Text('Add by URL'),
               ),
               if (manager[type].importExtensions.isNotEmpty) ...[
                 const SizedBox(height: 8),

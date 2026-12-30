@@ -1,3 +1,4 @@
+import 'repository_catalog.dart';
 import 'buffer_catalog.dart';
 import 'discovery.dart';
 import 'trailer_player.dart';
@@ -60,6 +61,7 @@ class _AmbiguousTrack extends ThemeTrack {
 }
 
 void main() {
+  group("Repository directory", repositoryCatalogTests);
   group("Episode buffer and theme matching", bufferCatalogTests);
   group("Discovery", discoveryTests);
   group("Trailer player", trailerPlayerTests);

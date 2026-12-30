@@ -23,6 +23,7 @@ import '../../Api/Discord/DiscordPresence.dart';
 import '../../Core/State/State.dart';
 import '../../Widgets/Components/ScreenState.dart';
 import 'ExtensionBrowserState.dart';
+import 'RepositoryDirectoryScreen.dart';
 
 class ExtensionScreen extends StatefulWidget {
   final ItemType initialType;
@@ -141,6 +142,7 @@ class ExtensionScreenState extends BaseScreen<ExtensionScreen>
   Widget _buildRepoManager() {
     var theme = Theme.of(context).colorScheme;
     return IconButton(
+      tooltip: "Repositories",
       icon: loadSvg(
         "assets/svg/github.svg",
         width: 24,
@@ -289,9 +291,21 @@ class ExtensionScreenState extends BaseScreen<ExtensionScreen>
   Widget _emptyMessage(String message) {
     final theme = Theme.of(context).colorScheme;
     return Center(
-      child: Text(
-        message,
-        style: context.textTheme.bodyMedium?.copyWith(color: theme.onSurface),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(message, textAlign: TextAlign.center,
+                style: context.textTheme.bodyMedium?.copyWith(color: theme.onSurface)),
+            const SizedBox(height: 12),
+            FilledButton.tonalIcon(
+              onPressed: () => openRepositoryDirectory(context, state, state.currentType),
+              icon: const Icon(Icons.travel_explore_rounded),
+              label: const Text('Browse repositories'),
+            ),
+          ],
+        ),
       ),
     );
   }
