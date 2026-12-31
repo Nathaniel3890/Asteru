@@ -1,6 +1,5 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/physics.dart' show SpringDescription;
 
 /// A horizontal swipe on an existing control, such as the bottom tab bar.
 /// Child scrollers keep priority, and a single gesture can move only one tab.
@@ -73,11 +72,24 @@ class _FeedPhysics extends ClampingScrollPhysics {
   }
 
   static final _snap = SpringDescription.withDampingRatio(
-    mass: 1, stiffness: 1600, ratio: 1,
+    mass: 1, stiffness: 1080, ratio: 1,
   );
 
   @override
   SpringDescription get spring => _snap;
+}
+
+/// Lets a feed defer nonessential work without subscribing to every frame.
+class FeedViewport extends InheritedWidget {
+  const FeedViewport({super.key, required this.isMoving, required super.child});
+
+  final bool Function() isMoving;
+
+  static FeedViewport? of(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<FeedViewport>();
+
+  @override
+  bool updateShouldNotify(FeedViewport oldWidget) => false;
 }
 
 /// Swipes track the finger. Button selections and Android Back jump directly
@@ -90,6 +102,7 @@ class FeedPager extends StatefulWidget {
     required this.onChanged,
     required this.builder,
     this.motionScale = 1,
+    this.onDragPage,
   });
 
   final int index;
@@ -97,6 +110,7 @@ class FeedPager extends StatefulWidget {
   final ValueChanged<int> onChanged;
   final IndexedWidgetBuilder builder;
   final double motionScale;
+  final ValueChanged<double?>? onDragPage;
 
   @override
   State<FeedPager> createState() => _FeedPagerState();
@@ -104,7 +118,9 @@ class FeedPager extends StatefulWidget {
 
 class _FeedPagerState extends State<FeedPager> with SingleTickerProviderStateMixin {
   late final _entrance = AnimationController(vsync: this, value: 1);
-  late final _motion = Listenable.merge([pages, _entrance]);
+  late final _scale = Tween<double>(begin: 1.09, end: 1)
+      .chain(CurveTween(curve: Curves.easeOutBack)).animate(_entrance);
+  bool _dragging = false;
   late int _origin;
   late final pages = PageController(initialPage: widget.index, keepPage: false);
   late int _reported;
@@ -125,6 +141,10 @@ class _FeedPagerState extends State<FeedPager> with SingleTickerProviderStateMix
     _pending = widget.index;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _pending == null || !pages.hasClients) return;
+      if (_dragging) {
+        _dragging = false;
+        widget.onDragPage?.call(null);
+      }
       _origin = _reported = widget.index;
       pages.jumpToPage(_reported);
       if (_animate) {
@@ -153,72 +173,59 @@ class _FeedPagerState extends State<FeedPager> with SingleTickerProviderStateMix
     if (event.depth != 0 || !pages.hasClients) return false;
     if (event is ScrollStartNotification && event.dragDetails != null) {
       _origin = _reported;
+      _dragging = true;
       if (_entrance.isAnimating) _entrance.value = 1;
-    } else if (event is ScrollUpdateNotification && event.dragDetails == null) {
+    } else if (event is ScrollEndNotification && _dragging) {
+      _dragging = false;
+      widget.onDragPage?.call(null);
+    }
+    if (_dragging && event is ScrollUpdateNotification) {
+      widget.onDragPage?.call(pages.page);
+    }
+    if (event is ScrollUpdateNotification && event.dragDetails == null) {
       // Let the next touch reach a row even while the page finishes snapping.
       pages.position.context.setIgnorePointer(false);
     }
     return false;
   }
 
-  // Direct selections use a 300 ms top-centred zoom with a 200 ms fade.
-  // Scrub the same effect with swipe progress so there is no second animation
-  // on release. Only transform the retained layer, never rebuild its feed.
-  Widget _transition(int index, Widget child) {
-    final enabled = _animate;
-    return AnimatedBuilder(
-      animation: _motion,
-      child: child,
-      builder: (context, feed) {
-        var t = 1.0;
-        if (enabled && pages.hasClients && pages.position.hasContentDimensions) {
-          if (index == _origin) {
-            t = _entrance.value;
-          } else {
-            final distance = ((pages.page ?? _origin.toDouble()) - index).abs();
-            t = (1 - distance).clamp(0.0, 1.0);
-          }
-        }
-        final remaining = 1 - t;
-        final scale = 1 + .30 * remaining * remaining * (2.4 * remaining - 1.4);
-        final opacity = t >= 2 / 3 ? 1.0 : Curves.easeInOut.transform(t * 1.5);
-        return ClipRect(
-          child: Opacity(
-            opacity: opacity,
-            child: Transform.scale(
-              scale: scale,
-              alignment: Alignment.topCenter,
-              child: feed,
-            ),
-          ),
-        );
-      },
-    );
-  }
-
+  // A swipe is a plain horizontal scroll. A tap gets one short entrance on
+  // the retained viewport, never a full-screen opacity layer on each feed.
   @override
-  Widget build(BuildContext context) => NotificationListener<ScrollNotification>(
-    onNotification: _scroll,
-    child: PageView.builder(
-      controller: pages,
-      physics: _FeedPhysics(() => _origin),
-      itemCount: widget.count,
-      onPageChanged: (index) {
-        if (_pending != null) return;
-        _reported = index;
-        widget.onChanged(index);
-      },
-      itemBuilder: (context, i) => _RetainedPage(
-        child: TickerMode(
-          enabled: i == widget.index,
-          child: ExcludeFocus(
-            excluding: i != widget.index,
-            child: _transition(i, RepaintBoundary(child: widget.builder(context, i))),
+  Widget build(BuildContext context) {
+    final pager = NotificationListener<ScrollNotification>(
+      onNotification: _scroll,
+      child: PageView.builder(
+        controller: pages,
+        physics: _FeedPhysics(() => _origin),
+        itemCount: widget.count,
+        onPageChanged: (index) {
+          if (_pending != null) return;
+          _reported = index;
+          widget.onChanged(index);
+        },
+        itemBuilder: (context, i) => _RetainedPage(
+          child: TickerMode(
+            enabled: i == widget.index,
+            child: ExcludeFocus(
+              excluding: i != widget.index,
+              child: widget.builder(context, i),
+            ),
           ),
         ),
       ),
-    ),
-  );
+    );
+    return ClipRect(
+      child: ScaleTransition(
+        alignment: Alignment.topCenter,
+        scale: _animate ? _scale : const AlwaysStoppedAnimation<double>(1),
+        child: FeedViewport(
+          isMoving: () => _dragging || _entrance.isAnimating,
+          child: RepaintBoundary(child: pager),
+        ),
+      ),
+    );
+  }
 }
 
 class _RetainedPage extends StatefulWidget {

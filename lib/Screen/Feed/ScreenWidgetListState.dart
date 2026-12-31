@@ -1,3 +1,4 @@
+import '../../Widgets/Components/TabSwipe.dart' show FeedViewport;
 import '../Home/HomeHides.dart';
 import '../../Model/SectionLayout.dart';
 
@@ -124,7 +125,6 @@ class ScreenWidgetListState extends ScreenState {
   bool _hasHidden = false;
   String? firstTitle;
 
-  final seen = <String>{};
   final mediaByTitle = <String, List<Media>>{};
   final pages = <String, int>{};
   final sectionBuilders = <String, MediaSection Function(MediaSectionData)>{};
@@ -309,7 +309,8 @@ class ScreenWidgetListState extends ScreenState {
       composeTimer = null;
       final pending = pendingCompose;
       if (!mounted || pending == null || !isVisible()) return;
-      if (scroll.positions.any((p) => p.isScrollingNotifier.value)) {
+      if ((FeedViewport.of(context)?.isMoving() ?? false) ||
+          scroll.positions.any((p) => p.isScrollingNotifier.value)) {
         composeThrottled(pending);
         return;
       }

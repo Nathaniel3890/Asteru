@@ -37,12 +37,21 @@ class MainScreenState extends BaseScreen<MainScreen>
   @override
   DiscordPresence? get presence => state.presence;
 
+  final _dragPage = ValueNotifier<double?>(null);
+
+  @override
+  void dispose() {
+    _dragPage.dispose();
+    super.dispose();
+  }
+
   Widget _navbar(GlobalKey<DpadRegionState> key) => Watch(() {
     final service = _services.currentService.value;
     final tabs = feedTabsFor(service);
     final index = state.tab.value.clamp(0, tabs.length - 1);
     return FloatingBottomNavBar(
       swipeable: true,
+      dragPage: _dragPage,
       laneKey: key,
       selectedIndex: index,
       items: [
@@ -81,6 +90,7 @@ class MainScreenState extends BaseScreen<MainScreen>
         index: index,
         count: tabs.length,
         motionScale: kAnimationSpeed,
+        onDragPage: (page) => _dragPage.value = page,
         onChanged: state.select,
         builder: (_, i) => _page(service, i, tabs[i]),
       );

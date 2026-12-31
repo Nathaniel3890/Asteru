@@ -12,6 +12,7 @@ import '../../Utils/Animation/WidgetAnimations.dart';
 import '../../Utils/Extensions/CardStyleMetrics.dart';
 import '../../Utils/Extensions/Responsive.dart';
 import '../Components/ScrollConfig.dart';
+import '../Components/TabSwipe.dart' show FeedViewport;
 import 'CardShelfState.dart';
 import 'PosterCard.dart';
 import 'ShelfFrame.dart';
@@ -88,6 +89,12 @@ class _CardShelfState extends State<CardShelf> {
     super.didChangeDependencies();
     if (_entranceSet) return;
     _entranceSet = true;
+    // Main tabs already have a page entrance. Avoid an animation controller
+    // per poster on top of that, including for off-screen cached shelves.
+    if (FeedViewport.of(context) != null) {
+      _entrance = false;
+      return;
+    }
     final position = Scrollable.maybeOf(context)?.position;
     _entrance =
         position == null ||
@@ -176,11 +183,12 @@ class _CardShelfState extends State<CardShelf> {
         height: _railH + _pop * 2,
         child: NotificationListener<ScrollNotification>(
           onNotification: (scroll) {
-            if (scroll is ScrollUpdateNotification &&
+            if (_entrance && scroll is ScrollUpdateNotification &&
                 (scroll.scrollDelta ?? 0) != 0) {
               _scrolled = true;
               _direction = scroll.scrollDelta! > 0 ? 1 : -1;
             }
+            if (widget.onLoadMore == null) return false;
             return state.scrollListener(scroll, widget.onLoadMore);
           },
           child: CustomScrollConfig(
@@ -212,7 +220,7 @@ class _CardShelfState extends State<CardShelf> {
                         ),
                       ),
                     );
-                  }, childCount: list.length + 1),
+                  }, childCount: list.length + 1, addRepaintBoundaries: false),
                 );
               }),
             ],
@@ -273,12 +281,10 @@ class _CardShelfState extends State<CardShelf> {
   Widget _cardFor(int index, ShelfCardItem item) {
     final defaultCard = PosterCard.item(item, style: widget.styleOverride);
     final card = item.cardBuilder?.call(defaultCard) ?? defaultCard;
-    if (!_entrance) return card;
+    if (!_entrance || _scrolled) return card;
     return card.animateHorizontalEntrance(
       index: index,
       direction: _direction,
-      stagger: !_scrolled,
-      instant: _scrolled,
     );
   }
 }

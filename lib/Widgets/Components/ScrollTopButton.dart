@@ -27,8 +27,13 @@ class _ScrollTopButtonState extends State<ScrollTopButton> {
       if (n.context != null && _far[n.depth] == true) _origin = n.context;
       final any = _far.values.any((v) => v);
       if (shown.value != any) shown.value = any;
-      _hide?.cancel();
-      if (any) {
+      // One timeout after motion stops, instead of replacing a timer on
+      // every scroll tick. A new drag cancels any previous timeout.
+      if (_hide != null) {
+        _hide!.cancel();
+        _hide = null;
+      }
+      if (any && n is ScrollEndNotification) {
         _hide = Timer(const Duration(seconds: 3), () => shown.value = false);
       }
     }

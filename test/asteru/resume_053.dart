@@ -163,18 +163,15 @@ void resume053Tests() {
       await tester.pumpWidget(pager(3));
       await tester.pump();
       final label = find.text('Tab 3');
-      double opacity() => tester.widget<Opacity>(
-        find.ancestor(of: label, matching: find.byType(Opacity)).first,
-      ).opacity;
-      double scale() => tester.widget<Transform>(
-        find.ancestor(of: label, matching: find.byType(Transform)).first,
-      ).transform.entry(0, 0);
-      expect(opacity(), reduced ? 1.0 : 0.0);
-      expect(scale(), closeTo(reduced ? 1 : 1.3, .001));
+      final viewport = find.descendant(of: find.byType(FeedPager),
+          matching: find.byType(ScaleTransition));
+      double scale() => tester.widget<ScaleTransition>(viewport).scale.value;
+      expect(find.descendant(of: find.byType(FeedPager),
+          matching: find.byType(Opacity)), findsNothing);
+      expect(scale(), closeTo(reduced ? 1 : 1.09, .001));
       await tester.pump(const Duration(milliseconds: 100));
-      if (!reduced) expect(opacity(), inExclusiveRange(.1, .9));
+      if (!reduced) expect(scale(), lessThan(1.09));
       await tester.pumpAndSettle();
-      expect(opacity(), 1);
       expect(scale(), 1);
       expect(label.hitTestable(), findsOneWidget);
     });

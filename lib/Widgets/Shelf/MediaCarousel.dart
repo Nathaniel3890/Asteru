@@ -116,7 +116,7 @@ class _MediaCarouselState extends State<MediaCarousel> {
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(Dimens.radius),
-        clipBehavior: Clip.antiAliasWithSaveLayer,
+        clipBehavior: Clip.antiAlias,
         child: SizedBox(
           height: _height,
           child: Stack(

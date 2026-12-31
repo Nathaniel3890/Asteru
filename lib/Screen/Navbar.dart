@@ -1,3 +1,4 @@
+import 'MainTabBar.dart';
 import '../Widgets/Components/TabSwipe.dart';
 import '../Core/Preferences/PrefManager.dart';
 import '../../Utils/Nav/DpadNav.dart';
@@ -19,12 +20,14 @@ class FloatingBottomNavBar extends StatefulWidget {
   final List<NavItem> items;
   final bool standalone;
   final bool swipeable;
+  final ValueNotifier<double?>? dragPage;
   final GlobalKey<DpadRegionState>? laneKey;
 
   const FloatingBottomNavBar({
     super.key,
     this.standalone = false,
     this.swipeable = false,
+    this.dragPage,
     this.laneKey,
     required this.selectedIndex,
     required this.onTabSelected,
@@ -48,6 +51,9 @@ class _FloatingBottomNavBarState extends State<FloatingBottomNavBar> {
       final service = _services.currentService.value;
 
       if (ContextExtensions(context).isPhone) {
+        if (!widget.standalone && widget.dragPage != null) {
+          return _mainBar(context, PrefName.flatMainBar.rx.value);
+        }
         if (PrefName.flatBar.rx.value) return _flatBar(context);
         return _buildMobile(context, service);
       }
@@ -130,6 +136,31 @@ class _FloatingBottomNavBarState extends State<FloatingBottomNavBar> {
             ),
           ),
         ).animateDropIn(),
+      ),
+    );
+  }
+
+  Widget _mainBar(BuildContext context, bool flat) {
+    final safe = MediaQuery.paddingOf(context);
+    final bar = _lane(MainTabBar(
+      items: _items,
+      index: widget.selectedIndex,
+      onSelect: widget.onTabSelected,
+      motionScale: kAnimationSpeed,
+      drag: widget.dragPage!,
+      flat: flat,
+    ));
+    return Positioned(
+      left: safe.left, right: safe.right, bottom: flat ? 0 : safe.bottom + 32,
+      child: flat ? ColoredBox(
+        color: Theme.of(context).colorScheme.surface,
+        child: Padding(padding: EdgeInsets.only(bottom: safe.bottom), child: bar),
+      ) : Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        child: Align(
+          alignment: Alignment.bottomCenter,
+          child: SizedBox(width: 80.0 * _items.length, child: bar),
+        ),
       ),
     );
   }

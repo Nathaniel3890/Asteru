@@ -90,6 +90,11 @@ jobs:
             lib/Screen/MainScreen.dart \
             lib/Screen/Settings/Categories/GeneralSettings.dart \
             test/asteru/seasonal.dart \
+            lib/Screen/MainTabBar.dart \
+            lib/Widgets/Shelf/CardShelf.dart \
+            lib/Widgets/Components/ScrollTopButton.dart \
+            lib/Screen/Settings/Categories/AppearanceSettings.dart \
+            test/asteru/main_tabs.dart \
             lib/Screen/Navbar.dart \
             lib/Api/Services/Anilist/Seasonal.dart \
             lib/Api/Services/Anilist/Mutations.dart \

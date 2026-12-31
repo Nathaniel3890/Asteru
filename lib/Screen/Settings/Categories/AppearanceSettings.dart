@@ -70,8 +70,15 @@ List<Setting> appearanceRows(BuildContext context) {
       ),
     Setting.header(getString.sectionDisplay),
     Setting.switchType(
-      name: 'Flat tab bar',
-      description: 'Show the selected tab name and a slim indicator. Turn off for the floating bar.',
+      name: 'Flat main tab bar',
+      description: 'Use a full-width bar on the main tabs. Turn off for the floating bar.',
+      icon: Icons.view_day_outlined,
+      isChecked: PrefName.flatMainBar.rx.value,
+      onSwitchChange: (v) => PrefName.flatMainBar.rx.value = v,
+    ),
+    Setting.switchType(
+      name: 'Flat in-page tabs',
+      description: 'Use a full-width bar on detail, profile and notification screens.',
       icon: Icons.view_day_outlined,
       isChecked: PrefName.flatBar.rx.value,
       onSwitchChange: (v) => PrefName.flatBar.rx.value = v,

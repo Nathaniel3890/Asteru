@@ -9,7 +9,6 @@ import 'package:flutter/material.dart';
 import '../../Core/Services/Model/Media.dart';
 import '../../Core/Services/Screens/ServiceScreens.dart';
 import '../../Widgets/Shelf/MediaRows.dart';
-import '../../Utils/Animation/WidgetAnimations.dart';
 import '../../Utils/Extensions/ContextExtensions.dart';
 import '../../Utils/Extensions/IntExtensions.dart';
 import '../../Utils/Extensions/Responsive.dart';
@@ -176,7 +175,9 @@ class _ScreenWidgetListState extends State<ScreenWidgetList>
             context,
             controller: state.scroll,
             physics: const AlwaysScrollableScrollPhysics(),
-            cacheExtent: MediaQuery.sizeOf(context).height * 1.5,
+            // Prepare the next few shelves without building 1.5 extra
+            // screens of images during the first frame of a new tab.
+            cacheExtent: (MediaQuery.sizeOf(context).height * .70).clamp(320.0, 720.0),
             children: [
               if (widget.homeSliver != null)
                 widget.homeSliver!(state, list.toList(),
@@ -368,7 +369,7 @@ class _ScreenWidgetListState extends State<ScreenWidgetList>
       delegate: SliverChildBuilderDelegate((context, i) {
         final item = sections[i];
         return item.isMedia
-            ? _section(i, item)
+            ? _section(item)
             : KeyedSubtree(
                 key: ValueKey(keyOf(i)),
                 child: ScreenWidgetView(item),
@@ -377,7 +378,7 @@ class _ScreenWidgetListState extends State<ScreenWidgetList>
     );
   }
 
-  Widget _section(int index, ScreenWidget item) {
+  Widget _section(ScreenWidget item) {
     final title = item.title!;
     final hold = state.titleLongPress(title);
     if (hold != null && item.media!.isEmpty) {
@@ -387,7 +388,6 @@ class _ScreenWidgetListState extends State<ScreenWidgetList>
         child: SectionHeader(title: sectionLabel(title), onLongPress: hold),
       );
     }
-    final firstSeen = state.seen.add(title) && index < 4;
     final data = MediaSectionData(
       type: item.sectionType,
       title: title,
@@ -406,11 +406,7 @@ class _ScreenWidgetListState extends State<ScreenWidgetList>
         state.sectionBuilders[title]?.call(data) ?? MediaSection(data: data);
     return KeyedSubtree(
       key: ValueKey('section-$title'),
-      child: section.animateFadeUp(
-        begin: firstSeen ? 0.15 : 0.0,
-        delay: firstSeen ? Duration(milliseconds: 40 * index) : Duration.zero,
-        duration: firstSeen ? 400 : 0,
-      ),
+      child: section,
     );
   }
 
