@@ -30,6 +30,7 @@ import '../../../Core/State/State.dart';
 import '../../../Core/ThemeManager/LanguageSwitcher.dart';
 import '../../../Widgets/Components/ScreenState.dart';
 import 'StoryGroupState.dart';
+import 'StoryDismissRegion.dart';
 import 'StoryViewerState.dart';
 
 class StoryViewer extends StatefulWidget {
@@ -72,104 +73,112 @@ class _StoryViewerState extends State<StoryViewer>
     final progress = (state.drag.value / (size.height * 0.5)).clamp(0.0, 1.0);
     return Scaffold(
       backgroundColor: Colors.black.withValues(alpha: 1 - progress * 0.85),
-      body: GestureDetector(
-        behavior: HitTestBehavior.translucent,
-        onHorizontalDragStart: (_) => state.hold.value = true,
-        onHorizontalDragUpdate: (d) {
-          if (!state.pages.hasClients) return;
-          final position = state.pages.position;
-          position.jumpTo(
-            (position.pixels - d.delta.dx).clamp(
-              position.minScrollExtent,
-              position.maxScrollExtent,
-            ),
-          );
+      body: StoryDismissRegion(
+        onPull: (distance) {
+          state.hold.value = true;
+          state.dragging.value = true;
+          state.drag.value = distance;
         },
-        onHorizontalDragEnd: (d) {
-          state.hold.value = false;
-          if (!state.pages.hasClients) return;
-          final page = state.pages.page ?? state.current.value.toDouble();
-          final velocity = d.primaryVelocity ?? 0;
-          var target = page.round();
-          if (velocity < -350) {
-            target = page.floor() + 1;
-          } else if (velocity > 350) {
-            target = page.ceil() - 1;
-          }
-          target = target.clamp(0, widget.groups.length - 1);
-          if (target != state.current.value) {
-            unawaited(HapticFeedback.selectionClick());
-          }
-          unawaited(
-            state.pages.animateToPage(
-              target,
-              duration: animDuration(380),
-              curve: Curves.easeOutCubic,
-            ),
-          );
-        },
-        onVerticalDragStart: (_) => state.dragging.value = true,
-        onVerticalDragUpdate: (d) =>
-            state.drag.value = math.max(0, state.drag.value + d.delta.dy),
-        onVerticalDragEnd: (d) {
-          final fling = (d.primaryVelocity ?? 0) > 700;
-          if (fling || state.drag.value > size.height * 0.22) {
+        onEnd: (dismiss) {
+          if (dismiss) {
             state.close();
-          } else {
-            state.drag.value = 0;
-            state.dragging.value = false;
+            return;
           }
+          state.drag.value = 0;
+          state.dragging.value = false;
+          state.hold.value = false;
         },
-        child: AnimatedContainer(
-          duration: state.dragging.value && state.drag.value > 0
-              ? Duration.zero
-              : animDuration(260),
-          curve: Curves.easeOutCubic,
-          transform: Matrix4.identity()
-            ..translateByDouble(0, state.drag.value, 0, 1)
-            ..scaleByDouble(1 - progress * 0.18, 1 - progress * 0.18, 1, 1),
-          transformAlignment: Alignment.center,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(progress * 32),
-            child: PageView.builder(
-              controller: state.pages,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: widget.groups.length,
-              onPageChanged: (i) {
-                state.current.value = i;
-                widget.onUserChanged?.call(widget.groups[i].user.id);
-              },
-              itemBuilder: (context, i) => AnimatedBuilder(
-                animation: state.pages,
-                builder: (context, child) {
-                  final page =
-                      state.pages.hasClients &&
-                          state.pages.position.haveDimensions
-                      ? state.pages.page ?? state.current.value.toDouble()
-                      : state.current.value.toDouble();
-                  final delta = (page - i).clamp(-1.0, 1.0);
-                  return Opacity(
-                    opacity: 1 - delta.abs() * 0.5,
-                    child: Transform(
-                      alignment: delta > 0
-                          ? AlignmentDirectional.centerEnd
-                          : AlignmentDirectional.centerStart,
-                      transform: Matrix4.identity()
-                        ..setEntry(3, 2, 0.0012)
-                        ..rotateY(-delta * 0.55),
-                      child: child,
-                    ),
-                  );
+        child: GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onHorizontalDragStart: (_) => state.hold.value = true,
+          onHorizontalDragCancel: () {
+            if (!state.dragging.value) state.hold.value = false;
+          },
+          onHorizontalDragUpdate: (d) {
+            if (state.dragging.value || !state.pages.hasClients) return;
+            final position = state.pages.position;
+            position.jumpTo(
+              (position.pixels - d.delta.dx).clamp(
+                position.minScrollExtent,
+                position.maxScrollExtent,
+              ),
+            );
+          },
+          onHorizontalDragEnd: (d) {
+            if (state.dragging.value) return;
+            state.hold.value = false;
+            if (!state.pages.hasClients) return;
+            final page = state.pages.page ?? state.current.value.toDouble();
+            final velocity = d.primaryVelocity ?? 0;
+            var target = page.round();
+            if (velocity < -350) {
+              target = page.floor() + 1;
+            } else if (velocity > 350) {
+              target = page.ceil() - 1;
+            }
+            target = target.clamp(0, widget.groups.length - 1);
+            if (target != state.current.value) {
+              unawaited(HapticFeedback.selectionClick());
+            }
+            unawaited(
+              state.pages.animateToPage(
+                target,
+                duration: animDuration(380),
+                curve: Curves.easeOutCubic,
+              ),
+            );
+          },
+          child: AnimatedContainer(
+            duration: state.dragging.value && state.drag.value > 0
+                ? Duration.zero
+                : animDuration(260),
+            curve: Curves.easeOutCubic,
+            transform: Matrix4.identity()
+              ..translateByDouble(0, state.drag.value, 0, 1)
+              ..scaleByDouble(1 - progress * 0.18, 1 - progress * 0.18, 1, 1),
+            transformAlignment: Alignment.center,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(progress * 32),
+              child: PageView.builder(
+                controller: state.pages,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: widget.groups.length,
+                onPageChanged: (i) {
+                  state.current.value = i;
+                  widget.onUserChanged?.call(widget.groups[i].user.id);
                 },
-                child: _StoryGroupPage(
-                  key: ValueKey(widget.groups[i].user.id),
-                  service: widget.service,
-                  group: widget.groups[i],
-                  active: i == current,
-                  hold: state.hold,
-                  onFinished: () => state.goTo(i + 1),
-                  onBack: () => state.goTo(i - 1),
-                  onClose: state.close,
+                itemBuilder: (context, i) => AnimatedBuilder(
+                  animation: state.pages,
+                  builder: (context, child) {
+                    final page =
+                        state.pages.hasClients &&
+                            state.pages.position.haveDimensions
+                        ? state.pages.page ?? state.current.value.toDouble()
+                        : state.current.value.toDouble();
+                    final delta = (page - i).clamp(-1.0, 1.0);
+                    return Opacity(
+                      opacity: 1 - delta.abs() * 0.5,
+                      child: Transform(
+                        alignment: delta > 0
+                            ? AlignmentDirectional.centerEnd
+                            : AlignmentDirectional.centerStart,
+                        transform: Matrix4.identity()
+                          ..setEntry(3, 2, 0.0012)
+                          ..rotateY(-delta * 0.55),
+                        child: child,
+                      ),
+                    );
+                  },
+                  child: _StoryGroupPage(
+                    key: ValueKey(widget.groups[i].user.id),
+                    service: widget.service,
+                    group: widget.groups[i],
+                    active: i == current,
+                    hold: state.hold,
+                    onFinished: () => state.goTo(i + 1),
+                    onBack: () => state.goTo(i - 1),
+                    onClose: state.close,
+                  ),
                 ),
               ),
             ),
@@ -642,6 +651,8 @@ class _StoryGroupPageState extends State<_StoryGroupPage>
       child: ScrollConfig(
         context,
         child: SingleChildScrollView(
+          primary: false,
+          physics: const ClampingScrollPhysics(),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -658,14 +669,14 @@ class _StoryGroupPageState extends State<_StoryGroupPage>
                       return;
                     }
                     state.paused(
-                    () => navigateToPage(
-                      context,
-                      DetailScreen(
-                        media: media,
-                        view: widget.service.detailView,
-                        mutations: widget.service.getMutations,
+                      () => navigateToPage(
+                        context,
+                        DetailScreen(
+                          media: media,
+                          view: widget.service.detailView,
+                          mutations: widget.service.getMutations,
+                        ),
                       ),
-                    ),
                     );
                   },
                   child: Container(
@@ -712,16 +723,6 @@ class _StoryGroupPageState extends State<_StoryGroupPage>
                   letterSpacing: 0.4,
                 ),
               ),
-              const SizedBox(height: 14),
-              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                TextButton.icon(style: TextButton.styleFrom(foregroundColor: Colors.white,
-                  backgroundColor: Colors.black26),
-                  onPressed: state.previous, icon: const Icon(Icons.chevron_left_rounded),
-                  label: const Text('Previous')),
-                const SizedBox(width: 12),
-                FilledButton.icon(onPressed: state.next, icon: const Icon(Icons.chevron_right_rounded),
-                  label: const Text('Next story')),
-              ]),
             ],
           ),
         ),
@@ -742,6 +743,8 @@ class _StoryGroupPageState extends State<_StoryGroupPage>
         child: ScrollConfig(
           context,
           child: SingleChildScrollView(
+            primary: false,
+            physics: const ClampingScrollPhysics(),
             child: a.html == null || a.html!.trim().isEmpty
                 ? MarkupText(
                     text: a.text ?? '',

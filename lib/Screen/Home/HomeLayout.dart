@@ -5,14 +5,13 @@ import '../../Core/Services/SectionTitles.dart';
 import '../Detail/Watch/Data/WatchPrefs.dart';
 
 enum HomeDensity {
-  compact('Compact', 92, 12),
-  comfortable('Comfortable', 108, 16),
-  spacious('Spacious', 132, 22);
+  compact('Compact', 0),
+  comfortable('Comfortable', 4),
+  spacious('Spacious', 10);
 
   final String label;
-  final double width;
-  final double gap;
-  const HomeDensity(this.label, this.width, this.gap);
+  final double extraGap;
+  const HomeDensity(this.label, this.extraGap);
 }
 
 const upNext = 'Up Next';

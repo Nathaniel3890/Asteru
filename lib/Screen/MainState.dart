@@ -20,7 +20,6 @@ class MainState extends ScreenState {
   }
 
   late final tab = startIndex.live;
-  final built = <int>{};
   Disposer? _serviceSub;
   Disposer? _tabSub;
 
@@ -36,13 +35,9 @@ class MainState extends ScreenState {
 
   @override
   void onInit() {
-    built.add(tab.value);
     _tabSub = onChange(tab, (_) => onPresenceChanged());
     _serviceSub = onChange(services.currentService, (_) {
       final home = startIndex;
-      built
-        ..clear()
-        ..add(home);
       tab.value = home;
     });
   }
@@ -54,7 +49,6 @@ class MainState extends ScreenState {
   }
 
   void select(int index) {
-    built.add(index);
     tab.value = index;
   }
 }

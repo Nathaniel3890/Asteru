@@ -14,6 +14,7 @@ import '../Utils/Nav/DpadLayers.dart';
 import '../Utils/Nav/DpadNav.dart';
 import '../Widgets/Components/ScreenState.dart';
 import 'MainState.dart';
+import '../Widgets/Components/TabSwipe.dart';
 
 class MainScreen extends StatefulWidget {
   const MainScreen({super.key});
@@ -38,9 +39,11 @@ class MainScreenState extends BaseScreen<MainScreen>
   Widget _navbar(GlobalKey<DpadRegionState> key) => Watch(() {
     final service = _services.currentService.value;
     final tabs = feedTabsFor(service);
+    final index = state.tab.value.clamp(0, tabs.length - 1);
     return FloatingBottomNavBar(
+      swipeable: true,
       laneKey: key,
-      selectedIndex: state.tab.value.clamp(0, tabs.length - 1),
+      selectedIndex: index,
       items: [
         for (final (i, t) in tabs.indexed)
           NavItem(index: i, icon: t.icon, label: t.label.toUpperCase()),
@@ -72,20 +75,12 @@ class MainScreenState extends BaseScreen<MainScreen>
       _pages.removeWhere((k, _) => !k.startsWith('${service.id}-'));
       final tabs = feedTabsFor(service);
       final index = state.tab.value.clamp(0, tabs.length - 1);
-      return IndexedStack(
+      return FeedPager(
+        key: ValueKey((service.id, tabs.map((t) => t.tabId).join('/'))),
         index: index,
-        children: [
-          for (final (i, t) in tabs.indexed)
-            state.built.contains(i)
-                ? TickerMode(
-                    enabled: i == index,
-                    child: ExcludeFocus(
-                      excluding: i != index,
-                      child: RepaintBoundary(child: _page(service, i, t)),
-                    ),
-                  )
-                : const SizedBox.shrink(),
-        ],
+        count: tabs.length,
+        onChanged: state.select,
+        builder: (_, i) => _page(service, i, tabs[i]),
       );
     });
 

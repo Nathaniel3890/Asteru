@@ -1,3 +1,4 @@
+import '../Widgets/Components/TabSwipe.dart';
 import '../Core/Preferences/PrefManager.dart';
 import '../../Utils/Nav/DpadNav.dart';
 
@@ -17,11 +18,13 @@ class FloatingBottomNavBar extends StatefulWidget {
   final ValueChanged<int> onTabSelected;
   final List<NavItem> items;
   final bool standalone;
+  final bool swipeable;
   final GlobalKey<DpadRegionState>? laneKey;
 
   const FloatingBottomNavBar({
     super.key,
     this.standalone = false,
+    this.swipeable = false,
     this.laneKey,
     required this.selectedIndex,
     required this.onTabSelected,
@@ -257,18 +260,26 @@ class _FloatingBottomNavBarState extends State<FloatingBottomNavBar> {
     );
   }
 
-  Widget _lane(Widget child, {bool vertical = false}) => widget.laneKey == null
-      ? child
-      : DpadLane(
-          laneKey: widget.laneKey,
-          verticalEdge: vertical
-              ? DpadEdgeBehavior.stop
-              : DpadEdgeBehavior.leave,
-          horizontalEdge: vertical
-              ? DpadEdgeBehavior.leave
-              : DpadEdgeBehavior.stop,
-          child: child,
-        );
+  Widget _lane(Widget child, {bool vertical = false}) {
+    // The bar itself uses PositionedDirectional. Keep gesture detection
+    // inside its bounds so it can never cover the rest of the screen.
+    if (widget.swipeable && !vertical && _items.length > 1) {
+      child = TabSwipe(
+        onStep: (step) {
+          final next = widget.selectedIndex + step;
+          if (next >= 0 && next < _items.length) widget.onTabSelected(next);
+        },
+        child: child,
+      );
+    }
+    if (widget.laneKey == null) return child;
+    return DpadLane(
+      laneKey: widget.laneKey,
+      verticalEdge: vertical ? DpadEdgeBehavior.stop : DpadEdgeBehavior.leave,
+      horizontalEdge: vertical ? DpadEdgeBehavior.leave : DpadEdgeBehavior.stop,
+      child: child,
+    );
+  }
 
   Widget _navButton({
     required BuildContext context,

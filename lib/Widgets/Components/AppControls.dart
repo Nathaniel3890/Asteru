@@ -219,6 +219,7 @@ class AppChoiceChips<T> extends StatelessWidget {
   final T value;
   final ValueChanged<T> onChanged;
   final bool scrollable;
+  final bool revealSelected;
 
   const AppChoiceChips({
     super.key,
@@ -226,6 +227,7 @@ class AppChoiceChips<T> extends StatelessWidget {
     required this.value,
     required this.onChanged,
     this.scrollable = false,
+    this.revealSelected = false,
   });
 
   Widget _chip(AppSegment<T> o) => ChoiceChip(
@@ -250,7 +252,10 @@ class AppChoiceChips<T> extends StatelessWidget {
               children: [
                 for (var i = 0; i < options.length; i++) ...[
                   if (i > 0) const SizedBox(width: 8),
-                  _chip(options[i]),
+                  if (revealSelected && options[i].value == value)
+                    _RevealChip(key: ValueKey(i), child: _chip(options[i]))
+                  else
+                    _chip(options[i]),
                 ],
               ],
             ),
@@ -267,6 +272,37 @@ class AppChoiceChips<T> extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Reveal only on a selection change. Arriving notifications should never
+/// pull the chip strip away from a user who is browsing other choices.
+class _RevealChip extends StatefulWidget {
+  const _RevealChip({super.key, required this.child});
+  final Widget child;
+
+  @override
+  State<_RevealChip> createState() => _RevealChipState();
+}
+
+class _RevealChipState extends State<_RevealChip> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final target = context.findRenderObject();
+      if (target == null || !target.attached) return;
+      Scrollable.maybeOf(context, axis: Axis.horizontal)?.position.ensureVisible(
+        target,
+        alignment: .5,
+        duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : animDuration(180),
+        curve: Curves.easeOutCubic,
+      );
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 class LabeledField extends StatelessWidget {

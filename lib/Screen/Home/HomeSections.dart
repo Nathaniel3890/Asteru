@@ -102,6 +102,7 @@ class _HomeSectionsState extends State<HomeSections> {
     Widget shelf(String title, List<Media> items, {String? label}) => HomeShelf(
       title: title, service: service, items: items, density: density, label: label,
       hold: feed.titleLongPress(title),
+      sectionBuilder: feed.sectionBuilders[title],
       loadMore: !feed.loadMoreFns.containsKey(title) ? null : () async {
         final next = await feed.loadMoreSection(title);
         final hidden = HomeHides.forService(service).pref.value;

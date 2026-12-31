@@ -31,6 +31,7 @@ import 'Components/NotificationTile.dart';
 import '../../Utils/Functions/NavigateToScreen.dart';
 import 'NotificationSettingsScreen.dart';
 import 'NotificationsState.dart';
+import '../../Widgets/Components/TabSwipe.dart';
 
 class NotificationsScreen extends StatefulWidget {
   final MediaService service;
@@ -80,16 +81,19 @@ class _NotificationsScreenState extends BaseScreen<NotificationsScreen>
               )
             : null,
       ),
-      body: RefreshIndicator(
-        onRefresh: state.refresh,
-        child: AppSwitcher(
-          child: KeyedSubtree(
-            key: ValueKey(section),
-            child: switch (section) {
-              1 => _notices(context),
-              2 => _sources(context),
-              _ => _service(context),
-            },
+      body: TabSwipe(
+        onStep: state.step,
+        child: RefreshIndicator(
+          onRefresh: state.refresh,
+          child: AppSwitcher(
+            child: KeyedSubtree(
+              key: ValueKey(section),
+              child: switch (section) {
+                1 => _notices(context),
+                2 => _sources(context),
+                _ => _service(context),
+              },
+            ),
           ),
         ),
       ),
@@ -98,6 +102,7 @@ class _NotificationsScreenState extends BaseScreen<NotificationsScreen>
     final nav = Watch(
       () => FloatingBottomNavBar(
         standalone: true,
+        swipeable: true,
         laneKey: state.navLane,
         selectedIndex: state.section.value,
         onTabSelected: state.selectSection,
@@ -160,6 +165,7 @@ class _NotificationsScreenState extends BaseScreen<NotificationsScreen>
             ),
             child: AppChoiceChips<NotificationKind?>(
               scrollable: true,
+              revealSelected: true,
               value: kind,
               onChanged: feed.pick,
               options: [
@@ -234,6 +240,7 @@ class _NotificationsScreenState extends BaseScreen<NotificationsScreen>
         child: ScrollConfig(
           context,
           child: ListView.builder(
+            key: PageStorageKey('alerts/${feed.service.id}/${kind?.name ?? "all"}'),
             physics: const AlwaysScrollableScrollPhysics(),
             padding: _padding,
             itemCount: rows.length,

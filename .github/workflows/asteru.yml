@@ -138,6 +138,12 @@ jobs:
             lib/Screen/Social/Stories/StoriesRow.dart \
             lib/Screen/Social/Stories/StoryViewer.dart \
             lib/Widgets/Shelf/MediaRows.dart \
+            lib/Widgets/Components/TabSwipe.dart \
+            lib/Widgets/Components/AppControls.dart \
+            lib/Screen/Social/Stories/StoryDismissRegion.dart \
+            lib/Screen/Notifications/NotificationsScreen.dart \
+            lib/Screen/Notifications/NotificationsState.dart \
+            test/asteru/swipes_051.dart \
             test/asteru/home_050.dart \
             lib/Screen/Home/HomeFeed.dart \
             lib/Screen/Feed/BrowseFeed.dart \

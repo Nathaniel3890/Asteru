@@ -1,5 +1,6 @@
 import 'home_and_back.dart';
 import 'home_050.dart';
+import 'swipes_051.dart';
 import 'phase_one.dart';
 import 'repository_catalog.dart';
 import 'buffer_catalog.dart';
@@ -66,6 +67,7 @@ class _AmbiguousTrack extends ThemeTrack {
 void main() {
   group('Home and title navigation', homeAndBackTests);
   group('Personal Home', home050Tests);
+  group('Home, notifications and stories', swipe051Tests);
   group('Phase one', phaseOneTests);
   group("Repository directory", repositoryCatalogTests);
   group("Episode buffer and theme matching", bufferCatalogTests);

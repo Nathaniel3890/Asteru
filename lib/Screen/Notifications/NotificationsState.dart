@@ -88,6 +88,14 @@ class NotificationFeed {
     }
   }
 
+  bool stepKind(int direction) {
+    final choices = <NotificationKind?>[null, ...view.kinds];
+    final next = choices.indexOf(kind.value) + direction;
+    if (next < 0 || next >= choices.length) return false;
+    pick(choices[next]);
+    return true;
+  }
+
   void pick(NotificationKind? next) {
     kind.value = next;
     if (next != null && visible.isEmpty && _hasMore) unawaited(more());
@@ -153,6 +161,26 @@ class NotificationsState extends ScreenState {
     serviceIndex.value = tabs.index;
     final current = feed;
     if (current != null && !current.started) unawaited(current.load());
+  }
+
+  // Travel through the same filters in the same order as the chips, then
+  // the next provider. A swipe on the bottom bar skips directly to a section.
+  void step(int direction) {
+    if (tabs.indexIsChanging) return;
+    final current = feed;
+    if (section.value == 0 && current != null) {
+      if (current.stepKind(direction)) return;
+      final target = serviceIndex.value + direction;
+      if (target >= 0 && target < feeds.length) {
+        final other = feeds[target];
+        final kinds = other.view.kinds;
+        other.kind.value = direction > 0 || kinds.isEmpty ? null : kinds.last;
+        tabs.index = target;
+        return;
+      }
+    }
+    final next = section.value + direction;
+    if (next >= 0 && next <= 2) selectSection(next);
   }
 
   void selectSection(int index) {
