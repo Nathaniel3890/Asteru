@@ -15,6 +15,7 @@ import '../Utils/Nav/DpadNav.dart';
 import '../Widgets/Components/ScreenState.dart';
 import 'MainState.dart';
 import '../Widgets/Components/TabSwipe.dart';
+import '../Utils/Animation/WidgetAnimations.dart' show kAnimationSpeed;
 
 class MainScreen extends StatefulWidget {
   const MainScreen({super.key});
@@ -79,6 +80,7 @@ class MainScreenState extends BaseScreen<MainScreen>
         key: ValueKey((service.id, tabs.map((t) => t.tabId).join('/'))),
         index: index,
         count: tabs.length,
+        motionScale: kAnimationSpeed,
         onChanged: state.select,
         builder: (_, i) => _page(service, i, tabs[i]),
       );

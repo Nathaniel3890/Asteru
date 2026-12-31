@@ -78,28 +78,107 @@ void resume053Tests() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('fast poster flick passes through tabs and leaves the row in place',
+  testWidgets('fast and repeated poster flicks stay in the row at both ends',
       (tester) async {
     int tab = 1;
     final cards = ScrollController();
     addTearDown(cards.dispose);
+    final visits = <int>[];
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: StatefulBuilder(
       builder: (context, set) => FeedPager(
-        index: tab, count: 4, onChanged: (i) => set(() => tab = i),
+        index: tab,
+        count: 4,
+        onChanged: (i) { visits.add(i); set(() => tab = i); },
         builder: (_, i) => i == 1 ? ListView(
           controller: cards, scrollDirection: Axis.horizontal,
-          children: const [SizedBox(width: 2400)],
+          physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+          children: const [SizedBox(width: 3200)],
         ) : const ColoredBox(color: Colors.black),
       ),
     ))));
-    await tester.flingFrom(const Offset(710,200), const Offset(-405,0), 3300);
-    await tester.pumpAndSettle();
-    expect(tab, 3);
-    expect(cards.offset, closeTo(0, .01));
-    await tester.flingFrom(const Offset(60,200), const Offset(580,0), 4900);
-    await tester.pumpAndSettle();
-    expect(tab, 0);
+    for (final left in [true, false]) {
+      for (int i = 0; i < 3; i++) {
+        await tester.flingFrom(Offset(left ? 720 : 80, 200),
+          Offset(left ? -580 : 580, 0), 5500);
+        if (i == 0) {
+          // Start the second flick while the first is still coasting.
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 64));
+        } else {
+          await tester.pumpAndSettle();
+          expect(cards.offset, closeTo(left ? cards.position.maxScrollExtent : 0, .01));
+        }
+        expect(tab, 1);
+        expect(visits, isEmpty);
+      }
+    }
   });
+
+  testWidgets('a fast or oversized swipe can only reach a neighbouring main tab',
+      (tester) async {
+    int tab = 1;
+    final visits = <int>[];
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: StatefulBuilder(
+      builder: (context, set) => FeedPager(
+        index: tab, count: 5,
+        onChanged: (i) { visits.add(i); set(() => tab = i); },
+        builder: (_, i) => Text('Page $i'),
+      ),
+    ))));
+    final pager = tester.widget<PageView>(find.byType(PageView)).controller!;
+    for (final distance in [-600.0, -1560.0, 600.0, 1560.0]) {
+      final target = tab + (distance < 0 ? 1 : -1);
+      await tester.flingFrom(Offset(distance < 0 ? 720 : 80, 300),
+          Offset(distance, 0), 6200);
+      await tester.pumpAndSettle();
+      expect(tab, target);
+      expect(pager.page, closeTo(target, .001));
+    }
+    expect(visits, [2, 3, 2, 1]);
+  });
+
+  testWidgets('fast bottom bar swipes step once in either direction', (tester) async {
+    final steps = <int>[];
+    await tester.pumpWidget(MaterialApp(home: TabSwipe(
+      onStep: steps.add, child: const SizedBox.expand(),
+    )));
+    await tester.flingFrom(const Offset(720, 300), const Offset(-620, 0), 5700);
+    await tester.pumpAndSettle();
+    await tester.flingFrom(const Offset(80, 300), const Offset(620, 0), 5700);
+    await tester.pumpAndSettle();
+    expect(steps, [1, -1]);
+  });
+
+  for (final reduced in [false, true]) {
+    testWidgets('direct tab entrance respects reduced motion ($reduced)', (tester) async {
+      Widget pager(int index) => MaterialApp(home: MediaQuery(
+        data: MediaQueryData(disableAnimations: reduced),
+        child: FeedPager(
+          index: index, count: 4, onChanged: (_) => fail('unrequested tab change'),
+          builder: (_, i) => Text('Tab $i'),
+        ),
+      ));
+      await tester.pumpWidget(pager(0));
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(pager(3));
+      await tester.pump();
+      final label = find.text('Tab 3');
+      double opacity() => tester.widget<Opacity>(
+        find.ancestor(of: label, matching: find.byType(Opacity)).first,
+      ).opacity;
+      double scale() => tester.widget<Transform>(
+        find.ancestor(of: label, matching: find.byType(Transform)).first,
+      ).transform.entry(0, 0);
+      expect(opacity(), reduced ? 1.0 : 0.0);
+      expect(scale(), closeTo(reduced ? 1 : 1.3, .001));
+      await tester.pump(const Duration(milliseconds: 100));
+      if (!reduced) expect(opacity(), inExclusiveRange(.1, .9));
+      await tester.pumpAndSettle();
+      expect(opacity(), 1);
+      expect(scale(), 1);
+      expect(label.hitTestable(), findsOneWidget);
+    });
+  }
 
   testWidgets('an ordinary fast swipe of the hero still changes episodes',
       (tester) async {
