@@ -86,9 +86,7 @@ class _HomeSectionsState extends State<HomeSections> {
     final canResume = order[upNext] == true;
     final saved = canResume ? ResumeStore.visible(service)
         .where((e) => !hides.contains(HomeHides.resumeKey(e))).toList() : <ResumeEntry>[];
-    final deck = canResume ? nextItems(saved, [
-      ...active.where((m) => m.isAnime), ...active.where((m) => !m.isAnime),
-    ]) : <NextItem>[];
+    final deck = canResume ? nextItems(saved, active.where(eligible)) : <NextItem>[];
     final enabled = order.keys.where((key) => order[key]!).toList();
     final overlay = deck.isNotEmpty && enabled.firstOrNull == upNext &&
         density != HomeDensity.compact;

@@ -6,47 +6,136 @@ import '../../../Core/Services/Model/Media.dart';
 import '../../../Core/ThemeManager/LanguageSwitcher.dart';
 import '../../../Core/ThemeManager/GlassTheme.dart';
 import '../../../Widgets/Components/GlassSurface.dart';
-import '../../../Utils/Functions/NavigateToScreen.dart';
 import '../../../Widgets/Components/CachedNetworkImage.dart';
 import '../../Detail/ListEditorSheet.dart';
 import '../../Detail/Watch/Data/Media/ResumeStore.dart';
 import '../../Feed/FeedNavigation.dart';
 import '../../Feed/ResumeLauncher.dart';
-import '../../Feed/ResumeScreen.dart';
 import '../../MediaList/CatchUp.dart';
 import '../HomeHides.dart';
 import '../HomeLayout.dart';
 import 'ResumeText.dart';
+import '../../Player/Components/PlayerSeekBar.dart' show formatClock;
 
 typedef NextItem = ({Media media, ResumeEntry? entry});
 
 List<NextItem> nextItems(List<ResumeEntry> saved, Iterable<Media> library) {
   final seen = <String>{};
+  final slots = <String>{};
   final result = <NextItem>[];
-  for (final entry in saved) {
-    if (seen.add(HomeHides.resumeKey(entry))) {
-      result.add((media: entry.buildMedia(), entry: entry));
-    }
-    if (result.length == 6) return result;
+  final sorted = [...saved]..sort((a, b) => b.at.compareTo(a.at));
+  for (final entry in sorted) {
+    if (entry.position <= 0 || !slots.add(entry.slot)) continue;
+    seen.add(HomeHides.resumeKey(entry));
+    result.add((media: entry.buildMedia(), entry: entry));
   }
-  for (final m in library) {
+  final list = library.toList();
+  // Reverse only the watching candidates, never the actual Home shelf.
+  for (final m in [...list.reversed.where((m) => m.isAnime),
+                   ...list.where((m) => !m.isAnime)]) {
     final done = m.userProgress ?? 0;
     final last = availableThrough(m) ?? m.totalUnits;
     if (m.status == 'NOT_YET_RELEASED' || m.userStatus == 'COMPLETED' ||
-        (last != null && done >= last) || !seen.add(HomeHides.key(m))) continue;
+        (last != null && last > 0 && done >= last) ||
+        last == 0 || !seen.add(HomeHides.key(m))) continue;
     result.add((media: m, entry: null));
-    if (result.length == 6) break;
   }
   return result;
 }
 
-class UpNext extends StatelessWidget {
+String nextItemId(NextItem item) => item.entry?.slot ?? 'next/${HomeHides.key(item.media)}';
+
+String? nextArtwork(NextItem item) {
+  final banner = item.media.banner;
+  return item.entry?.shot ?? (banner?.isNotEmpty == true ? banner : item.media.cover);
+}
+
+String nextUnitText(NextItem item) {
+  final unit = item.entry?.number ?? ((item.media.userProgress ?? 0) + 1).toDouble();
+  final n = unit == unit.roundToDouble() ? '${unit.toInt()}' : '$unit';
+  return item.media.isAnime ? getString.watchEpisodeNumber(n) : getString.watchChapterNumber(n);
+}
+
+String stoppedAt(ResumeEntry entry) {
+  final time = formatClock(entry.position);
+  return entry.duration > 0 ? '$time / ${formatClock(entry.duration)}' : time;
+}
+
+class UpNext extends StatefulWidget {
   final List<NextItem> items;
   final MediaService service;
   final HomeDensity density;
   final bool atTop;
   const UpNext({super.key, required this.items, required this.service,
     required this.density, required this.atTop});
+
+  @override
+  State<UpNext> createState() => _UpNextState();
+}
+
+class _UpNextState extends State<UpNext> {
+  final _deck = GlobalKey<_SwipeDeckState>();
+  String? _opening;
+  List<NextItem> get items => widget.items;
+  bool get atTop => widget.atTop;
+  HomeDensity get density => widget.density;
+  MediaService get service => widget.service;
+
+  Future<void> _queue(NextItem selected) async {
+    final rows = items;
+    final selectedId = nextItemId(selected);
+    final target = await showModalBottomSheet<String>(
+      context: context, useSafeArea: true, isScrollControlled: true, showDragHandle: true,
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
+      builder: (context) => SafeArea(child: SizedBox(
+        height: MediaQuery.sizeOf(context).height * .66,
+        child: ListView.builder(itemCount: rows.length, itemBuilder: (context, i) {
+          final item = rows[i];
+          final entry = item.entry;
+          final id = nextItemId(item);
+          final groupStart = i == 0 || (rows[i - 1].entry != null && entry == null);
+          return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (groupStart) Padding(padding: const EdgeInsets.fromLTRB(18, 12, 18, 6),
+              child: Text(entry != null ? 'In Progress' : 'Up Next',
+                style: Theme.of(context).textTheme.titleMedium)),
+            ListTile(
+              selected: id == selectedId,
+              leading: ClipRRect(borderRadius: BorderRadius.circular(9),
+                child: cachedNetworkImage(imageUrl: nextArtwork(item),
+                  width: 74, height: 46, fit: BoxFit.cover, cacheWidth: 222)),
+              title: Text(item.media.mainName, maxLines: 1, overflow: TextOverflow.ellipsis),
+              subtitle: Text([
+                nextUnitText(item),
+                if (entry != null) entry.isWatch ? stoppedAt(entry) : resumeLeft(entry),
+              ].join(' · ')),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => Navigator.pop(context, id),
+            ),
+          ]);
+        }),
+      )),
+    );
+    if (!mounted || target == null) return;
+    final index = items.indexWhere((i) => nextItemId(i) == target);
+    if (index >= 0) _deck.currentState?.go(index);
+  }
+
+  Future<void> _launch(NextItem item) async {
+    if (_opening != null) return;
+    final entry = item.entry;
+    setState(() => _opening = nextItemId(item));
+    try {
+      if (entry != null) {
+        await openResume(context, service, entry);
+      } else if (item.media.isAnime) {
+        await openHomeEpisode(context, service, item.media);
+      } else {
+        openDetail(context, service, item.media);
+      }
+    } finally {
+      if (mounted) setState(() => _opening = null);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -58,7 +147,9 @@ class UpNext extends StatelessWidget {
     return SizedBox(
       height: height,
       child: SwipeDeck(
-        ids: [for (final item in items) HomeHides.key(item.media)],
+        key: _deck,
+        ids: items.map(nextItemId).toList(),
+        paused: items.takeWhile((item) => item.entry != null).length,
         itemBuilder: (_, index) => _slide(context, items[index], compact, big),
       ),
     );
@@ -69,52 +160,58 @@ class UpNext extends StatelessWidget {
     final entry = item.entry;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final source = m.banner?.isNotEmpty == true ? m.banner : entry?.image ?? m.cover;
-    final total = m.totalUnits ?? 0;
-    final done = m.userProgress ?? 0;
-    final progress = entry?.fraction ?? (total > 0 ? done / total : 0.0);
-    final detail = entry == null
-      ? '${m.isAnime ? "Episode" : "Chapter"} ${done + 1}'
-      : resumeDetail(entry);
+    final source = nextArtwork(item);
+    final progress = entry?.fraction ?? 0.0;
+    final watch = entry != null && entry.isWatch;
+    final number = nextUnitText(item);
+    final minutes = m.anime?.episodeDuration;
+    final detail = entry != null
+        ? (entry.isWatch ? stoppedAt(entry) : resumeLeft(entry))
+        : (minutes != null && minutes > 0 ? '$minutes min' : number);
+    final action = entry != null ? getString.resumeTitle : m.isAnime ? getString.watchPlay : 'Open';
+    final busy = _opening == nextItemId(item);
     void more() => showQuickListEditor(context, service, m, fromHome: true);
     void details() => openDetail(context, service, m);
-    void play() {
-      if (entry == null) {
-        details();
-      } else {
-        unawaited(openResume(context, service, entry));
-      }
-    }
+    void play() => unawaited(_launch(item));
 
     final art = RepaintBoundary(child: ColoredBox(
       color: colors.surfaceContainerHigh,
       child: cachedNetworkImage(imageUrl: source, width: double.infinity,
         height: double.infinity, fit: BoxFit.cover, cacheWidth: compact ? 320 : 1080,
-        errorWidget: (_, _, _) => cachedNetworkImage(imageUrl: m.cover,
+        errorWidget: (_, _, _) => cachedNetworkImage(
+          imageUrl: source != m.banner && m.banner?.isNotEmpty == true ? m.banner : m.cover,
           width: double.infinity, height: double.infinity, fit: BoxFit.cover, cacheWidth: 600)),
     ));
     final bar = ClipRRect(borderRadius: BorderRadius.circular(8),
       child: LinearProgressIndicator(value: progress.clamp(0.0, 1.0),
         minHeight: 4, color: colors.primary, backgroundColor: Colors.white24));
-    final label = Row(mainAxisSize: MainAxisSize.min, children: [
-      Icon(Icons.play_arrow_rounded, size: 15, color: colors.primary),
-      Text(' UP NEXT', style: TextStyle(fontSize: 10, letterSpacing: 1.5,
-        fontWeight: FontWeight.w800, color: compact ? colors.onSurface : Colors.white)),
-    ]);
-    final buttonIcon = entry == null
-        ? Icons.arrow_forward_rounded
-        : entry.isWatch ? Icons.play_arrow_rounded : Icons.menu_book_rounded;
+    final ink = compact ? colors.onSurface : Colors.white;
+    final label = FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart,
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(entry != null ? Icons.pause_rounded : Icons.play_arrow_rounded,
+          size: 16, color: colors.primary),
+        Text(entry != null ? ' IN PROGRESS' : ' UP NEXT',
+          style: TextStyle(fontSize: 10.5, letterSpacing: 1.5,
+            fontWeight: FontWeight.w800, color: ink)),
+        if (!compact && (entry != null || detail != number))
+          Text('  •  $number', style: TextStyle(fontSize: 13,
+            fontWeight: FontWeight.w600, color: ink)),
+      ]));
+    final buttonIcon = m.isAnime ? Icons.play_arrow_rounded : Icons.menu_book_rounded;
+    final playIcon = busy ? SizedBox.square(dimension: 18,
+        child: CircularProgressIndicator(strokeWidth: 2, color: colors.onPrimary))
+        : Icon(buttonIcon, size: 20);
 
     final menu = PopupMenuButton<String>(
       icon: Icon(Icons.more_horiz_rounded, color: compact ? colors.onSurface : Colors.white),
       onSelected: (v) {
         if (v == 'edit') more();
-        if (v == 'all') navigateToPage(context, ResumeScreen(service: service));
+        if (v == 'all') unawaited(_queue(item));
         if (v == 'remove' && entry != null) ResumeStore.remove(entry);
       },
       itemBuilder: (_) => [
+        const PopupMenuItem(value: 'all', child: Text('Home queue')),
         const PopupMenuItem(value: 'edit', child: Text('Edit or hide title')),
-        PopupMenuItem(value: 'all', child: Text(getString.resumeTitle)),
         if (entry != null) PopupMenuItem(value: 'remove', child: Text(getString.resumeRemove)),
       ],
     );
@@ -131,10 +228,11 @@ class UpNext extends StatelessWidget {
                   label, const SizedBox(height: 3),
                   Text(m.mainName, maxLines: 1, overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
-                  Text(detail, maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall),
+                  FittedBox(fit: BoxFit.scaleDown, child: Text(
+                    entry == null ? number : '$number · $detail',
+                    style: theme.textTheme.bodySmall)),
                 ])),
-              IconButton.filled(onPressed: play, icon: Icon(buttonIcon)),
+              IconButton.filled(tooltip: action, onPressed: play, icon: playIcon),
               menu,
             ]));
       return Padding(
@@ -160,15 +258,32 @@ class UpNext extends StatelessWidget {
               Flexible(flex: 4, child: FilledButton.icon(onPressed: play,
                 style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 14),
                   minimumSize: const Size(44, 44)),
-                icon: Icon(buttonIcon, size: 20),
-                label: Text(entry == null ? 'Open' : getString.resumeTitle,
+                icon: playIcon,
+                label: Text(action,
                   maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontWeight: FontWeight.w800)))),
               const SizedBox(width: 14),
-              Expanded(flex: 5, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(detail, style: const TextStyle(color: Colors.white, fontSize: 13,
-                  fontWeight: FontWeight.w600), maxLines: 1, overflow: TextOverflow.ellipsis),
-                if (progress > 0) ...[const SizedBox(height: 7), bar],
+              Expanded(flex: 6, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                LayoutBuilder(builder: (context, size) {
+                  final showLeft = watch && entry.duration > entry.position &&
+                      size.maxWidth >= MediaQuery.textScalerOf(context).scale(166);
+                  return Row(children: [
+                    if (entry == null && detail != number) ...[
+                      const Icon(Icons.schedule_rounded, size: 16, color: Colors.white),
+                      const SizedBox(width: 6),
+                    ],
+                    Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text(detail,
+                      style: const TextStyle(color: Colors.white, fontSize: 13,
+                        fontWeight: FontWeight.w600)))),
+                    if (showLeft) ...[
+                      const SizedBox(width: 6),
+                      Expanded(child: Align(alignment: AlignmentDirectional.centerEnd,
+                        child: FittedBox(fit: BoxFit.scaleDown, child: Text(resumeLeft(entry),
+                          style: const TextStyle(fontSize: 12, color: Colors.white70))))),
+                    ],
+                  ]);
+                }),
+                if (progress > 0) ...[const SizedBox(height: 6), bar],
               ])),
               menu,
             ]),
@@ -224,7 +339,8 @@ class UpNextBackdrop extends StatelessWidget {
 class SwipeDeck extends StatefulWidget {
   final List<String> ids;
   final IndexedWidgetBuilder itemBuilder;
-  const SwipeDeck({super.key, required this.ids, required this.itemBuilder});
+  final int paused;
+  const SwipeDeck({super.key, this.paused = 0, required this.ids, required this.itemBuilder});
   @override
   State<SwipeDeck> createState() => _SwipeDeckState();
 }
@@ -238,12 +354,23 @@ class _SwipeDeckState extends State<SwipeDeck> {
     super.didUpdateWidget(old);
     if (old.ids.isEmpty || widget.ids.isEmpty) return;
     final index = widget.ids.indexOf(old.ids[current.clamp(0, old.ids.length - 1)]);
-    final next = index < 0 ? current.clamp(0, widget.ids.length - 1) : index;
+    final newPause = widget.paused > 0 && old.ids.first != widget.ids.first &&
+        !old.ids.take(old.paused).contains(widget.ids.first);
+    final next = newPause ? 0 : index < 0 ? current.clamp(0, widget.ids.length - 1) : index;
     if (next == current) return;
     current = next;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && pages.hasClients) pages.jumpToPage(current);
     });
+  }
+
+  void go(int i) {
+    if (!pages.hasClients) return;
+    if (MediaQuery.disableAnimationsOf(context) || (current - i).abs() > 1) {
+      pages.jumpToPage(i);
+    } else {
+      pages.animateToPage(i, duration: const Duration(milliseconds: 260), curve: Curves.easeOutCubic);
+    }
   }
 
   @override
@@ -254,7 +381,7 @@ class _SwipeDeckState extends State<SwipeDeck> {
 
   @override
   Widget build(BuildContext context) {
-    final reduced = MediaQuery.disableAnimationsOf(context);
+
     return Stack(fit: StackFit.expand, children: [
       PageView.builder(controller: pages, itemCount: widget.ids.length,
         allowImplicitScrolling: true,
@@ -267,26 +394,25 @@ class _SwipeDeckState extends State<SwipeDeck> {
             final p = pages.hasClients && pages.position.hasContentDimensions
                 ? pages.page ?? 0.0 : 0.0;
             final scheme = Theme.of(context).colorScheme;
+            final count = widget.ids.length;
+            final start = count <= 9 ? 0 : (p.round() - 4).clamp(0, count - 9);
             return Row(mainAxisSize: MainAxisSize.min, children: [
-              for (int i = 0; i < widget.ids.length; i++)
+              for (int i = start; i < count && i < start + 9; i++) ...[
+                if (i == widget.paused && i > start)
+                  Container(width: 1, height: 12, margin: const EdgeInsets.symmetric(horizontal: 5),
+                    color: scheme.onSurface.withValues(alpha: .28)),
                 Semantics(button: true, selected: p.round() == i,
-                  label: 'Up next ${i+1} of ${widget.ids.length}',
+                  label: '${i < widget.paused ? 'In progress' : 'Up next'} ${i+1} of $count',
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
-                    onTap: () {
-                      if (reduced) {
-                        pages.jumpToPage(i);
-                      } else {
-                        pages.animateToPage(i, duration: const Duration(milliseconds: 330),
-                          curve: Curves.easeInOutCubic);
-                      }
-                    },
+                    onTap: () => go(i),
                     child: SizedBox(height: 26, width: 26, child: Center(child: Container(
                       height: 5, width: 5 + 15 * (1 - (p - i).abs().clamp(0.0, 1.0)),
                       decoration: BoxDecoration(borderRadius: BorderRadius.circular(4),
                         color: Color.lerp(scheme.onSurface.withValues(alpha: .36), scheme.primary,
                           1 - (p - i).abs().clamp(0.0, 1.0))),
                     ))))),
+            ],
             ]);
           })),
     ]);

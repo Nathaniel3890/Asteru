@@ -143,6 +143,9 @@ jobs:
             lib/Screen/Social/Stories/StoryDismissRegion.dart \
             lib/Screen/Notifications/NotificationsScreen.dart \
             lib/Screen/Notifications/NotificationsState.dart \
+            lib/Screen/Feed/ResumeLauncher.dart \
+            lib/Screen/Player/Engine/PlayRequest.dart \
+            test/asteru/resume_053.dart \
             test/asteru/swipes_051.dart \
             test/asteru/home_050.dart \
             lib/Screen/Home/HomeFeed.dart \

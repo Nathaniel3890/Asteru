@@ -1,3 +1,4 @@
+import 'resume_053.dart';
 import 'home_and_back.dart';
 import 'home_050.dart';
 import 'swipes_051.dart';
@@ -68,6 +69,7 @@ void main() {
   group('Home and title navigation', homeAndBackTests);
   group('Personal Home', home050Tests);
   group('Home, notifications and stories', swipe051Tests);
+  group('Resume and tab flicks', resume053Tests);
   group('Phase one', phaseOneTests);
   group("Repository directory", repositoryCatalogTests);
   group("Episode buffer and theme matching", bufferCatalogTests);

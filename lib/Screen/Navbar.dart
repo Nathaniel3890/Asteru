@@ -265,9 +265,10 @@ class _FloatingBottomNavBarState extends State<FloatingBottomNavBar> {
     // inside its bounds so it can never cover the rest of the screen.
     if (widget.swipeable && !vertical && _items.length > 1) {
       child = TabSwipe(
+        allowSkip: !widget.standalone,
         onStep: (step) {
-          final next = widget.selectedIndex + step;
-          if (next >= 0 && next < _items.length) widget.onTabSelected(next);
+          final next = (widget.selectedIndex + step).clamp(0, _items.length - 1);
+          if (next != widget.selectedIndex) widget.onTabSelected(next);
         },
         child: child,
       );

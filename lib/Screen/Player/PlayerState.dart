@@ -182,6 +182,8 @@ class PlayerState extends ScreenState with WidgetsBindingObserver {
   TogetherController get together => find<TogetherController>();
   int _lastSave = -1;
   bool _watchedMarked = false;
+  bool _episodeEnded = false;
+  bool _usedResume = false;
   bool _tracking = true;
   bool _localSave = true;
   bool _preloading = false;
@@ -647,8 +649,10 @@ class PlayerState extends ScreenState with WidgetsBindingObserver {
     }
     await engine.configure();
     if (_closed) return;
+    // A fast source may already have expanded a one-item resume request.
+    // Use its remapped index instead of starting the first episode.
     await loadItem(
-      request.index,
+      index.value,
       preset: request.videos.isEmpty ? null : request.videos,
       presetIndex: request.videoIndex,
     );
@@ -757,6 +761,7 @@ class PlayerState extends ScreenState with WidgetsBindingObserver {
       activeStamp.value = null;
       _skipped.clear();
       _watchedMarked = false;
+      _episodeEnded = false;
       _lastSave = -1;
       _lastGood = Duration.zero;
       _longest = Duration.zero;
@@ -851,6 +856,10 @@ class PlayerState extends ScreenState with WidgetsBindingObserver {
       start = startAt;
     } else if (switching && keep > const Duration(seconds: 1)) {
       start = keep;
+    } else if (!fromStart && !_usedResume && request.resumeSeconds != null &&
+        itemKey == request.current.key) {
+      start = Duration(seconds: request.resumeSeconds!);
+      _usedResume = true;
     } else if (!fromStart && (settings.resume || switching)) {
       final saved = _savedPlayback();
       if (saved != null && !saved.finished) {
@@ -1135,6 +1144,10 @@ class PlayerState extends ScreenState with WidgetsBindingObserver {
 
   void _onPosition(Duration position) {
     _syncPresence(position);
+    if (_episodeEnded && !loading.value && engine.playing.value &&
+        position > Duration.zero && position.inSeconds + 6 < _watchDuration.inSeconds) {
+      _episodeEnded = false;
+    }
     if (!loading.value && position > Duration.zero && _watchDuration > _longest) {
       _longest = _watchDuration;
     }
@@ -1263,6 +1276,8 @@ class PlayerState extends ScreenState with WidgetsBindingObserver {
       }
     }
     _interrupted = null;
+    _episodeEnded = true;
+    _saveProgress(force: true);
     if (stopAfterEpisode.value || !settings.autoPlay || !hasNext) return;
     final delay = settings.autoPlayDelay;
     if (delay <= 0) {
@@ -1299,8 +1314,12 @@ class PlayerState extends ScreenState with WidgetsBindingObserver {
     final service = request.service;
     final media = request.media;
     final previewDone = seekPreview.dispose();
+    final key = itemKey;
+    final saved = _localSave && !isIncognito && media != null && service != null
+        ? ResumeStore.entries.where((e) => e.isWatch && e.mediaId == media.id &&
+            e.serviceId == service.id && e.unitKey == key).firstOrNull : null;
     final wantsSnapshot =
-        !engine.reducedMemory &&
+        saved != null && !_episodeEnded && !engine.reducedMemory &&
         rec != null &&
         service != null &&
         media != null &&
@@ -1324,6 +1343,8 @@ class PlayerState extends ScreenState with WidgetsBindingObserver {
             service: service,
             media: media,
             bytes: bytes,
+            unitKey: key,
+            savedAt: saved.at,
           );
         }
       }
@@ -1461,7 +1482,7 @@ class PlayerState extends ScreenState with WidgetsBindingObserver {
   }
 
   void _saveProgress({bool force = false}) {
-    final position = (_interrupted ?? _watchPosition).inSeconds;
+    final position = (_episodeEnded ? _watchDuration : _interrupted ?? _watchPosition).inSeconds;
     final total = (_interrupted != null && _longest > _watchDuration
         ? _longest : _watchDuration).inSeconds;
     if (total <= 0 || position <= 0 || !_localSave) return;
@@ -1488,6 +1509,8 @@ class PlayerState extends ScreenState with WidgetsBindingObserver {
           position: position,
           duration: total,
           interrupted: _interrupted != null,
+          pastThreshold: position * 100 >= total * settings.watchedAt,
+          ended: _episodeEnded,
           episode: item.episode?.toJson().cast<String, Object?>(),
         );
       }

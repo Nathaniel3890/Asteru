@@ -40,6 +40,8 @@ class PlayRequest {
   final List<v.Video> videos;
   final int videoIndex;
   final bool resume;
+  // An explicit Resume action may override the general auto-resume setting.
+  final int? resumeSeconds;
   final Future<List<PlayItem>?> Function()? loadItems;
 
   const PlayRequest({
@@ -51,6 +53,7 @@ class PlayRequest {
     this.videos = const [],
     this.videoIndex = 0,
     this.resume = false,
+    this.resumeSeconds,
     this.loadItems,
   });
 

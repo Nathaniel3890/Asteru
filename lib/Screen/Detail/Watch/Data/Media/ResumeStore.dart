@@ -31,6 +31,8 @@ class ResumeEntry {
   final int duration;
   final int at;
   final int? progress;
+  // A tracker can count the episode before the viewer reaches its end.
+  final bool pastThreshold;
   final Map<String, Object?>? episode;
 
   const ResumeEntry({
@@ -46,12 +48,14 @@ class ResumeEntry {
     required this.duration,
     required this.at,
     this.progress,
+    this.pastThreshold = false,
     this.episode,
   });
 
   String get mediaId => '${media['id']}';
 
-  String get slot => '$serviceId/${kind.name}/$mediaId';
+  String get titleSlot => '$serviceId/${kind.name}/$mediaId';
+  String get slot => isWatch ? '$titleSlot/$unitKey' : titleSlot;
 
   static bool _isUrl(String? value) => value != null && _url.hasMatch(value);
 
@@ -83,6 +87,10 @@ class ResumeEntry {
 
   double get fraction => duration <= 0 ? 0 : position / duration;
 
+  // A truncated stream may report its own end as the saved position.
+  int get startSeconds => duration > 0 && position >= duration
+      ? (duration - 3).clamp(0, duration) : position;
+
   bool get isWatch => kind == ResumeKind.watch;
 
   Media buildMedia() => Media.fromJson(Map<String, dynamic>.from(media));
@@ -101,6 +109,7 @@ class ResumeEntry {
     at: at,
     progress: progress,
     episode: episode,
+    pastThreshold: pastThreshold,
   );
 
   ResumeEntry withProgress(int? value) => ResumeEntry(
@@ -117,6 +126,7 @@ class ResumeEntry {
     at: at,
     progress: value,
     episode: episode,
+    pastThreshold: pastThreshold,
   );
 
   Map<String, Object?> toJson() => {
@@ -128,6 +138,7 @@ class ResumeEntry {
     'number': number,
     'title': title,
     'thumb': thumbnail,
+    if (pastThreshold) 'pastThreshold': true,
     'position': position,
     'duration': duration,
     'at': at,
@@ -155,6 +166,7 @@ class ResumeEntry {
       number: (json['number'] as num?)?.toDouble() ?? 0,
       title: json['title'] as String? ?? '',
       thumbnail: json['thumb'] as String?,
+      pastThreshold: json['pastThreshold'] == true,
       position: (json['position'] as num?)?.toInt() ?? 0,
       duration: (json['duration'] as num?)?.toInt() ?? 0,
       at: (json['at'] as num?)?.toInt() ?? 0,
@@ -171,7 +183,7 @@ class ResumeStore {
 
   static const _key = 'resume';
   static const _limit = 30;
-  static const _minSeconds = 10;
+  static const _minSeconds = 1;
   static const _finished = 0.9;
   static const _verifyEvery = Duration(minutes: 15);
 
@@ -236,7 +248,19 @@ class ResumeStore {
   }
 
   static bool hides(ResumeEntry entry, int? progress) =>
-      progress != null && entry.number <= progress;
+      progress != null && entry.number <= progress &&
+      !(entry.isWatch && entry.pastThreshold && progress == entry.number);
+
+  static bool completed(ResumeKind kind, int position, int duration) =>
+      duration > 0 && (kind == ResumeKind.watch
+          ? position >= duration
+          : position / duration >= _finished);
+
+  static void _dropTitle(String titleSlot) {
+    for (final e in entries.where((e) => e.titleSlot == titleSlot).toList()) {
+      _drop(e.slot);
+    }
+  }
 
   static void record({
     required ResumeKind kind,
@@ -250,16 +274,19 @@ class ResumeStore {
     required int position,
     required int duration,
     bool interrupted = false,
+    bool pastThreshold = false,
+    bool ended = false,
     Map<String, Object?>? episode,
   }) {
     _load();
     if (_isLocalFile(media.id)) return;
-    final slot = '${service.id}/${kind.name}/${media.id}';
+    final titleSlot = '${service.id}/${kind.name}/${media.id}';
+    final slot = kind == ResumeKind.watch ? '$titleSlot/$unitKey' : titleSlot;
     if (service.isHiddenMedia(media)) {
-      _drop(slot);
+      _dropTitle(titleSlot);
       return;
     }
-    final done = !interrupted && duration > 0 && position / duration >= _finished;
+    final done = !interrupted && (ended || completed(kind, position, duration));
     final started = kind == ResumeKind.watch
         ? position >= _minSeconds
         : position >= 1;
@@ -292,6 +319,7 @@ class ResumeStore {
       duration: duration,
       at: DateTime.now().millisecondsSinceEpoch,
       progress: media.userProgress,
+      pastThreshold: pastThreshold || interrupted || (previous?.pastThreshold ?? false),
       episode: episode,
     );
     entries.value = [
@@ -332,9 +360,12 @@ class ResumeStore {
     required MediaService service,
     required Media media,
     required List<int> bytes,
+    String? unitKey,
+    int? savedAt,
   }) async {
     if (bytes.isEmpty || _isLocalFile(media.id)) return;
-    final slot = '${service.id}/${kind.name}/${media.id}';
+    final titleSlot = '${service.id}/${kind.name}/${media.id}';
+    final slot = kind == ResumeKind.watch ? '$titleSlot/$unitKey' : titleSlot;
     try {
       final dir = await StorageManager.getDirectory(subPath: 'resume');
       if (dir == null) return;
@@ -347,6 +378,10 @@ class ResumeStore {
       );
       await file.writeAsBytes(bytes, flush: true);
       _load();
+      if (!entries.any((e) => e.slot == slot && (savedAt == null || savedAt == e.at))) {
+        await file.delete();
+        return;
+      }
       for (final e in entries) {
         if (e.slot == slot) _deleteShot(e.thumbnail);
       }
@@ -365,7 +400,7 @@ class ResumeStore {
     _load();
     find<SourceSubscriptions>().noteProgress(service, media, progress);
     if (service.isHiddenMedia(media)) {
-      _drop('${service.id}/${ResumeKind.watch.name}/${media.id}');
+      _dropTitle('${service.id}/${ResumeKind.watch.name}/${media.id}');
       _drop('${service.id}/${ResumeKind.read.name}/${media.id}');
     }
     if (progress == null) return;
@@ -408,9 +443,10 @@ class ResumeStore {
     final queries = service.getQueries;
     if (queries == null || !service.isLoggedIn) return;
     final now = DateTime.now();
+    final checked = <String>{};
     final due = [
       for (final e in visible(service).take(8))
-        if (now.difference(_verified[e.slot] ?? DateTime(2000)) > _verifyEvery)
+        if (checked.add(e.titleSlot) && now.difference(_verified[e.titleSlot] ?? DateTime(2000)) > _verifyEvery)
           e,
     ];
     for (final entry in due) {
