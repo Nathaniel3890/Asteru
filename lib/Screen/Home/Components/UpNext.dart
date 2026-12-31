@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import '../../../Core/Services/MediaService.dart';
 import '../../../Core/Services/Model/Media.dart';
 import '../../../Core/ThemeManager/LanguageSwitcher.dart';
+import '../../../Core/ThemeManager/GlassTheme.dart';
+import '../../../Widgets/Components/GlassSurface.dart';
 import '../../../Utils/Functions/NavigateToScreen.dart';
 import '../../../Widgets/Components/CachedNetworkImage.dart';
 import '../../Detail/ListEditorSheet.dart';
@@ -117,9 +119,8 @@ class UpNext extends StatelessWidget {
       ],
     );
     if (compact) {
-      return Padding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-        child: Material(color: colors.surfaceContainer, borderRadius: BorderRadius.circular(18),
-          clipBehavior: Clip.antiAlias, child: InkWell(onTap: play, onLongPress: more,
+      final radius = BorderRadius.circular(18);
+      final content = InkWell(onTap: play, onLongPress: more,
             child: Row(children: [
               SizedBox(width: (MediaQuery.sizeOf(context).width * .22).clamp(64.0, 115.0),
                 child: Stack(fit: StackFit.expand, children: [art,
@@ -135,17 +136,18 @@ class UpNext extends StatelessWidget {
                 ])),
               IconButton.filled(onPressed: play, icon: Icon(buttonIcon)),
               menu,
-            ]))));
+            ]));
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+        child: theme.extension<GlassTheme>() != null
+            ? GlassSurface(padding: EdgeInsets.zero, borderRadius: radius, child: content)
+            : Material(color: colors.surfaceContainer, borderRadius: radius,
+                clipBehavior: Clip.antiAlias, child: content),
+      );
     }
     return GestureDetector(onTap: details, onLongPress: more,
       child: Stack(fit: StackFit.expand, children: [
-        art,
-        DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
-          begin: Alignment.topCenter, end: Alignment.bottomCenter,
-          stops: const [0, .35, .72, 1], colors: [
-            Colors.black.withValues(alpha: atTop ? .76 : .18),
-            Colors.black12, Colors.black.withValues(alpha: .75), theme.scaffoldBackgroundColor,
-          ]))),
+        UpNextBackdrop(atTop: atTop, art: art),
         PositionedDirectional(start: 20, end: 14, bottom: 27,
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             label, const SizedBox(height: 4),
@@ -172,6 +174,48 @@ class UpNext extends StatelessWidget {
             ]),
           ])),
       ]));
+  }
+}
+
+/// Only mask the artwork and its contrast layer. Controls and account details
+/// stay fully opaque. The underlying glass wallpaper already supplies the blur.
+class UpNextBackdrop extends StatelessWidget {
+  const UpNextBackdrop({super.key, required this.atTop, required this.art});
+
+  final bool atTop;
+  final Widget art;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final glass = theme.extension<GlassTheme>() != null;
+    final image = Stack(fit: StackFit.expand, children: [
+      art,
+      DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
+        begin: Alignment.topCenter, end: Alignment.bottomCenter,
+        stops: const [0, .35, .72, 1], colors: [
+          Colors.black.withValues(alpha: atTop ? .76 : .18),
+          Colors.black12, Colors.black.withValues(alpha: .75),
+          glass ? Colors.black87 : theme.scaffoldBackgroundColor,
+        ],
+      ))),
+    ]);
+    if (!glass) return image;
+
+    final fade = LinearGradient(
+      begin: Alignment.topCenter, end: Alignment.bottomCenter,
+      stops: const [0, .18, .52, .72, .84, .94, 1],
+      colors: [
+        atTop ? Colors.white : Colors.transparent,
+        Colors.white, Colors.white, const Color(0xEDFFFFFF),
+        const Color(0xBCFFFFFF), const Color(0x3DFFFFFF), Colors.transparent,
+      ],
+    );
+    return RepaintBoundary(child: ShaderMask(
+      blendMode: BlendMode.dstIn,
+      shaderCallback: (bounds) => fade.createShader(bounds),
+      child: image,
+    ));
   }
 }
 

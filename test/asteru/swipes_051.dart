@@ -1,3 +1,5 @@
+import 'package:dartotsu/Core/ThemeManager/GlassTheme.dart';
+import 'package:dartotsu/Screen/Home/Components/UpNext.dart';
 import 'package:dartotsu/Core/Services/MediaService.dart';
 import 'package:dartotsu/Core/Services/Model/Anime.dart';
 import 'package:dartotsu/Core/Services/Model/Media.dart';
@@ -24,6 +26,66 @@ class _Notifications extends Fake implements NotificationScreenView {
 }
 
 void swipe051Tests() {
+  for (final cards in [false, true]) {
+    testWidgets('first ${cards ? "card" : "feed"} drag works during tab settling',
+        (tester) async {
+      var tab = 0;
+      final vertical = ScrollController();
+      final horizontal = ScrollController();
+      addTearDown(vertical.dispose);
+      addTearDown(horizontal.dispose);
+      await tester.pumpWidget(MaterialApp(home: Scaffold(body: StatefulBuilder(
+        builder: (context, set) => FeedPager(
+          index: tab,
+          count: 3,
+          onChanged: (i) => set(() => tab = i),
+          builder: (_, i) => i != 1
+              ? const ColoredBox(color: Colors.black)
+              : ListView(controller: vertical, children: [
+                  SizedBox(height: 140, child: ListView(
+                    controller: horizontal,
+                    scrollDirection: Axis.horizontal,
+                    children: const [SizedBox(width: 2000)],
+                  )),
+                  const SizedBox(height: 2000),
+                ]),
+        ),
+      ))));
+      await tester.dragFrom(const Offset(720, 310), const Offset(-580, 0));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 96));
+      final pager = tester.widget<PageView>(find.byType(PageView)).controller!;
+      expect(tab, 1);
+      expect(pager.page, inExclusiveRange(.90, 1));
+      // No pumpAndSettle before this gesture. A blocked child would either
+      // lose the vertical drag or accidentally move to tab 2.
+      if (cards) {
+        await tester.dragFrom(const Offset(680, 70), const Offset(-450, 0));
+      } else {
+        await tester.dragFrom(const Offset(400, 440), const Offset(0, -210));
+      }
+      await tester.pumpAndSettle();
+      expect(tab, 1);
+      expect(pager.page, closeTo(1, .001));
+      expect((cards ? horizontal : vertical).offset, greaterThan(100));
+      expect((cards ? vertical : horizontal).offset, 0);
+    });
+  }
+
+  testWidgets('glass blends only the Up Next background', (tester) async {
+    Widget preview(bool glass) => Directionality(textDirection: TextDirection.ltr, child: Theme(
+      data: ThemeData(extensions: [if (glass) const GlassTheme(edge: BorderSide.none)]),
+      child: const UpNextBackdrop(atTop: true, art: ColoredBox(color: Colors.red)),
+    ));
+    await tester.pumpWidget(preview(false));
+    expect(find.byType(ShaderMask), findsNothing);
+    await tester.pumpWidget(preview(true));
+    final mask = tester.widget<ShaderMask>(find.byType(ShaderMask));
+    expect(mask.blendMode, BlendMode.dstIn);
+    expect(find.byType(BackdropFilter), findsNothing);
+    expect(find.byType(ColoredBox), findsOneWidget);
+  });
+
   testWidgets('a pull starting on a cover, caption, or background dismisses once',
       (tester) async {
     var taps = 0;

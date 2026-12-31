@@ -1,5 +1,6 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart' show SpringDescription;
 
 /// A horizontal swipe on an existing control, such as the bottom tab bar.
 /// Child scrollers keep priority, and a single gesture can move only one tab.
@@ -37,6 +38,23 @@ class _TabSwipeState extends State<TabSwipe> {
     },
     child: widget.child,
   );
+}
+
+/// Keep Flutter's fling thresholds and page selection. A critically damped
+/// spring shortens the tail of the snap without bouncing past the destination.
+class _FeedPhysics extends ClampingScrollPhysics {
+  const _FeedPhysics({super.parent});
+
+  @override
+  _FeedPhysics applyTo(ScrollPhysics? ancestor) =>
+      _FeedPhysics(parent: buildParent(ancestor));
+
+  static final _snap = SpringDescription.withDampingRatio(
+    mass: 1, stiffness: 1600, ratio: 1,
+  );
+
+  @override
+  SpringDescription get spring => _snap;
 }
 
 /// Swipes track the finger. Button selections and Android Back jump directly
@@ -91,21 +109,41 @@ class _FeedPagerState extends State<FeedPager> {
     super.dispose();
   }
 
+  // Flutter normally blocks child hit tests for the whole ballistic scroll.
+  // Let a new pointer reach the feed in the last tenth of a page. The pager
+  // still participates in the gesture arena and finishes snapping on cancel.
+  bool _handoff(ScrollUpdateNotification update) {
+    if (update.depth != 0 || update.dragDetails != null || !pages.hasClients) {
+      return false;
+    }
+    final page = pages.page;
+    if (page == null) return false;
+    final remaining = page.roundToDouble() - page;
+    if (remaining.abs() <= .10 && remaining * (update.scrollDelta ?? 0) >= 0) {
+      pages.position.context.setIgnorePointer(false);
+    }
+    return false;
+  }
+
   @override
-  Widget build(BuildContext context) => PageView.builder(
-    controller: pages,
-    itemCount: widget.count,
-    onPageChanged: (index) {
-      if (_pending != null) return;
-      _reported = index;
-      widget.onChanged(index);
-    },
-    itemBuilder: (context, i) => _RetainedPage(
-      child: TickerMode(
-        enabled: i == widget.index,
-        child: ExcludeFocus(
-          excluding: i != widget.index,
-          child: RepaintBoundary(child: widget.builder(context, i)),
+  Widget build(BuildContext context) => NotificationListener<ScrollUpdateNotification>(
+    onNotification: _handoff,
+    child: PageView.builder(
+      controller: pages,
+      physics: const _FeedPhysics(),
+      itemCount: widget.count,
+      onPageChanged: (index) {
+        if (_pending != null) return;
+        _reported = index;
+        widget.onChanged(index);
+      },
+      itemBuilder: (context, i) => _RetainedPage(
+        child: TickerMode(
+          enabled: i == widget.index,
+          child: ExcludeFocus(
+            excluding: i != widget.index,
+            child: RepaintBoundary(child: widget.builder(context, i)),
+          ),
         ),
       ),
     ),
