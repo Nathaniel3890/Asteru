@@ -4,7 +4,7 @@
   <p><strong>Keep up with the anime you watch and the manga you read.</strong><br>
   An Android app for AniList and MyAnimeList, built on Dartotsu.</p>
   <p>
-    <a href="https://github.com/Nathaniel3890/Asteru/releases/download/v0.4.1/Asteru-0.4.1-arm64.apk"><img alt="Download Asteru 0.4.1 for Android ARM64" src="https://img.shields.io/badge/Download_APK-0.4.1-70E1CF?style=for-the-badge&amp;logo=android&amp;logoColor=70E1CF&amp;labelColor=161B26"></a>
+    <a href="https://github.com/Nathaniel3890/Asteru/releases/download/v0.5.0/Asteru-0.5.0-arm64.apk"><img alt="Download Asteru 0.5.0 for Android ARM64" src="https://img.shields.io/badge/Download_APK-0.5.0-70E1CF?style=for-the-badge&amp;logo=android&amp;logoColor=70E1CF&amp;labelColor=161B26"></a>
   </p>
   <p>
     <a href="https://github.com/Nathaniel3890/Asteru/releases/latest">Release notes &amp; checksum</a> ·
@@ -20,7 +20,7 @@
   <tr>
     <td width="50%" valign="top">
       <h3>Catch up</h3>
-      <p>Open your list to see the next episode or chapter and how many you have left. Long-press a title to correct your progress.</p>
+      <p>Swipe through <b>Up Next</b> on Home to resume a paused episode or chapter. <b>Catch Up</b> shows how many released episodes you have left.</p>
     </td>
     <td width="50%" valign="top">
       <h3>Plan ahead</h3>
@@ -43,7 +43,7 @@
 
 ## Install
 
-1. Download the [Android ARM64 APK](https://github.com/Nathaniel3890/Asteru/releases/download/v0.4.1/Asteru-0.4.1-arm64.apk) from GitHub Releases.
+1. Download the [Android ARM64 APK](https://github.com/Nathaniel3890/Asteru/releases/download/v0.5.0/Asteru-0.5.0-arm64.apk) from GitHub Releases.
 2. Open the file and choose **Install**. If you have Asteru 0.3.0 or newer, choose **Update** to keep the same installation, accounts and settings.
 3. Sign in to your preferred tracker. For future updates, open **Settings → About → Check now**.
 
@@ -57,6 +57,18 @@ The stable app installs alongside the preview. In the preview, use **Settings �
 </details>
 
 ## Guides
+
+<details>
+<summary><strong>Customize Home and watch stories</strong></summary>
+
+Tap the **sliders** on Home, drag sections into place, choose a display density and tap **Done**. Comfortable highlights your current episode. Compact fits more titles on screen. Spacious gives cover art more room.
+
+- Swipe **Up Next** or tap a dot. **Resume** continues a saved episode or chapter. **Open** takes you to the title when there's no saved position.
+- Hold a cover and choose **Hide from Home**. Hold **Continue Watching** or **Continue Reading** to reveal hidden titles. Hold a hidden cover to restore it.
+- Tap a friend's circle to see their stories full-screen. Tap the left or right edge to skip, hold to pause and swipe down to close.
+- On AniList, tap a bell under **Airing Today** to schedule a reminder for that episode. Android may delay alerts. Suggestions and schedules depend on the information your tracker provides.
+
+</details>
 
 <details>
 <summary><strong>Find and switch extension repositories</strong></summary>
