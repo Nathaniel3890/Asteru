@@ -16,6 +16,8 @@ import '../../Utils/Functions/NavigateToScreen.dart';
 import '../MediaList/MediaListScreen.dart';
 import '../Social/SocialNavigation.dart';
 import 'Components/AccountSheet.dart';
+import 'Components/BellButton.dart';
+import '../../Core/SourceAlerts/SourceSubscriptions.dart';
 import 'Components/AvatarSwitcher.dart';
 import 'Components/HeaderAvatar.dart';
 import 'Components/HeaderBanner.dart';
@@ -25,7 +27,9 @@ import '../../Core/State/State.dart';
 import '../../Utils/Nav/DpadLayers.dart';
 
 class HomeHeader extends StatelessWidget {
-  const HomeHeader({super.key});
+  final VoidCallback? customize;
+  final bool overlay;
+  const HomeHeader({super.key, this.customize, this.overlay = false});
 
   MediaServiceController get _controller => find();
 
@@ -45,6 +49,7 @@ class HomeHeader extends StatelessWidget {
     return Watch(() {
       final service = _controller.currentService.value;
       final user = service.auth?.user.value;
+      if (customize != null) return _bar(context, service, user);
       final glass = find<ThemeController>().useGlassMode.value;
       final banner = glass ? null : user?.banner;
       return Stack(
@@ -70,6 +75,59 @@ class HomeHeader extends StatelessWidget {
         ],
       );
     });
+  }
+
+  Widget _bar(BuildContext context, MediaService service, ServiceUser? user) {
+    final scheme = Theme.of(context).colorScheme;
+    final ink = overlay ? Colors.white : scheme.onSurface;
+    final alerts = tryFind<SourceSubscriptions>();
+    final count = (user?.unreadNotifications ?? 0) + (alerts?.unread ?? 0);
+    void list(bool anime) => navigateToPage(context,
+        MediaListScreen(service: service, anime: anime));
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, MediaQuery.paddingOf(context).top + 8, 8, 10),
+      child: IconTheme(data: IconThemeData(color: ink),
+        child: DpadRow(child: Row(children: [
+          AvatarSwitcher(
+            id: service.id, size: 44, onSwitch: _step,
+            child: HeaderAvatar(url: user?.avatar, size: 44,
+              onTap: () => showAccountSheet(context, _controller),
+              onLongPress: user == null || service.socialView == null ? null
+                  : () => openProfile(context, service, id: '${user.id}')),
+          ),
+          const SizedBox(width: 9),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            GestureDetector(onTap: () => showAccountSheet(context, _controller),
+              child: Row(children: [
+                Flexible(child: Text(user?.name ?? service.name, maxLines: 1,
+                  overflow: TextOverflow.ellipsis, style: TextStyle(color: ink,
+                    fontSize: 17, fontWeight: FontWeight.w800))),
+                Icon(PrefName.incognito.rx.value ? Icons.visibility_off_outlined
+                    : Icons.expand_more_rounded, color: ink, size: 18),
+              ])),
+            if (user != null) FittedBox(fit: BoxFit.scaleDown,
+              child: DefaultTextStyle(style: TextStyle(color: ink.withValues(alpha: .88),
+                fontWeight: FontWeight.w600, fontSize: 12),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  for (final anime in [if (service.hasVideo) true, if (service.hasReading) false])
+                    GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => list(anime),
+                      onLongPress: service.socialView == null ? null :
+                        () => openProfile(context, service, id: '${user.id}', tab: 2),
+                      child: Padding(padding: const EdgeInsetsDirectional.only(top: 3, end: 7),
+                        child: Text(anime ? '${user.episodesWatched} ep' : '${user.chaptersRead} ch'))),
+                ]))),
+          ])),
+          if (service.searchView != null)
+            IconButton(tooltip: 'Search', icon: const Icon(Icons.search_rounded),
+              color: ink, onPressed: () => openSearch(context, service)),
+          if ((user != null && service.notificationView != null) ||
+              (alerts?.subs.isNotEmpty ?? false))
+            BellButton(unread: count, onOpen: () => openNotifications(context, service)),
+          IconButton(tooltip: 'Customize Home', icon: const Icon(Icons.tune_rounded),
+            color: ink, onPressed: customize),
+        ])),
+      ),
+    );
   }
 
   Widget _content(

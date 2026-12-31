@@ -9,8 +9,7 @@ import '../../Core/Services/MediaService.dart';
 import '../Feed/FeedNavigation.dart';
 import '../Feed/ScreenWidgetList.dart';
 import '../Social/Stories/StoriesRow.dart';
-import 'Components/LoginPrompt.dart';
-import 'Components/ResumeShelf.dart';
+import 'HomeSections.dart';
 import 'HomeHeader.dart';
 import '../Detail/ListEditorSheet.dart';
 import '../../Core/State/State.dart';
@@ -47,39 +46,20 @@ class HomeFeed extends StatelessWidget {
           rows,
           keys,
           mergePrivate: mergePrivate && rows.any((e) => e.title == kHiddenMediaTitle),
-          resume: showResume && keys.isNotEmpty
-              ? ResumeStore.visible(service)
-                  .where((e) => keys.contains(HomeHides.resumeKey(e)))
-                  .map((e) => e.buildMedia())
-              : const [],
+          resume: [
+            if (showResume && keys.isNotEmpty)
+              for (final entry in ResumeStore.visible(service))
+                if (keys.contains(HomeHides.resumeKey(entry))) entry.buildMedia(),
+            if (keys.isNotEmpty)
+              for (final m in hides.snapshots.rx.value.values)
+                if (!m.isAdult || (service.seasonalView?.allowAdult ?? false)) m,
+          ],
         );
       },
       cacheScope: scope,
       key: ValueKey(scope == null ? id : '$id/$scope'),
-      header: Column(
-        children: [
-          const HomeHeader(),
-          if (!signedIn && service.auth != null) LoginPrompt(service: service),
-          Watch(
-            () =>
-                signedIn &&
-                    (service.socialView?.hasStories ?? false) &&
-                    (view.storiesPref?.rx.value ?? true)
-                ? StoriesRow(
-                    key: ValueKey('stories-${service.id}'),
-                    service: service,
-                  )
-                : const SizedBox.shrink(),
-          ),
-          Watch(
-            () => watchResumeShelfPref.rx.value
-                ? ResumeShelf(
-                    key: ValueKey('resume-${service.id}'),
-                    service: service,
-                  )
-                : const SizedBox.shrink(),
-          ),
-        ],
+      homeSliver: (state, rows, message) => HomeSections(
+        service: service, feed: state, rows: rows, signedIn: signedIn, message: message,
       ),
       onPull: () => StoriesRow.reload(service),
       loader: signedIn ? view.screenStreamWithLocal : view.screenStream,

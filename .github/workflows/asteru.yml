@@ -129,6 +129,16 @@ jobs:
             lib/Core/Services/SectionCache.dart \
             lib/Core/Services/Api/SectionJobs.dart \
             lib/Screen/Feed/ScreenWidgetListState.dart \
+            lib/Screen/Home/HomeSections.dart \
+            lib/Screen/Home/HomeSchedule.dart \
+            lib/Screen/Home/HomeLayout.dart \
+            lib/Screen/Home/HomeHeader.dart \
+            lib/Screen/Home/HomeShelf.dart \
+            lib/Screen/Home/Components/UpNext.dart \
+            lib/Screen/Social/Stories/StoriesRow.dart \
+            lib/Screen/Social/Stories/StoryViewer.dart \
+            lib/Widgets/Shelf/MediaRows.dart \
+            test/asteru/home_050.dart \
             lib/Screen/Home/HomeFeed.dart \
             lib/Screen/Feed/BrowseFeed.dart \
             lib/Widgets/Components/CachedNetworkImage.dart \

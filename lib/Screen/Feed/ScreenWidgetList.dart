@@ -29,6 +29,7 @@ class ScreenWidgetList extends StatefulWidget {
   final String? cacheId;
   final String? cacheScope;
   final Widget? header;
+  final Widget Function(ScreenWidgetListState, List<ScreenWidget>, Widget?)? homeSliver;
   final List<ScreenWidget> Function(List<ScreenWidget>)? project;
   final void Function(Media media, String? heroTag)? onMediaTap;
   final void Function(Media media)? onMediaLongPress;
@@ -47,6 +48,7 @@ class ScreenWidgetList extends StatefulWidget {
     this.cacheId,
     this.cacheScope,
     this.header,
+    this.homeSliver,
     this.project,
     this.onMediaTap,
     this.onMediaLongPress,
@@ -176,6 +178,11 @@ class _ScreenWidgetListState extends State<ScreenWidgetList>
             physics: const AlwaysScrollableScrollPhysics(),
             cacheExtent: MediaQuery.sizeOf(context).height * 1.5,
             children: [
+              if (widget.homeSliver != null)
+                widget.homeSliver!(state, list.toList(),
+                  showError ? _errorBox(state.error.value!) :
+                  showSkeleton ? const LinearProgressIndicator(minHeight: 2) : null)
+              else ...[
               if (widget.header != null)
                 SliverToBoxAdapter(child: widget.header!),
               if (showSkeleton && _skeleton.contains(SectionLayout.carousel))
@@ -235,6 +242,7 @@ class _ScreenWidgetListState extends State<ScreenWidgetList>
                 SliverToBoxAdapter(child: _emptyBox())
               else
                 ..._sections(state.visible(list)),
+              ],
               SliverToBoxAdapter(child: SizedBox(height: 120.bottomBar())),
             ],
           ),

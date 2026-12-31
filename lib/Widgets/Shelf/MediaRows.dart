@@ -51,8 +51,11 @@ class MediaRowFacts {
   String? get airing {
     final anime = media.anime;
     final ep = anime?.nextAiringEpisode;
-    final secs = anime?.nextAiringEpisodeTime;
-    if (ep == null || ep <= 0 || secs == null) return null;
+    final raw = anime?.nextAiringEpisodeTime;
+    if (ep == null || ep <= 0 || raw == null) return null;
+    final secs = raw > 1000000000
+        ? raw - DateTime.now().millisecondsSinceEpoch ~/ 1000 : raw;
+    if (secs < 0) return null;
     final d = secs ~/ 86400;
     final h = (secs % 86400) ~/ 3600;
     final m = (secs % 3600) ~/ 60;

@@ -301,7 +301,8 @@ class _StoryGroupPageState extends State<_StoryGroupPage>
     final a = state.story;
     final scheme = context.colorScheme;
     final url =
-        a.media?.banner ?? a.media?.cover ?? a.user?.banner ?? a.user?.avatar;
+        [a.media?.cover, a.media?.banner, a.user?.banner, a.user?.avatar]
+            .whereType<String>().where((s) => s.isNotEmpty).firstOrNull;
     return AnimatedSwitcher(
       duration: animDuration(130),
       child: KeyedSubtree(
@@ -330,7 +331,8 @@ class _StoryGroupPageState extends State<_StoryGroupPage>
                   child: child,
                 ),
                 child: SizedBox.expand(
-                  child: BlurredImage(url: url, saturation: 1.2),
+                  child: RepaintBoundary(child: BlurredImage(url: url,
+                    fallback: a.media?.banner ?? a.user?.banner, saturation: 1.2)),
                 ),
               ),
             ColoredBox(color: Colors.black.withValues(alpha: 0.42)),
@@ -348,6 +350,8 @@ class _StoryGroupPageState extends State<_StoryGroupPage>
       top: top + 86,
       bottom: bottom + 96,
       child: AnimatedSwitcher(
+        layoutBuilder: (current, previous) => Stack(fit: StackFit.expand,
+          children: [...previous, ?current]),
         duration: animDuration(125),
         switchInCurve: Curves.easeOutCubic,
         transitionBuilder: (child, animation) => FadeTransition(
@@ -413,8 +417,10 @@ class _StoryGroupPageState extends State<_StoryGroupPage>
           ),
           const SizedBox(height: 12),
           Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Clickable(
+              Flexible(
+                child: Clickable(
                 onTap: () => state.paused(
                   () => pushProfile(
                     context,
@@ -432,15 +438,15 @@ class _StoryGroupPageState extends State<_StoryGroupPage>
                       UserAvatar(
                         url: user.avatar,
                         name: user.name,
-                        size: 34,
+                        size: 40,
                         heroTag: 'story-${user.id}',
                       ),
                       const SizedBox(width: 10),
-                      Column(
+                      Flexible(child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            user.name,
+                            user.name, maxLines: 1, overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               color: Colors.white,
                               fontWeight: FontWeight.w600,
@@ -455,12 +461,15 @@ class _StoryGroupPageState extends State<_StoryGroupPage>
                             ),
                           ),
                         ],
-                      ),
+                      )),
                     ],
                   ),
                 ),
-              ),
-              const Spacer(),
+              )),
+              const SizedBox(width: 8),
+              Text('${state.index.value + 1} / ${state.items.length}',
+                style: const TextStyle(fontSize: 12, color: Colors.white)),
+              const SizedBox(width: 10),
               Clickable(
                 onTap: widget.onClose,
                 child: _glass(
@@ -624,18 +633,11 @@ class _StoryGroupPageState extends State<_StoryGroupPage>
   Widget _listBody(Activity a) {
     final media = a.media;
     final status = (a.status ?? '').titleCase;
-    final lower = status.toLowerCase();
-    final bare =
-        lower.contains('completed') ||
-        lower.contains('plans') ||
-        lower.contains('repeating') ||
-        lower.contains('paused') ||
-        lower.contains('dropped');
-    final line = [
-      status,
-      ?a.progress,
-      if (!bare && a.progress != null) 'of',
-    ].join(' ');
+    final line = [status, ?a.progress].join(' ');
+    final screen = MediaQuery.sizeOf(context);
+    final available = screen.height - MediaQuery.paddingOf(context).vertical - 182;
+    final height = math.min(screen.width * 1.10, (available - 138).clamp(110.0, 650.0));
+    final width = height * .69;
     return Center(
       child: ScrollConfig(
         context,
@@ -644,8 +646,18 @@ class _StoryGroupPageState extends State<_StoryGroupPage>
             mainAxisSize: MainAxisSize.min,
             children: [
               if (media != null)
-                Clickable(
-                  onTap: () => state.paused(
+                GestureDetector(
+                  onTapUp: (tap) {
+                    // Preserve edge taps even where a large cover overlaps the tap zones.
+                    if (tap.globalPosition.dx < screen.width / 3) {
+                      state.previous();
+                      return;
+                    }
+                    if (tap.globalPosition.dx > screen.width * 2 / 3) {
+                      state.next();
+                      return;
+                    }
+                    state.paused(
                     () => navigateToPage(
                       context,
                       DetailScreen(
@@ -654,7 +666,8 @@ class _StoryGroupPageState extends State<_StoryGroupPage>
                         mutations: widget.service.getMutations,
                       ),
                     ),
-                  ),
+                    );
+                  },
                   child: Container(
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(20),
@@ -669,19 +682,27 @@ class _StoryGroupPageState extends State<_StoryGroupPage>
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(20),
                       child: SizedBox(
-                        width: 200,
-                        height: 290,
+                        width: width,
+                        height: height,
                         child: cachedNetworkImage(
                           imageUrl: media.cover,
                           fit: BoxFit.cover,
-                          width: 200,
-                          height: 290,
+                          width: width,
+                          height: height,
                         ),
                       ),
                     ),
                   ),
                 ),
-              const SizedBox(height: 22),
+              const SizedBox(height: 18),
+              if (media != null)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 22),
+                  child: Text(media.mainName, textAlign: TextAlign.center, maxLines: 2,
+                    overflow: TextOverflow.ellipsis, style: const TextStyle(
+                      color: Colors.white, fontSize: 24, height: 1.16, fontWeight: FontWeight.w800)),
+                ),
+              const SizedBox(height: 6),
               Text(
                 line,
                 textAlign: TextAlign.center,
@@ -691,22 +712,16 @@ class _StoryGroupPageState extends State<_StoryGroupPage>
                   letterSpacing: 0.4,
                 ),
               ),
-              if (media != null)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(28, 6, 28, 0),
-                  child: Text(
-                    media.mainName,
-                    textAlign: TextAlign.center,
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 22,
-                      height: 1.2,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
+              const SizedBox(height: 14),
+              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                TextButton.icon(style: TextButton.styleFrom(foregroundColor: Colors.white,
+                  backgroundColor: Colors.black26),
+                  onPressed: state.previous, icon: const Icon(Icons.chevron_left_rounded),
+                  label: const Text('Previous')),
+                const SizedBox(width: 12),
+                FilledButton.icon(onPressed: state.next, icon: const Icon(Icons.chevron_right_rounded),
+                  label: const Text('Next story')),
+              ]),
             ],
           ),
         ),

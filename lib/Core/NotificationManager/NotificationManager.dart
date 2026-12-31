@@ -1,4 +1,5 @@
 import 'AlertImage.dart';
+import 'package:timezone/timezone.dart' as tz;
 import 'dart:async';
 import 'dart:io';
 
@@ -256,6 +257,27 @@ class NotificationManager extends AppController {
           autoCancel: false,
         ),
       ),
+      payload: payload,
+    );
+  }
+
+  Future<Set<int>>? _reminders;
+
+  Future<bool> hasAiringReminder(int id) async {
+    final pending = _reminders ??= _plugin.pendingNotificationRequests()
+        .then((requests) => requests.map((r) => r.id).toSet())
+        .whenComplete(() { _reminders = null; });
+    return (await pending).contains(id);
+  }
+
+  Future<void> scheduleAiring(int id, DateTime time, String title, int number,
+      String payload) async {
+    if (!time.isAfter(DateTime.now())) throw StateError('Already aired');
+    await _plugin.zonedSchedule(
+      id: id, title: title, body: 'Episode $number is airing',
+      scheduledDate: tz.TZDateTime.from(time, tz.UTC),
+      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      notificationDetails: const NotificationDetails(android: _channel),
       payload: payload,
     );
   }

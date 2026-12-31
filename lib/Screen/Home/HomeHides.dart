@@ -27,6 +27,27 @@ class HomeHides {
   static String resumeKey(ResumeEntry e) =>
       '${e.kind == ResumeKind.watch ? "video" : "read"}/${e.mediaId}';
 
+  // An item can disappear from seasonal or social results before it is
+  // restored. Keep only enough public metadata to render its reveal card.
+  Pref<Map<String, Media>> get snapshots => Pref<Map<String, Media>>.coded(
+    '${pref.key}/cards', const {}, PrefLocation.OTHER,
+    encode: (map) => [for (final m in map.values) {
+      'id': m.id, 'shareLink': m.shareLink, 'name': m.mainName, 'cover': m.cover,
+      'format': m.format, 'isAdult': m.isAdult, if (m.isAnime) 'anime': <String, dynamic>{} else 'manga': <String, dynamic>{},
+    }],
+    decode: (raw) {
+      final cards = <String, Media>{};
+      if (raw is List) {
+        for (final row in raw.whereType<Map>()) {
+          if (row['id'] is! String || row['shareLink'] is! String) continue;
+          final m = Media.fromJson(Map<String, dynamic>.from(row));
+          cards[key(m)] = m;
+        }
+      }
+      return cards;
+    },
+  );
+
   bool contains(Media m) => pref.rx.value.contains(key(m));
 
   void setHidden(Media m, bool hide) {
@@ -36,6 +57,13 @@ class HomeHides {
     } else {
       next.remove(key(m));
     }
+    final cards = {...snapshots.rx.value};
+    if (hide && !m.isListPrivate) {
+      cards[key(m)] = m;
+    } else {
+      cards.remove(key(m));
+    }
+    snapshots.rx.value = cards;
     pref.rx.value = next;
   }
 }

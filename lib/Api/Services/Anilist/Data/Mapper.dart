@@ -20,7 +20,7 @@ const anilistMediaFragment = '''
   status
   chapters
   episodes
-  nextAiringEpisode { episode timeUntilAiring }
+  nextAiringEpisode { episode airingAt timeUntilAiring }
   type
   meanScore
   popularity
@@ -52,7 +52,7 @@ AnilistMedia mapAnilistMedia(Map<String, dynamic> json, {String? relation}) {
             season: json['season'] as String?,
             seasonYear: (json['seasonYear'] as num?)?.toInt(),
             nextAiringEpisode: (airing?['episode'] as num?)?.toInt(),
-            nextAiringEpisodeTime: (airing?['timeUntilAiring'] as num?)
+            nextAiringEpisodeTime: (airing?['airingAt'] as num?)
                 ?.toInt(),
           )
         : null,

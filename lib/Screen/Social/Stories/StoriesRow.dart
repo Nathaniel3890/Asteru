@@ -1,3 +1,4 @@
+import '../../../Core/Services/Model/Media.dart';
 import '../../../Logger.dart';
 
 import 'dart:async';
@@ -26,7 +27,12 @@ import '../../../Core/ThemeManager/LanguageSwitcher.dart';
 class StoriesRow extends StatefulWidget {
   final MediaService service;
 
-  const StoriesRow({super.key, required this.service});
+  final bool loadOnly;
+  const StoriesRow({super.key, required this.service, this.loadOnly = false});
+
+  static Live<List<Media>> watching(MediaService service) =>
+      _StoriesRowState._watching.putIfAbsent(
+          '${service.id}:${service.auth?.user.value?.name}', () => Live<List<Media>>([]));
 
   static final _loaders = <String, Future<void> Function()>{};
 
@@ -45,11 +51,14 @@ class _StoriesRowState extends State<StoriesRow> {
   final _failed = false.live;
   final _seenTick = Trigger();
   final _scroll = ScrollController();
-  static const _stride = 84.0;
+  static const _circleSize = 78.0;
+  static const _stride = _circleSize + 12;
+  late final String _identity = _cacheKey;
+  static final _watching = <String, Live<List<Media>>>{};
 
   @override
   void dispose() {
-    StoriesRow._loaders.remove(_cacheKey);
+    if (StoriesRow._loaders[_identity] == _load) StoriesRow._loaders.remove(_identity);
     _scroll.dispose();
     super.dispose();
   }
@@ -63,7 +72,7 @@ class _StoriesRowState extends State<StoriesRow> {
     final target =
         (Dimens.pagePad +
                 index * _stride -
-                (position.viewportDimension - 70) / 2)
+                (position.viewportDimension - _circleSize) / 2)
             .clamp(0.0, position.maxScrollExtent);
     unawaited(
       _scroll.animateTo(
@@ -84,7 +93,7 @@ class _StoriesRowState extends State<StoriesRow> {
   @override
   void initState() {
     super.initState();
-    StoriesRow._loaders[_cacheKey] = _load;
+    StoriesRow._loaders[_identity] = _load;
     final cached = _cache[_cacheKey];
     if (cached != null) {
       _groups.value = cached.groups;
@@ -105,8 +114,18 @@ class _StoriesRowState extends State<StoriesRow> {
     try {
       final user = widget.service.auth?.user.value;
       final all = await _view.stories();
+      if (!mounted || _identity != _cacheKey) return;
       final mine = all.where(_isMe).toList();
-      final others = all.where((g) => !_isMe(g)).toList();
+      final others = all.where((g) => !_isMe(g) && g.activities.isNotEmpty).toList();
+      final events = others.expand((g) => g.activities).where((a) =>
+        !a.isPrivate && a.media?.isAnime == true &&
+        (a.status ?? '').toLowerCase().contains('watch')).toList()
+        ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      final seen = <String>{};
+      StoriesRow.watching(widget.service).value = [
+        for (final a in events)
+          if (seen.add(a.media!.id)) a.media!,
+      ].take(16).toList();
       StoryGroup? own;
       if (user != null) {
         own = StoryGroup(
@@ -179,7 +198,8 @@ class _StoriesRowState extends State<StoriesRow> {
   }
 
   @override
-  Widget build(BuildContext context) => Watch(() => _build(context));
+  Widget build(BuildContext context) => widget.loadOnly
+      ? const SizedBox.shrink() : Watch(() => _build(context));
 
   Widget _build(BuildContext context) {
     _seenTick.track();
@@ -196,7 +216,7 @@ class _StoriesRowState extends State<StoriesRow> {
       if (!loading) ..._ordered(seen) else ...List.filled(6, _placeholder),
     ];
     return SizedBox(
-      height: 104,
+      height: 98 + MediaQuery.textScalerOf(context).scale(17),
       child: Skeletonizer(
         enabled: loading,
         child: ScrollConfig(
@@ -209,7 +229,7 @@ class _StoriesRowState extends State<StoriesRow> {
               vertical: 6,
             ),
             itemCount: items.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 14),
+            separatorBuilder: (_, _) => const SizedBox(width: 12),
             itemBuilder: (_, i) {
               final item = items[i];
               final circle = _circle(item, seen, loading);
@@ -259,12 +279,12 @@ class _StoriesRowState extends State<StoriesRow> {
         onTap: loading ? null : () => _tap(g, isOwn),
         onLongPress: loading ? null : () => _hold(g, isOwn),
         child: SizedBox(
-          width: 70,
+          width: _circleSize,
           child: Column(
             children: [
               SizedBox(
-                width: 70,
-                height: 70,
+                width: _circleSize,
+                height: _circleSize,
                 child: Stack(
                   alignment: Alignment.center,
                   children: [
@@ -273,7 +293,7 @@ class _StoriesRowState extends State<StoriesRow> {
                       duration: animDuration(520),
                       curve: Curves.easeInOutCubic,
                       builder: (_, glow, _) => CustomPaint(
-                        size: const Size(70, 70),
+                        size: const Size(_circleSize, _circleSize),
                         painter: _RingPainter(
                           flags: [
                             for (final a in g.activities) seen.contains(a.id),
@@ -288,7 +308,7 @@ class _StoriesRowState extends State<StoriesRow> {
                     UserAvatar(
                       url: g.user.avatar,
                       name: g.user.name,
-                      size: 56,
+                      size: 66,
                       heroTag: loading ? null : 'story-${g.user.id}',
                     ),
                     if (isOwn && g.activities.isEmpty)
@@ -359,7 +379,7 @@ class _RingPainter extends CustomPainter {
       return;
     }
     final count = flags.length;
-    final gap = count == 1 ? 0.0 : 0.16;
+    final gap = count == 1 ? 0.0 : math.min(.16, math.pi / count);
     final sweep = (math.pi * 2 - gap * count) / count;
     final gradient = SweepGradient(
       startAngle: -math.pi / 2,
