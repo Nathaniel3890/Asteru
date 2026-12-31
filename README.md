@@ -4,7 +4,7 @@
   <p><strong>Keep up with the anime you watch and the manga you read.</strong><br>
   An Android app for AniList and MyAnimeList, built on Dartotsu.</p>
   <p>
-    <a href="https://github.com/Nathaniel3890/Asteru/releases/download/v0.5.3/Asteru-0.5.3-arm64.apk"><img alt="Download Asteru 0.5.3 for Android ARM64" src="https://img.shields.io/badge/Download_APK-0.5.3-70E1CF?style=for-the-badge&amp;logo=android&amp;logoColor=70E1CF&amp;labelColor=161B26"></a>
+    <a href="https://github.com/Nathaniel3890/Asteru/releases/download/v0.5.4/Asteru-0.5.4-arm64.apk"><img alt="Download Asteru 0.5.4 for Android ARM64" src="https://img.shields.io/badge/Download_APK-0.5.4-70E1CF?style=for-the-badge&amp;logo=android&amp;logoColor=70E1CF&amp;labelColor=161B26"></a>
   </p>
   <p>
     <a href="https://github.com/Nathaniel3890/Asteru/releases/latest">Release notes &amp; checksum</a> ·
@@ -43,7 +43,7 @@
 
 ## Install
 
-1. Download the [Android ARM64 APK](https://github.com/Nathaniel3890/Asteru/releases/download/v0.5.3/Asteru-0.5.3-arm64.apk) from GitHub Releases.
+1. Download the [Android ARM64 APK](https://github.com/Nathaniel3890/Asteru/releases/download/v0.5.4/Asteru-0.5.4-arm64.apk) from GitHub Releases.
 2. Open the file and choose **Install**. If you have Asteru 0.3.0 or newer, choose **Update** to keep the same installation, accounts and settings.
 3. Sign in to your preferred tracker. For future updates, open **Settings → About → Check now**.
 
@@ -63,7 +63,7 @@ The stable app installs alongside the preview. In the preview, use **Settings �
 
 Tap the **sliders** on Home, drag sections into place, choose a display density and tap **Done**. Comfortable highlights your current episode. Compact leaves more room for your list. Spacious gives Up Next more room. Your saved card style applies to Home in every layout.
 
-- Swipe across the main screen or bottom bar to switch tabs. A fast flick can skip tabs, even over a poster row. Drag more slowly to browse the row. In Notifications, swipe the list to change the filter or the bottom bar to switch sections.
+- Swipe the feed outside a card row or swipe the bottom bar to move one tab at a time. Flick across posters to browse the row at any speed. In Notifications, swipe the list to change the filter or the bottom bar to switch sections.
 - **In Progress** shows your most recent pauses first. Tap **Resume** to pick up at the saved time or page. If Asteru can't capture a frame, it uses episode or title art.
 - **Up Next** starts at the bottom of Continue Watching and skips titles already in progress. Tap **Play** to use your saved source, or choose a source from the title page if needed.
 - Swipe the artwork or tap a dot to change episodes. Use **⋯ → Home queue** to jump to any card.
