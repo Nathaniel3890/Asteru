@@ -75,8 +75,19 @@ void mainTabTests() {
     }
     expect(drag.value, inExclusiveRange(1.1, 1.5));
     expect(builds, start);
+    // The outgoing label drops while its icon descends from above.
+    // At the destination the icon rises and the label comes in below it.
+    final center = tester.getCenter(find.byType(MainTabBar)).dy;
+    final progress = drag.value! - 1;
+    final travel = tester.getSize(find.byType(Flow).first).height;
     expect(tester.getCenter(find.text('HOME')).dy,
-        lessThan(tester.getCenter(find.byType(MainTabBar)).dy));
+        closeTo(center + travel * progress, 1));
+    expect(tester.getCenter(find.byIcon(Icons.home_rounded)).dy,
+        closeTo(center - travel * (1 - progress), 1));
+    expect(tester.getCenter(find.byIcon(Icons.menu_book_rounded)).dy,
+        closeTo(center - travel * progress, 1));
+    expect(tester.getCenter(find.text('MANGA')).dy,
+        closeTo(center + travel * (1 - progress), 1));
     await finger.moveBy(const Offset(-310, 0));
     await finger.up();
     await tester.pumpAndSettle();
