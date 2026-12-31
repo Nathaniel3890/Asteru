@@ -4,7 +4,7 @@
   <p><strong>Keep up with the anime you watch and the manga you read.</strong><br>
   An Android app for AniList and MyAnimeList, built on Dartotsu.</p>
   <p>
-    <a href="https://github.com/Nathaniel3890/Asteru/releases/download/v0.5.2/Asteru-0.5.2-arm64.apk"><img alt="Download Asteru 0.5.2 for Android ARM64" src="https://img.shields.io/badge/Download_APK-0.5.2-70E1CF?style=for-the-badge&amp;logo=android&amp;logoColor=70E1CF&amp;labelColor=161B26"></a>
+    <a href="https://github.com/Nathaniel3890/Asteru/releases/download/v0.5.3/Asteru-0.5.3-arm64.apk"><img alt="Download Asteru 0.5.3 for Android ARM64" src="https://img.shields.io/badge/Download_APK-0.5.3-70E1CF?style=for-the-badge&amp;logo=android&amp;logoColor=70E1CF&amp;labelColor=161B26"></a>
   </p>
   <p>
     <a href="https://github.com/Nathaniel3890/Asteru/releases/latest">Release notes &amp; checksum</a> ·
@@ -20,7 +20,7 @@
   <tr>
     <td width="50%" valign="top">
       <h3>Catch up</h3>
-      <p>Swipe through <b>Up Next</b> on Home to resume a paused episode or chapter. <b>Catch Up</b> shows how many released episodes you have left.</p>
+      <p>Resume unfinished episodes and chapters from <b>In Progress</b>, then swipe to <b>Up Next</b>. <b>Catch Up</b> shows how many released episodes you have left.</p>
     </td>
     <td width="50%" valign="top">
       <h3>Plan ahead</h3>
@@ -43,7 +43,7 @@
 
 ## Install
 
-1. Download the [Android ARM64 APK](https://github.com/Nathaniel3890/Asteru/releases/download/v0.5.2/Asteru-0.5.2-arm64.apk) from GitHub Releases.
+1. Download the [Android ARM64 APK](https://github.com/Nathaniel3890/Asteru/releases/download/v0.5.3/Asteru-0.5.3-arm64.apk) from GitHub Releases.
 2. Open the file and choose **Install**. If you have Asteru 0.3.0 or newer, choose **Update** to keep the same installation, accounts and settings.
 3. Sign in to your preferred tracker. For future updates, open **Settings → About → Check now**.
 
@@ -63,8 +63,10 @@ The stable app installs alongside the preview. In the preview, use **Settings �
 
 Tap the **sliders** on Home, drag sections into place, choose a display density and tap **Done**. Comfortable highlights your current episode. Compact leaves more room for your list. Spacious gives Up Next more room. Your saved card style applies to Home in every layout.
 
-- Swipe left or right across the main screen or bottom bar to switch tabs. In Notifications, swipe the list to change the filter or the bottom bar to switch sections.
-- Swipe **Up Next** or tap a dot. **Resume** continues a saved episode or chapter. **Open** takes you to the title when there's no saved position.
+- Swipe across the main screen or bottom bar to switch tabs. A fast flick can skip tabs, even over a poster row. Drag more slowly to browse the row. In Notifications, swipe the list to change the filter or the bottom bar to switch sections.
+- **In Progress** shows your most recent pauses first. Tap **Resume** to pick up at the saved time or page. If Asteru can't capture a frame, it uses episode or title art.
+- **Up Next** starts at the bottom of Continue Watching and skips titles already in progress. Tap **Play** to use your saved source, or choose a source from the title page if needed.
+- Swipe the artwork or tap a dot to change episodes. Use **⋯ → Home queue** to jump to any card.
 - Hold a cover and choose **Hide from Home**. Hold **Continue Watching** or **Continue Reading** to reveal hidden titles. Hold a hidden cover to restore it.
 - Tap a friend's circle to see their stories full-screen. Tap the left or right edge to skip, hold to pause and swipe down anywhere to close, including over the cover.
 - On AniList, tap a bell under **Airing Today** to schedule a reminder for that episode. Android may delay alerts. Suggestions and schedules depend on the information your tracker provides.
