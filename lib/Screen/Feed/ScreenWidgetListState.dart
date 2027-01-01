@@ -142,6 +142,7 @@ class ScreenWidgetListState extends ScreenState {
   final loadMoreFns = <String, Future<List<Media>?> Function(int)>{};
   final tailDone = <String>{};
   bool tailLoading = false;
+  String? _tailAwaitingPaint;
   String? tailTitle;
 
   StreamSubscription<Object?>? reloadSub;
@@ -338,6 +339,7 @@ class ScreenWidgetListState extends ScreenState {
   }
 
   void compose(List<ScreenWidget> latest) {
+    _tailAwaitingPaint = null;
     current.value = [
       for (final item in latest)
         if (!item.isMedia) item,
@@ -351,7 +353,9 @@ class ScreenWidgetListState extends ScreenState {
   }
 
   Future<void> loadTail(String title) async {
-    if (tailLoading || tailDone.contains(title) || !isVisible() ||
+    // While a fling defers composition the old footer is still in view.
+    // Do not fetch another page against that same stale scroll extent.
+    if (tailLoading || _tailAwaitingPaint == title || tailDone.contains(title) || !isVisible() ||
         loadMoreFns[title] == null) {
       return;
     }
@@ -372,6 +376,7 @@ class ScreenWidgetListState extends ScreenState {
         tailDone.add(title);
       } else {
         mediaByTitle[title] = [...?mediaByTitle[title], ...fresh];
+        _tailAwaitingPaint = title;
       }
       composeThrottled(pendingCompose ?? current.toList());
     } catch (_) {

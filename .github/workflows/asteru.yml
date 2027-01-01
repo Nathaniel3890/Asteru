@@ -128,6 +128,7 @@ jobs:
             lib/Utils/Animation/ExitFrame.dart \
             lib/Widgets/Components/FeedMotion.dart \
             test/asteru/feed_motion.dart \
+            lib/Widgets/Components/FeedCardMotion.dart \
             lib/Screen/Navbar.dart \
             lib/Api/Services/Anilist/Seasonal.dart \
             lib/Api/Services/Anilist/Mutations.dart \

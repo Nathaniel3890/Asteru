@@ -16,6 +16,7 @@ import '../../Utils/Functions/RefreshController.dart' show routeObserver;
 import '../../Widgets/Components/AppControls.dart';
 import '../../Widgets/Components/ScrollConfig.dart';
 import '../../Widgets/Components/FeedMotion.dart';
+import '../../Widgets/Components/FeedCardMotion.dart';
 import '../../Widgets/Components/SectionCard.dart';
 import '../../Widgets/Shelf/MediaSection.dart';
 import '../Widgets/ScreenWidgetView.dart';
@@ -307,7 +308,7 @@ class _ScreenWidgetListState extends State<ScreenWidgetList>
       ),
       SliverPadding(
         padding: EdgeInsets.symmetric(horizontal: Dimens.pagePad),
-        sliver: FeedSliverList.separated(
+        sliver: SliverList.separated(
           itemCount: media.length,
           separatorBuilder: (_, _) => SizedBox(height: Dimens.gapSm),
           itemBuilder: (context, i) {
@@ -315,7 +316,7 @@ class _ScreenWidgetListState extends State<ScreenWidgetList>
             final tag = 'row:$_heroPrefix:$title:${m.id}';
             void tap() => widget.onMediaTap?.call(m, tag);
             void hold() => widget.onMediaLongPress?.call(m);
-            return banner
+            final tile = banner
                 ? MediaBannerTile(
                     media: m,
                     tag: tag,
@@ -328,6 +329,7 @@ class _ScreenWidgetListState extends State<ScreenWidgetList>
                     onTap: tap,
                     onLongPress: hold,
                   );
+            return FeedCardMotion(key: ValueKey(tag), child: tile);
           },
         ),
       ),
@@ -370,7 +372,7 @@ class _ScreenWidgetListState extends State<ScreenWidgetList>
   Widget _sectionList(List<ScreenWidget> sections, {required Key key}) {
     String keyOf(int i) =>
         sections[i].isMedia ? 'section-${sections[i].title}' : 'extra-$i';
-    return FeedSliverList(
+    return SliverList(
       key: key,
       delegate: SliverChildBuilderDelegate((context, i) {
         final item = sections[i];
@@ -412,7 +414,7 @@ class _ScreenWidgetListState extends State<ScreenWidgetList>
         state.sectionBuilders[title]?.call(data) ?? MediaSection(data: data);
     return KeyedSubtree(
       key: ValueKey('section-$title'),
-      child: section,
+      child: item.isRows ? section : FeedCardMotion(large: false, child: section),
     );
   }
 

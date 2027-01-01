@@ -4,7 +4,7 @@ import '../../Core/Services/MediaService.dart';
 import '../../Core/Services/Model/Media.dart';
 import '../../Core/Services/Model/Season.dart';
 import '../../Core/State/State.dart';
-import '../../Widgets/Components/FeedMotion.dart';
+import '../../Widgets/Components/FeedCardMotion.dart';
 import '../Detail/Watch/Data/Media/ResumeStore.dart';
 import '../Feed/FeedNavigation.dart';
 import '../Feed/ScreenWidgetListState.dart';
@@ -95,7 +95,10 @@ class _HomeSectionsState extends State<HomeSections> {
     final header = HomeHeader(customize: edit, overlay: overlay);
     final parts = <Widget>[];
     void add(String id, Widget child) {
-      parts.add(KeyedSubtree(key: ValueKey(id), child: child));
+      parts.add(KeyedSubtree(
+        key: ValueKey(id),
+        child: child is HomeShelf ? FeedCardMotion(large: false, child: child) : child,
+      ));
     }
 
     Widget shelf(String title, List<Media> items, {String? label}) => HomeShelf(
@@ -208,6 +211,6 @@ class _HomeSectionsState extends State<HomeSections> {
             label: Text(search ? 'Search titles' : 'Customize Home')),
         ])));
     }
-    return FeedSliverList(delegate: SliverChildListDelegate(parts));
+    return SliverList(delegate: SliverChildListDelegate(parts));
   }
 }

@@ -114,11 +114,13 @@ class _PagedShelfState<T> extends State<PagedShelf<T>> {
             ? CustomScrollView(
                 primary: false,
                 physics: FeedGlidePhysics.of(context),
+                // Prepare the next couple of season covers ahead of the edge.
+                cacheExtent: (box.maxHeight * .65).clamp(280.0, 540.0),
                 semanticChildCount: rows + 2,
                 slivers: [
                   SliverPadding(
                     padding: padding,
-                    sliver: FeedSliverList(
+                    sliver: SliverList(
                       delegate: SliverChildBuilderDelegate(row, childCount: rows + 2),
                     ),
                   ),

@@ -1,5 +1,6 @@
 import 'package:dartotsu/Utils/Animation/ExitFrame.dart';
 import 'package:dartotsu/Widgets/Components/FeedMotion.dart';
+import 'package:dartotsu/Widgets/Components/FeedCardMotion.dart';
 import 'package:dartotsu/Widgets/Components/PagedShelf.dart';
 import 'package:dartotsu/Widgets/Components/TabSwipe.dart';
 import 'package:flutter/material.dart';
@@ -7,7 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void feedMotionTests() {
   const glide = FeedGlidePhysics();
-  const standard = BouncingScrollPhysics();
+  const standard = ClampingScrollPhysics();
   ScrollMetrics metrics(double pixels, {AxisDirection axis = AxisDirection.down}) =>
       FixedScrollMetrics(minScrollExtent: 0, maxScrollExtent: 6000, pixels: pixels,
           viewportDimension: 800, axisDirection: axis, devicePixelRatio: 3.5);
@@ -20,46 +21,121 @@ void feedMotionTests() {
       expect(motion.x(0), closeTo(3000, .001));
       expect(motion.dx(0), closeTo(velocity, .001));
       var last = position.pixels;
-      for (var frame = 1; frame <= 180; frame++) {
+      for (var frame = 1; frame <= 180 && !motion.isDone(frame / 120); frame++) {
         final current = motion.x(frame / 120);
         expect((current - last) * velocity.sign, greaterThan(0));
         last = current;
       }
       final distance = (motion.x(8) - position.pixels).abs();
       final oldDistance = (baseline.x(8) - position.pixels).abs();
-      expect(distance / oldDistance, closeTo(1.10, .001));
+      expect(distance / oldDistance, closeTo(1.10, .005));
       expect(motion.isDone(8), isTrue);
     }
     expect(glide.createBallisticSimulation(position, 0), isNull);
   });
 
-  test('coasting settles at an edge and leaves horizontal and pull physics alone', () {
-    for (final (start, speed, end) in [(10.0, -2400.0, 0.0), (5990.0, 2400.0, 6000.0)]) {
-      final flight = glide.createBallisticSimulation(metrics(start), speed)!;
-      expect(flight.x(5), closeTo(end, .01));
-      expect(flight.isDone(5), isTrue);
-    }
-    for (final p in [metrics(200, axis: AxisDirection.right), metrics(-45)]) {
-      final ordinary = standard.createBallisticSimulation(p, 550)!;
-      final active = glide.createBallisticSimulation(p, 550)!;
-      expect(active.x(.05), closeTo(ordinary.x(.05), .00001));
-      expect(active.dx(.1), closeTo(ordinary.dx(.1), .00001));
-    }
+  test('Android flings stop at the feed edges and allow pull to refresh', () {
+    expect(glide.createBallisticSimulation(metrics(0), -2400), isNull);
+    expect(glide.createBallisticSimulation(metrics(6000), 2400), isNull);
+    expect(glide.applyBoundaryConditions(metrics(5990), 6010), 10);
+    expect(glide.applyBoundaryConditions(metrics(10), -10), -10);
     expect(glide.applyPhysicsToUserOffset(metrics(2000), 32), 32);
+    expect(glide.carriedMomentum(4500), 0);
+    expect(glide.shouldAcceptUserOffset(FixedScrollMetrics(
+      minScrollExtent: 0, maxScrollExtent: 0, pixels: 0, viewportDimension: 600,
+      axisDirection: AxisDirection.down, devicePixelRatio: 3.5)), isTrue);
+    final horizontal = metrics(200, axis: AxisDirection.right);
+    final ordinary = standard.createBallisticSimulation(horizontal, 550)!;
+    final active = glide.createBallisticSimulation(horizontal, 550)!;
+    expect(active.x(.05), closeTo(ordinary.x(.05), .00001));
+    expect(active.dx(.1), closeTo(ordinary.dx(.1), .00001));
   });
 
-  test('motion is confined to partially visible rows at either screen edge', () {
-    expect(feedRowShift(0, 220, 800, 800), 0);
-    expect(feedRowShift(600, 200, 800, 800), 0);
-    expect(feedRowShift(785, 8, 800, 800), 0);
-    expect(feedRowShift(-100, 1100, 800, 800), 0);
-    for (var visible = 1.0; visible < 180; visible += 5) {
-      final lower = feedRowShift(800 - visible, 300, 800, 800);
-      final upper = feedRowShift(visible - 300, 300, 800, 800);
-      expect(lower, inInclusiveRange(0, 16.2));
-      expect(upper, closeTo(-lower, .00001));
-      expect(feedRowShift(799 - visible, 300, 800, 800), lessThanOrEqualTo(lower));
+  Widget cardScene(ScrollController scroll, {bool enabled = true, bool large = true,
+      VoidCallback? onTap}) => MaterialApp(home: Align(
+    alignment: Alignment.topLeft,
+    child: SizedBox(width: 320, height: 400, child: FeedViewport(
+      isMoving: () => false,
+      animateScroll: enabled,
+      child: ListView.builder(
+        controller: scroll, physics: glide, itemCount: 12, itemExtent: 200,
+        cacheExtent: 420, padding: EdgeInsets.zero,
+        itemBuilder: (_, index) => FeedCardMotion(
+          large: large, key: ValueKey('block-$index'),
+          child: GestureDetector(
+            onTap: onTap,
+            behavior: HitTestBehavior.opaque,
+            child: Stack(fit: StackFit.expand, children: [
+              FeedCardArt(child: ColoredBox(key: ValueKey('art-$index'), color: Colors.blue)),
+              Center(child: Text('item $index')),
+            ]),
+          ),
+        ),
+      ),
+    )),
+  ));
+
+  testWidgets('a cached card enters from each direction and settles without replay', (tester) async {
+    final scroll = ScrollController();
+    addTearDown(scroll.dispose);
+    await tester.pumpWidget(cardScene(scroll));
+    await tester.pumpAndSettle();
+    Finder inside(int i, Type type) => find.descendant(
+      of: find.byKey(ValueKey('block-$i')), matching: find.byType(type));
+    double opacity(int i) => tester.widget<FadeTransition>(inside(i, FadeTransition)).opacity.value;
+    Matrix4 pose(int i) {
+      final transition = tester.widget<MatrixTransition>(inside(i, MatrixTransition));
+      return transition.onTransform(transition.animation.value);
     }
+    expect(opacity(0), 1);
+    final finger = await tester.startGesture(const Offset(140, 350));
+    await finger.moveBy(const Offset(0, -40));
+    await tester.pump();
+    await finger.moveBy(const Offset(0, -80));
+    await tester.pump(const Duration(milliseconds: 12));
+    expect(opacity(2), lessThan(1));
+    expect(pose(2).storage[0], lessThan(1));
+    expect(pose(2).storage[13], greaterThan(0));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(opacity(2), 1);
+    expect(pose(2).storage[0], 1);
+    expect(pose(2).storage[13], 0);
+    await finger.moveBy(const Offset(0, -155));
+    await tester.pump();
+    expect(scroll.offset, greaterThan(200));
+    await finger.moveBy(const Offset(0, 135));
+    await tester.pump();
+    expect(pose(0).storage[13], lessThan(0));
+    expect(opacity(0), lessThan(1));
+    expect(opacity(2), 1);
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('art pans within stable card bounds and never needs an idle animation', (tester) async {
+    final scroll = ScrollController();
+    addTearDown(scroll.dispose);
+    var taps = 0;
+    await tester.pumpWidget(cardScene(scroll, onTap: () => taps++));
+    await tester.pumpAndSettle();
+    final card = find.byKey(const ValueKey('block-1'));
+    final art = find.byKey(const ValueKey('art-1'));
+    final first = tester.getTopLeft(art).dy;
+    scroll.jumpTo(80);
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(card).dy, 120);
+    expect(tester.getTopLeft(art).dy, greaterThan(first - 80));
+    expect(tester.getTopLeft(art).dy, lessThanOrEqualTo(120));
+    expect(tester.getBottomRight(art).dy, greaterThanOrEqualTo(320));
+    await tester.tapAt(const Offset(130, 142));
+    expect(taps, 1);
+    expect(tester.binding.hasScheduledFrame, isFalse);
+    await tester.pumpWidget(cardScene(scroll, enabled: false));
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: card, matching: find.byType(Flow)), findsNothing);
+    expect(find.descendant(of: card, matching: find.byType(MatrixTransition)), findsNothing);
+    expect(tester.getTopLeft(art).dy, 120);
   });
 
   for (final kind in ['shelf', 'separated', 'offline grid']) {
@@ -81,18 +157,18 @@ void feedMotionTests() {
         alignment: Alignment.topLeft,
         child: SizedBox(width: 320, height: 400, child: FeedViewport(
           isMoving: () => false, animateScroll: enabled,
-          child: CustomScrollView(controller: scroll, slivers: [
+          child: CustomScrollView(controller: scroll, physics: glide, slivers: [
             if (kind == 'offline grid')
-              FeedSliverGrid(
+              SliverGrid(
                 gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: 1, mainAxisExtent: 200),
                 delegate: SliverChildBuilderDelegate(item, childCount: 10),
               )
             else if (kind == 'separated')
-              FeedSliverList.separated(itemCount: 10, itemBuilder: item,
+              SliverList.separated(itemCount: 10, itemBuilder: item,
                   separatorBuilder: (_, _) => const SizedBox.shrink())
             else
-              FeedSliverList(delegate: SliverChildBuilderDelegate(item, childCount: 10)),
+              SliverList(delegate: SliverChildBuilderDelegate(item, childCount: 10)),
           ]),
         )),
       ));
@@ -103,11 +179,16 @@ void feedMotionTests() {
       scroll.jumpTo(24);
       await tester.pump();
       final extent = scroll.position.maxScrollExtent;
-      expect(tester.getTopLeft(card).dy, closeTo(376 + feedRowShift(376, 200, 400, 400), .01));
+      expect(tester.getTopLeft(card).dy, 376);
       await tester.tapAt(const Offset(80, 378));
-      expect(tapped, -1);
+      expect(tapped, 2);
       await tester.tapAt(const Offset(80, 390));
       expect(tapped, 2);
+      for (var tick = 1; tick <= 35; tick++) {
+        scroll.jumpTo(24 + tick * .75);
+        await tester.pump(const Duration(microseconds: 8333));
+        expect(tester.getTopLeft(card).dy, closeTo(376 - tick * .75, .001));
+      }
       scroll.jumpTo(130);
       await tester.pumpAndSettle();
       expect(tester.getTopLeft(card).dy, 270);

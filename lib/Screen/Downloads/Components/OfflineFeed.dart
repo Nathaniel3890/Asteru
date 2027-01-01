@@ -122,7 +122,7 @@ class OfflineFeed extends StatelessWidget {
           else
             SliverPadding(
               padding: EdgeInsets.symmetric(horizontal: Dimens.pagePad),
-              sliver: FeedSliverGrid(
+              sliver: SliverGrid(
                 gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
                   maxCrossAxisExtent: 150,
                   childAspectRatio: 0.55,
@@ -187,7 +187,7 @@ class OfflineFeed extends StatelessWidget {
             ),
             SliverPadding(
               padding: EdgeInsets.symmetric(horizontal: Dimens.pagePad),
-              sliver: FeedSliverGrid(
+              sliver: SliverGrid(
                 gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
                   maxCrossAxisExtent: 150,
                   childAspectRatio: 0.55,

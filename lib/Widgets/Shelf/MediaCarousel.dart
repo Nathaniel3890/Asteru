@@ -12,6 +12,7 @@ import '../../Utils/Extensions/ContextExtensions.dart';
 import '../../Utils/Extensions/Responsive.dart';
 import '../../Utils/Nav/DpadNav.dart';
 import '../Components/CachedNetworkImage.dart';
+import '../Components/FeedCardMotion.dart';
 import '../Components/ScrimOverlay.dart';
 import '../Components/ScrollConfig.dart';
 import 'MediaSection.dart';
@@ -313,11 +314,13 @@ class _Slide extends StatelessWidget {
         fit: StackFit.expand,
         clipBehavior: Clip.none,
         children: [
-          feedBanner(
-            portraitFallback: media.banner == null,
-            imageUrl: media.banner ?? media.cover,
-            placeholder: (_, _) =>
-                ColoredBox(color: scheme.surfaceContainerHigh),
+          FeedCardArt(
+            child: feedBanner(
+              portraitFallback: media.banner == null,
+              imageUrl: media.banner ?? media.cover,
+              placeholder: (_, _) =>
+                  ColoredBox(color: scheme.surfaceContainerHigh),
+            ),
           ),
           ScrimOverlay(
             gradient: LinearGradient(

@@ -13,6 +13,7 @@ import '../../Utils/Functions/NavigateToScreen.dart';
 import 'CardShelf.dart';
 import 'MediaCarousel.dart';
 import 'MediaRows.dart';
+import '../Components/FeedCardMotion.dart';
 import 'CardShelfState.dart';
 
 class MediaSectionData {
@@ -184,7 +185,10 @@ class MediaSection extends StatelessWidget {
           for (final (index, m) in media.indexed)
             Padding(
               padding: EdgeInsets.only(bottom: Dimens.gapSm),
-              child: rowFor(context, index, m, banner: banner),
+              child: FeedCardMotion(
+                key: ValueKey((m.id, index)),
+                child: rowFor(context, index, m, banner: banner),
+              ),
             ),
         ],
       ),
@@ -232,7 +236,10 @@ class MediaSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (data.type == SectionLayout.carousel) return MediaCarousel(data: data);
+    if (data.type == SectionLayout.carousel) {
+      final carousel = MediaCarousel(data: data);
+      return data.loading ? carousel : FeedCardMotion(child: carousel);
+    }
     if (data.type == SectionLayout.rows) return _rows(context, banner: false);
     if (data.type == SectionLayout.banner) return _rows(context, banner: true);
     final open = _openShelf(context);

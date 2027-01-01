@@ -74,6 +74,23 @@ void performanceTests() {
         '9.00 ms');
   });
 
+  test('vertical scrolling owns entry frames until the list stops', () {
+    final frames = FrameSamples()
+      ..markFrame(1, FrameActivity.entry)
+      ..markFrame(1, FrameActivity.scroll)
+      ..markFrame(2, FrameActivity.coast)
+      ..markFrame(2, FrameActivity.entry)
+      ..markFrame(3, FrameActivity.entry)
+      ..frame(3500, 5000, 120, frameNumber: 1)
+      ..frame(2800, 9200, 120, frameNumber: 2)
+      ..frame(3700, 4700, 120, frameNumber: 3);
+    final rows = {for (final row in frames.rows) row.$1: row.$2};
+    expect(rows['Feed drag · slow/total'], '0/1 · UI 0 · raster 0');
+    expect(rows['Feed coast · slow/total'], '1/1 · UI 0 · raster 1');
+    expect(rows['Card settling · slow/total'], '0/1 · UI 0 · raster 0');
+    expect(frames.slow, 1);
+  });
+
   test('activity grouping handles delayed batches and overlapping motion', () {
     final frames = FrameSamples()
       ..markFrame(81, FrameActivity.scroll)
@@ -88,7 +105,7 @@ void performanceTests() {
       ..frame(9300, 5000, 120, frameNumber: -1);
     final rows = {for (final row in frames.rows) row.$1: row.$2};
     expect(rows['Tab swipes · slow/total'], '1/1 · UI 1 · raster 1');
-    expect(rows['Feed scroll · slow/total'], '1/1 · UI 0 · raster 1');
+    expect(rows['Feed drag · slow/total'], '1/1 · UI 0 · raster 1');
     expect(rows['Tab changes · slow/total'], '0/1 · UI 0 · raster 0');
     expect(rows['Other · slow/total'], '1/1 · UI 1 · raster 0');
     expect(rows.containsKey('Card rows · slow/total'), isFalse);
@@ -197,7 +214,7 @@ void performanceTests() {
     expect(monitor.running.value, isFalse);
     expect(find.text('Over budget'), findsOneWidget);
     expect(find.text('Copy report'), findsOneWidget);
-    expect(find.text('Feed scroll · slow/total'), findsOneWidget);
+    expect(find.text('Feed drag · slow/total'), findsOneWidget);
     expect(monitor.summary, contains('Card rows · slow/total  1/1'));
     expect(tester.takeException(), isNull);
   });

@@ -80,9 +80,11 @@ class _FeedPhysics extends ClampingScrollPhysics {
 /// Lets a feed defer nonessential work without subscribing to every frame.
 class FeedViewport extends InheritedWidget {
   const FeedViewport({super.key, required this.isMoving, this.animateScroll = true,
+      this.motionScale = 1,
       required super.child});
 
   final bool animateScroll;
+  final double motionScale;
 
   static bool motionOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<FeedViewport>()?.animateScroll ?? false;
@@ -93,7 +95,8 @@ class FeedViewport extends InheritedWidget {
       context.getInheritedWidgetOfExactType<FeedViewport>();
 
   @override
-  bool updateShouldNotify(FeedViewport oldWidget) => oldWidget.animateScroll != animateScroll;
+  bool updateShouldNotify(FeedViewport oldWidget) =>
+      oldWidget.animateScroll != animateScroll || oldWidget.motionScale != motionScale;
 }
 
 /// Swipes track the finger. Button selections and Android Back jump directly
@@ -213,8 +216,10 @@ class _FeedPagerState extends State<FeedPager> with SingleTickerProviderStateMix
     if (!pages.hasClients) return false;
     if (event.depth != 0) {
       if (event is ScrollUpdateNotification) {
-        PerformanceMonitor.instance.mark(event.metrics.axis == Axis.horizontal
-            ? FrameActivity.row : FrameActivity.scroll);
+        final activity = event.metrics.axis == Axis.horizontal
+            ? FrameActivity.row
+            : event.dragDetails != null ? FrameActivity.scroll : FrameActivity.coast;
+        PerformanceMonitor.instance.mark(activity);
       }
       if (event.metrics.axis == Axis.horizontal) {
         // Do not hold a row's ScrollPosition after the list recycles it.
@@ -290,6 +295,7 @@ class _FeedPagerState extends State<FeedPager> with SingleTickerProviderStateMix
         child: FeedViewport(
           isMoving: () => _moving,
           animateScroll: _animate,
+          motionScale: widget.motionScale,
           child: RepaintBoundary(child: pager),
         ),
       ),

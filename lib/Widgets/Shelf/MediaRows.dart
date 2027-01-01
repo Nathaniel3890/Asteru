@@ -14,6 +14,8 @@ import '../../Utils/Extensions/Responsive.dart';
 import '../../Utils/Extensions/StringExtensions.dart';
 import '../../Utils/Nav/DpadNav.dart';
 import '../Components/CachedNetworkImage.dart';
+import '../Components/FeedCardMotion.dart';
+import '../Components/TabSwipe.dart' show FeedViewport;
 import '../../Core/State/State.dart';
 import '../../Core/ThemeManager/LanguageSwitcher.dart';
 import '../Components/ScrimOverlay.dart';
@@ -251,7 +253,10 @@ class _Cover extends StatelessWidget {
                 child: cachedNetworkImage(
                   direct: true,
                   imageUrl: media.cover,
-                  cacheWidth: artworkWidth(width, MediaQuery.devicePixelRatioOf(context)),
+                  // Share a decoded cover with matching shelf posters.
+                  cacheWidth: FeedViewport.of(context) == null
+                      ? artworkWidth(width, MediaQuery.devicePixelRatioOf(context))
+                      : feedPosterWidth(width, MediaQuery.devicePixelRatioOf(context)),
                   fit: BoxFit.cover,
                   placeholder: (_, _) =>
                       ColoredBox(color: scheme.surfaceContainerHighest),
@@ -559,10 +564,12 @@ class MediaBannerTile extends StatelessWidget {
                 fit: StackFit.expand,
                 clipBehavior: Clip.none,
                 children: [
-                  feedBanner(
-                    portraitFallback: media.banner == null,
-                    imageUrl: media.banner ?? media.cover,
-                    placeholder: (_, _) => const SizedBox.shrink(),
+                  FeedCardArt(
+                    child: feedBanner(
+                      portraitFallback: media.banner == null,
+                      imageUrl: media.banner ?? media.cover,
+                      placeholder: (_, _) => const SizedBox.shrink(),
+                    ),
                   ),
                   ScrimOverlay(
                     gradient: LinearGradient(

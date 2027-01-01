@@ -49,6 +49,26 @@ class _Feed extends ScreenWidgetListState {
 }
 
 void discoveryTests() {
+  test('a deferred feed update cannot request multiple pages from one footer', () async {
+    final feed = _Feed([]);
+    addTearDown(feed.onClose);
+    const title = 'Popular Anime';
+    final pages = <int>[];
+    feed.order.add(title);
+    feed.mediaByTitle[title] = [Media(shareLink: '', id: 'first')];
+    feed.loadMoreFns[title] = (page) async {
+      pages.add(page);
+      return [Media(shareLink: '', id: 'card-$page')];
+    };
+    feed.compose([]);
+    await feed.loadTail(title);
+    await feed.loadTail(title);
+    expect(pages, [2]);
+    feed.compose([]);
+    await feed.loadTail(title);
+    expect(pages, [2, 3]);
+  });
+
   test('switching feed filters A to B to A keeps only the newest A', () async {
     final replies = <Completer<List<Media>?>>[];
     final feed = _Feed(replies);

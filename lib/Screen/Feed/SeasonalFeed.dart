@@ -11,6 +11,7 @@ import '../../Core/Services/Model/Media.dart';
 import '../../Core/State/State.dart';
 import '../../Widgets/Components/CachedNetworkImage.dart';
 import '../../Widgets/Components/PagedShelf.dart';
+import '../../Widgets/Components/FeedCardMotion.dart';
 import '../Detail/ListEditorSheet.dart';
 import 'FeedHeader.dart';
 import 'FeedNavigation.dart';
@@ -304,9 +305,11 @@ class _SeasonBrowserState extends State<SeasonBrowser> {
         TextButton(onPressed: () => _jump(null), child: const Text('Browse all upcoming')),
         TextButton(onPressed: _filters, child: const Text('Edit filters')),
       ]),
-      card: (entry) => _SeasonCard(entry, status: _status(entry.media),
-          open: () => widget.onOpen(entry.media),
-          edit: () => widget.onEdit(entry.media)),
+      card: (entry) => FeedCardMotion(
+        child: _SeasonCard(entry, status: _status(entry.media),
+            open: () => widget.onOpen(entry.media),
+            edit: () => widget.onEdit(entry.media)),
+      ),
     );
   }
 }
@@ -347,9 +350,15 @@ class _SeasonCard extends StatelessWidget {
               style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
             const SizedBox(height: 9),
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              ClipRRect(borderRadius: BorderRadius.circular(12),
-                child: ColoredBox(color: colors.surfaceContainerHigh, child:
-                  cachedNetworkImage(direct: true, imageUrl: m.cover, width: 94, height: 137, fit: BoxFit.cover))),
+              SizedBox(width: 94, height: 137, child: ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: ColoredBox(color: colors.surfaceContainerHigh, child: FeedCardArt(
+                  overscan: .05,
+                  child: cachedNetworkImage(direct: true, imageUrl: m.cover,
+                      cacheWidth: artworkWidth(94, MediaQuery.devicePixelRatioOf(context)),
+                      width: 94, height: 137, fit: BoxFit.cover),
+                )),
+              )),
               const SizedBox(width: 12),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(entry.premiere, style: theme.textTheme.labelLarge?.copyWith(
