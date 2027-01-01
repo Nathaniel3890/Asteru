@@ -60,11 +60,12 @@ class _StorySlideState extends State<StorySlide> with SingleTickerProviderStateM
 /// Reuse a warm blur immediately. For a cold cover, wait briefly so artwork
 /// that was tapped past doesn't start a separate decode and blur job.
 class StoryBackdrop extends StatefulWidget {
-  const StoryBackdrop({super.key, required this.url, this.fallback,
+  const StoryBackdrop({super.key, required this.url, this.fallback, this.placeholder,
       this.load = BlurredImage.load});
 
   final String url;
   final String? fallback;
+  final Widget? placeholder;
   final Future<ui.Image?> Function(String, double) load;
 
   @override
@@ -119,11 +120,18 @@ class _StoryBackdropState extends State<StoryBackdrop> {
   }
 
   @override
-  Widget build(BuildContext context) => RawImage(
-    image: _image,
-    fit: BoxFit.cover,
-    filterQuality: FilterQuality.low,
-  );
+  Widget build(BuildContext context) {
+    if (_image == null) return widget.placeholder ?? const SizedBox.expand();
+    // Multiply RGB by 0.58 in the image draw instead of painting a second
+    // full-screen layer of 42% black over the blur.
+    return RawImage(
+      image: _image,
+      color: const Color(0xff949494),
+      colorBlendMode: BlendMode.modulate,
+      fit: BoxFit.cover,
+      filterQuality: FilterQuality.low,
+    );
+  }
 }
 
 /// The timer repaints this four-pixel strip only. It never needs to lay out

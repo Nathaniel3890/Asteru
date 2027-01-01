@@ -12,7 +12,7 @@ import '../../../Utils/Extensions/Responsive.dart';
 import '../../../Widgets/Components/AniHtml.dart';
 import '../../../Widgets/Components/ScrollConfig.dart';
 import '../../../Widgets/Components/SectionCard.dart';
-import '../../../Widgets/Shelf/MediaSection.dart';
+import '../../../Widgets/Shelf/CardShelf.dart';
 import '../../Feed/FeedNavigation.dart';
 import '../../Widgets/ScreenWidgetView.dart';
 import '../SocialNavigation.dart';
@@ -94,7 +94,14 @@ class _ProfileInfoTabState extends State<ProfileInfoTab>
             ),
           if (user != null) _stats(context, user),
           if (favourites == null && !_failed.value)
-            const MediaSection(data: MediaSectionData.loading()),
+            FeedShelfPlaceholder(
+              width: Dimens.cardW,
+              imageHeight: Dimens.cardImageH,
+              rowHeight: Dimens.cardImageH + 54,
+              gap: Dimens.cardGap,
+              inset: Dimens.pagePad,
+              radius: 14,
+            ),
           if (favourites != null) ..._favouriteSections(context, favourites),
           if (_failed.value)
             Padding(

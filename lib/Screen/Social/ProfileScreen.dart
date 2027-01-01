@@ -1,3 +1,4 @@
+import '../Detail/TitleArrival.dart';
 import 'Components/ProfileSkeleton.dart';
 import '../../Utils/Animation/WidgetAnimations.dart';
 
@@ -23,7 +24,7 @@ import '../../Core/ThemeManager/LanguageSwitcher.dart';
 import '../../Widgets/Components/ScreenState.dart';
 import 'ProfileState.dart';
 
-class ProfileScreen extends StatefulWidget {
+class ProfileScreen extends StatefulWidget implements ProfileDestination {
   final MediaService service;
   final String? id;
   final String? name;
@@ -114,10 +115,13 @@ class _ProfileScreenState extends BaseScreen<ProfileScreen>
             ],
             body: userId.isEmpty
                 ? const ProfileSkeleton()
-                : AppSwitcher(
-                    child: KeyedSubtree(
-                      key: ValueKey(state.tab.value),
-                      child: _page(userId),
+                : TitleArrival(
+                    preview: const ProfileSkeleton(),
+                    child: AppSwitcher(
+                      child: KeyedSubtree(
+                        key: ValueKey(state.tab.value),
+                        child: _page(userId),
+                      ),
                     ),
                   ),
           ),
@@ -128,6 +132,7 @@ class _ProfileScreenState extends BaseScreen<ProfileScreen>
     final nav = Watch(
       () => FloatingBottomNavBar(
         standalone: true,
+        animateEntrance: false,
         laneKey: state.navLane,
         selectedIndex: state.tab.value,
         onTabSelected: (i) => state.tab.value = i,

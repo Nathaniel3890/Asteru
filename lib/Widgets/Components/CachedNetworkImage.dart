@@ -19,6 +19,13 @@ int artworkWidth(double logicalWidth, double ratio, {int limit = _maxDecode}) {
   return ((pixels / 16).ceil() * 16).clamp(1, limit);
 }
 
+/// Small posters share a 2.5x ceiling even on high-density displays.
+/// Large layouts, banners, and title covers keep their own decode sizes.
+int feedPosterWidth(double logicalWidth, double ratio) => artworkWidth(
+  logicalWidth,
+  logicalWidth <= 128 && ratio.isFinite && ratio > 2.5 ? 2.5 : ratio,
+);
+
 /// Feed banners fill their constraints, including in split-screen mode.
 Widget feedBanner({
   required String? imageUrl,

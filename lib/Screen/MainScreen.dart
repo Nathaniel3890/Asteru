@@ -33,7 +33,7 @@ class MainScreen extends StatefulWidget {
 class MainScreenState extends BaseScreen<MainScreen>
     with ScreenStateHost<MainScreen, MainState> {
   @override
-  Widget build(BuildContext context) => TitleUnderlay(child: super.build(context));
+  Widget build(BuildContext context) => PageUnderlay(child: super.build(context));
 
   @override
   bool get safeArea => false;

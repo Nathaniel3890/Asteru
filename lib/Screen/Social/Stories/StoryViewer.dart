@@ -13,6 +13,7 @@ import '../../../Utils/Extensions/StringExtensions.dart';
 import '../../../Utils/Functions/TimeAgo.dart';
 import '../../../Core/Performance/PerformanceMonitor.dart';
 import 'StoryMotion.dart';
+import '../../../Utils/Animation/TitleMotion.dart';
 import '../../../Widgets/Components/AniHtml.dart';
 import '../../../Widgets/Components/CachedNetworkImage.dart';
 import '../../../Widgets/Components/Clickable.dart';
@@ -82,6 +83,7 @@ class _StoryViewerState extends State<StoryViewer>
         },
         onEnd: (dismiss) {
           if (dismiss) {
+            PageUnderlay.revealForPull(context);
             state.close();
             return;
           }
@@ -267,27 +269,25 @@ class _StoryGroupPageState extends State<_StoryGroupPage>
     final url =
         [a.media?.cover, a.media?.banner, a.user?.banner, a.user?.avatar]
             .whereType<String>().where((s) => s.isNotEmpty).firstOrNull;
+    const shade = Color(0x6b000000);
+    final placeholder = DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: AlignmentDirectional.topStart,
+          end: AlignmentDirectional.bottomEnd,
+          colors: [
+            Color.alphaBlend(shade, scheme.primaryContainer.withValues(alpha: .9)),
+            Color.alphaBlend(shade, scheme.surface),
+            Color.alphaBlend(shade, scheme.tertiaryContainer.withValues(alpha: .8)),
+          ],
+        ),
+      ),
+    );
     return RepaintBoundary(
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: AlignmentDirectional.topStart,
-                end: AlignmentDirectional.bottomEnd,
-                colors: [
-                  scheme.primaryContainer.withValues(alpha: 0.9),
-                  scheme.surface,
-                  scheme.tertiaryContainer.withValues(alpha: 0.8),
-                ],
-              ),
-            ),
-          ),
-          if (url != null)
-            StoryBackdrop(url: url, fallback: a.media?.banner ?? a.user?.banner),
-          ColoredBox(color: Colors.black.withValues(alpha: 0.42)),
-        ],
+      child: url == null ? placeholder : StoryBackdrop(
+        url: url,
+        fallback: a.media?.banner ?? a.user?.banner,
+        placeholder: placeholder,
       ),
     );
   }

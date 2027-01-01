@@ -1,6 +1,5 @@
 import '../Animation/TitleMotion.dart';
 import '../../Core/Performance/PerformanceMonitor.dart';
-import '../Animation/AppMotion.dart';
 import 'package:flutter/widgets.dart';
 
 import '../Animation/WidgetAnimations.dart';
@@ -8,6 +7,23 @@ import '../Nav/DpadLayers.dart';
 import '../../Core/State/State.dart';
 
 abstract interface class StoriesDestination {}
+abstract interface class ProfileDestination {}
+
+Axis _axis(Widget page, bool hero) =>
+    hero || page is TitleDestination ? Axis.vertical : Axis.horizontal;
+
+FrameActivity pageActivity(Widget page, {required bool closing}) {
+  if (page is TitleDestination) {
+    return closing ? FrameActivity.titleBack : FrameActivity.titleOpen;
+  }
+  if (page is StoriesDestination) {
+    return closing ? FrameActivity.storyBack : FrameActivity.storyOpen;
+  }
+  if (page is ProfileDestination) {
+    return closing ? FrameActivity.profileBack : FrameActivity.profileOpen;
+  }
+  return FrameActivity.navigation;
+}
 
 PageRouteBuilder<T> _route<T>(
   Widget page, {
@@ -23,34 +39,23 @@ PageRouteBuilder<T> _route<T>(
   reverseTransitionDuration: instant || animationsOff
       ? Duration.zero
       : animDuration(145),
-  pageBuilder: (_, _, _) =>
-      page is NativeViewPage ? page : DpadEnter(child: page),
+  pageBuilder: (_, _, _) {
+    if (page is NativeViewPage) return page;
+    final child = DpadEnter(child: page);
+    if (page is TitleDestination || page is StoriesDestination || page is ProfileDestination) {
+      return PageUnderlay(child: child);
+    }
+    return child;
+  },
   transitionsBuilder: (context, animation, _, child) {
     if (instant || animationsOff || MediaQuery.disableAnimationsOf(context)) return child;
-    if (page is TitleDestination) {
-      if (!animation.isCompleted && !animation.isDismissed) {
-        PerformanceMonitor.instance.mark(animation.status == AnimationStatus.reverse
-            ? FrameActivity.titleBack : FrameActivity.titleOpen);
-      }
-      // Move a native-size surface a short distance. Only the shared poster
-      // scales. The banner, typography and shelves retain their raster size.
-      return TitleUnderlay.transition(animation, child);
-    }
     if (!animation.isCompleted && !animation.isDismissed) {
-      PerformanceMonitor.instance.mark(FrameActivity.navigation);
+      PerformanceMonitor.instance.mark(pageActivity(
+        page,
+        closing: animation.status == AnimationStatus.reverse,
+      ));
     }
-    if (hero) {
-      // Keep the shared poster flight at the same cost as a title entrance.
-      return TitleUnderlay.transition(animation, child);
-    }
-    // Keep the entering surface opaque. The old page only shows at the edge.
-    return SlideTransition(
-      position: animation.drive(Tween<Offset>(
-        begin: const Offset(0.045, 0),
-        end: Offset.zero,
-      ).chain(CurveTween(curve: AppMotion.settle))),
-      child: RepaintBoundary(child: child),
-    );
+    return PageUnderlay.transition(animation, child, axis: _axis(page, hero));
   },
 );
 
@@ -64,7 +69,13 @@ Future<T?> navigateToPage<T>(
   final route = _route<T>(page, hero: hero,
       instant: instant || MediaQuery.disableAnimationsOf(context));
   final result = Navigator.of(context).push(route);
-  if (page is TitleDestination && context.mounted) TitleUnderlay.follow(context, route);
+  final social = page is StoriesDestination || page is ProfileDestination;
+  if (context.mounted && (page is TitleDestination || social)) {
+    PageUnderlay.follow(context, route, axis: _axis(page, hero));
+  }
+  // Navigator.push completes at the start of a pop. Don't reorder the row
+  // behind a flying avatar or restart story playback during a profile exit.
+  if (social) return route.completed;
   return result;
 }
 

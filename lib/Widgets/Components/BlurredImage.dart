@@ -16,12 +16,14 @@ class BlurredImage extends StatefulWidget {
   final String url;
   final String? fallback;
   final double saturation;
+  final bool animate;
 
   const BlurredImage({
     super.key,
     required this.url,
     this.fallback,
     this.saturation = 1,
+    this.animate = true,
   });
 
   static final _done = Lru<String, ui.Image>(24);
@@ -148,18 +150,20 @@ class _BlurredImageState extends State<BlurredImage> {
   @override
   Widget build(BuildContext context) => Watch(() {
     final image = _image.value;
+    final child = image == null
+        ? const SizedBox.expand()
+        : RawImage(
+            image: image,
+            fit: BoxFit.cover,
+            width: double.infinity,
+            height: double.infinity,
+            filterQuality: FilterQuality.low,
+          );
+    if (!widget.animate) return child;
     return AnimatedOpacity(
       opacity: image == null ? 0 : 1,
       duration: _instant ? Duration.zero : animDuration(350),
-      child: image == null
-          ? const SizedBox.expand()
-          : RawImage(
-              image: image,
-              fit: BoxFit.cover,
-              width: double.infinity,
-              height: double.infinity,
-              filterQuality: FilterQuality.low,
-            ),
+      child: child,
     );
   });
 }

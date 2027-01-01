@@ -6,10 +6,56 @@ import 'package:dartotsu/Screen/Detail/TitleArrival.dart';
 import 'package:dartotsu/Screen/Social/Stories/StoryMotion.dart';
 import 'package:dartotsu/Screen/Social/Stories/StorySeen.dart';
 import 'package:dartotsu/Utils/Animation/TitleMotion.dart';
+import 'package:dartotsu/Utils/Functions/NavigateToScreen.dart';
+import 'package:dartotsu/Screen/Social/Components/ProfileSkeleton.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+class _StoryStub extends SizedBox implements StoriesDestination {
+  const _StoryStub();
+}
+
+class _ProfileStub extends SizedBox implements ProfileDestination {
+  const _ProfileStub();
+}
+
 void titleAndStoryTests() {
+  test('story and profile entry and exit have independent frame groups', () {
+    const stories = _StoryStub();
+    const profile = _ProfileStub();
+    expect(pageActivity(stories, closing: false), FrameActivity.storyOpen);
+    expect(pageActivity(stories, closing: true), FrameActivity.storyBack);
+    expect(pageActivity(profile, closing: false), FrameActivity.profileOpen);
+    expect(pageActivity(profile, closing: true), FrameActivity.profileBack);
+    expect(pageActivity(const SizedBox(), closing: false), FrameActivity.navigation);
+    final frames = FrameSamples();
+    for (final page in [stories, profile]) {
+      for (final closing in [false, true]) {
+        final activity = pageActivity(page, closing: closing);
+        frames
+          ..markFrame(activity.index, FrameActivity.navigation)
+          ..markFrame(activity.index, activity)
+          ..frame(3000, 9400, 120, frameNumber: activity.index);
+      }
+    }
+    final rows = {for (final row in frames.rows) row.$1: row.$2};
+    for (final label in ['Opening Stories', 'Closing Stories', 'Opening profile', 'Closing profile']) {
+      expect(rows['$label · slow/total'], '1/1 · UI 0 · raster 1');
+    }
+    expect(frames.slow, 4);
+  });
+
+  testWidgets('profile loading stays still in a narrow viewport', (tester) async {
+    for (final chart in [false, true]) {
+      await tester.pumpWidget(MaterialApp(home: Scaffold(
+        body: SizedBox(width: 280, child: ProfileSkeleton(chart: chart)),
+      )));
+      await tester.pumpAndSettle();
+      expect(tester.binding.hasScheduledFrame, isFalse);
+      expect(tester.takeException(), isNull);
+    }
+  });
+
   testWidgets('nested title colors leave the feed and earlier title intact', (tester) async {
     final nav = GlobalKey<NavigatorState>();
     final base = ThemeData(colorSchemeSeed: Colors.blue);
@@ -124,16 +170,17 @@ void titleAndStoryTests() {
     expect(reads, 14);
   });
 
-  for (final mode in ['finish', 'interrupt', 'instant']) {
-    testWidgets('title opens and backs out with the feed intact ($mode)', (tester) async {
+  for (final mode in ['finish', 'interrupt', 'instant', 'side', 'pull']) {
+    testWidgets('page opens and backs out with the feed intact ($mode)', (tester) async {
       var builds = 0;
       var bodyBuilds = 0;
       final instant = mode == 'instant';
+      final axis = mode == 'side' ? Axis.horizontal : Axis.vertical;
       final nav = GlobalKey<NavigatorState>();
       const poster = Hero(tag: 'poster', child: SizedBox(width: 60, height: 90));
       await tester.pumpWidget(MaterialApp(
         navigatorKey: nav,
-        home: TitleUnderlay(
+        home: PageUnderlay(
           child: Builder(builder: (context) {
             builds++;
             return Scaffold(body: Column(children: [
@@ -144,7 +191,7 @@ void titleAndStoryTests() {
                   transitionDuration: instant ? Duration.zero : const Duration(milliseconds: 210),
                   reverseTransitionDuration: instant ? Duration.zero : const Duration(milliseconds: 145),
                   transitionsBuilder: (_, animation, _, child) =>
-                      TitleUnderlay.transition(animation, child),
+                      PageUnderlay.transition(animation, child, axis: axis),
                   pageBuilder: (_, _, _) => Scaffold(body: Column(children: [
                     poster,
                     TitleArrival(
@@ -157,7 +204,7 @@ void titleAndStoryTests() {
                   ])),
                 );
                 Navigator.of(context).push(route);
-                TitleUnderlay.follow(context, route);
+                PageUnderlay.follow(context, route, axis: axis);
               }, child: const Text('Open title')),
             ]));
           }),
@@ -173,11 +220,16 @@ void titleAndStoryTests() {
       } else {
         expect(bodyBuilds, 0);
         expect(find.text('Preview'), findsOneWidget);
-        final clips = find.descendant(of: find.byType(TitleUnderlay), matching: find.byType(ClipRect));
+        final clips = find.descendant(of: find.byType(PageUnderlay), matching: find.byType(ClipRect));
         final clip = tester.widget<ClipRect>(clips.first);
         final rect = clip.clipper!.getClip(const Size(411, 891));
-        expect(rect.height, greaterThanOrEqualTo(891 * TitleUnderlay.travel));
-        expect(rect.height, lessThan(24));
+        if (axis == Axis.horizontal) {
+          expect(rect.width, closeTo(411 * PageUnderlay.sideTravel + 1, .01));
+          expect(rect.height, 891);
+        } else {
+          expect(rect.height, greaterThanOrEqualTo(891 * PageUnderlay.travel));
+          expect(rect.height, lessThan(24));
+        }
         var invalidations = 0;
         void onClipChange() => invalidations++;
         clip.clipper!.addListener(onClipChange);
@@ -190,7 +242,19 @@ void titleAndStoryTests() {
         await tester.pumpAndSettle();
         expect(find.text('Title sections'), findsOneWidget);
       }
+      if (mode == 'pull') {
+        PageUnderlay.revealForPull(tester.element(find.text('Title sections')));
+      }
       nav.currentState!.pop();
+      if (mode == 'pull' || mode == 'side') {
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 45));
+        final clips = find.descendant(of: find.byType(PageUnderlay), matching: find.byType(ClipRect));
+        final clip = tester.widget<ClipRect>(clips.first);
+        final rect = clip.clipper!.getClip(const Size(411, 891));
+        expect(rect.height, 891);
+        expect(rect.width, mode == 'pull' ? 411 : 411 * PageUnderlay.sideTravel + 1);
+      }
       await tester.pumpAndSettle();
       if (mode == 'interrupt') expect(bodyBuilds, 0);
       expect(find.text('Open title').hitTestable(), findsOneWidget);
@@ -234,6 +298,16 @@ void titleAndStoryTests() {
     await tester.pumpAndSettle();
     expect(find.text('Story 1').hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('story fallback survives a failed blur load', (tester) async {
+    const fallback = ColoredBox(color: Colors.black);
+    await tester.pumpWidget(StoryBackdrop(url: 'missing', placeholder: fallback,
+        load: (_, _) async => null));
+    expect(find.byWidget(fallback), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 130));
+    expect(find.byWidget(fallback), findsOneWidget);
+    expect(find.byType(RawImage), findsNothing);
   });
 
   testWidgets('stories tapped past never start stale blur work', (tester) async {

@@ -2,7 +2,7 @@ import 'dart:async';
 
 import '../../Share/ShareCardSheet.dart';
 
-import 'dart:ui';
+import '../../Detail/TitleArrival.dart';
 
 import 'package:flutter/material.dart';
 
@@ -16,7 +16,7 @@ import '../../../Utils/Functions/CopyToClip.dart';
 import '../../../Widgets/Components/AppBars.dart';
 import '../../../Widgets/Components/Clickable.dart';
 import '../../../Widgets/Components/ImageSheet.dart';
-import '../../../Widgets/Components/CachedNetworkImage.dart';
+import '../../../Widgets/Components/BlurredImage.dart';
 import '../../../Widgets/Components/UserAvatar.dart';
 import '../../../Core/State/State.dart';
 import '../../../Core/ThemeManager/LanguageSwitcher.dart';
@@ -239,7 +239,7 @@ class ProfileHeaderDelegate extends SliverPersistentHeaderDelegate {
                 ),
               ),
             ),
-            PositionedDirectional(
+            if (labelP > 0) PositionedDirectional(
               start: 56,
               end: 56,
               top: top,
@@ -376,17 +376,13 @@ class ProfileHeaderDelegate extends SliverPersistentHeaderDelegate {
           top: -40,
           bottom: -40,
           child: RepaintBoundary(
-            child: ImageFiltered(
-              imageFilter: ImageFilter.blur(
-                sigmaX: 10,
-                sigmaY: 10,
-                tileMode: TileMode.clamp,
-              ),
-              child: cachedNetworkImage(
-                imageUrl: url,
+            child: TitleArrival(
+              preview: RawImage(
+                image: BlurredImage.peek(url, 1),
                 fit: BoxFit.cover,
-                cacheWidth: 720,
+                filterQuality: FilterQuality.low,
               ),
+              child: BlurredImage(key: ValueKey(url), url: url, animate: false),
             ),
           ),
         ),

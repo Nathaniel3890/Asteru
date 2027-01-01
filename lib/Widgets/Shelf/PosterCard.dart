@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../Core/Services/ScoreFormat.dart';
 import '../../Core/ThemeManager/CardStyleController.dart';
+import '../../Core/ThemeManager/GlassTheme.dart';
 import '../../Model/CardStyle.dart';
 import '../../Utils/Extensions/CardStyleMetrics.dart';
 import '../../Utils/Extensions/ContextExtensions.dart';
@@ -13,7 +14,7 @@ import '../Components/ThemedContainer.dart';
 import '../../Core/State/State.dart';
 import 'CardShelfState.dart';
 
-enum _ScrimKind { none, short, full }
+enum _ScrimKind { short, full }
 
 class PosterCard extends StatefulWidget {
   final String? imageUrl;
@@ -166,7 +167,7 @@ class _PosterCardState extends State<PosterCard> {
       s,
       round: true,
       overlays: [
-        _Scrim(kind: pill ? _ScrimKind.full : _ScrimKind.short),
+        _Scrim(height: s.imageHeight, kind: pill ? _ScrimKind.full : _ScrimKind.short),
         ..._cornerMarks(s, bottomTaken: true),
         ..._sourceMark(bottom: pill ? 32 : 10),
         if (_barOn)
@@ -275,6 +276,22 @@ class _PosterCardState extends State<PosterCard> {
     );
   }
 
+  Widget _inCardSurface(CardStyle s, {required Widget child}) {
+    // The outer clip already supplies the rounded corners. A plain feed
+    // card does not need a second rounded fill or its own Material.
+    if (widget.feedContext != null && Theme.of(context).extension<GlassTheme>() == null) {
+      return ColoredBox(color: _cardSurface(), child: child);
+    }
+    return ThemedContainer(
+      blur: false,
+      shadow: false,
+      color: _cardSurface(),
+      padding: EdgeInsets.zero,
+      borderRadius: BorderRadius.circular(s.radius),
+      child: child,
+    );
+  }
+
   Widget _inCard(CardStyle s) {
     final w = s.itemWidth;
     final imgH = s.imageHeight;
@@ -291,12 +308,8 @@ class _PosterCardState extends State<PosterCard> {
       width: w,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(s.radius),
-        child: ThemedContainer(
-          blur: false,
-          shadow: false, // The outer rounded clip hides this shadow.
-          color: _cardSurface(),
-          padding: EdgeInsets.zero,
-          borderRadius: BorderRadius.circular(s.radius),
+        child: _inCardSurface(
+          s,
           child: Stack(
             children: [
               Column(
@@ -307,7 +320,7 @@ class _PosterCardState extends State<PosterCard> {
                     s,
                     round: false,
                     overlays: [
-                      if (pill) const _Scrim(kind: _ScrimKind.short),
+                      if (pill) _Scrim(height: imgH, kind: _ScrimKind.short),
                       ..._sourceMark(bottom: pill ? 32 : 6),
                       ..._grouped([
                         if (hasScore && !scoreFloats)
@@ -530,7 +543,9 @@ class _PosterCardState extends State<PosterCard> {
       feedContext: widget.feedContext,
       imageUrl: widget.imageUrl ?? '',
       fit: BoxFit.cover,
-      cacheWidth: artworkWidth(s.itemWidth, MediaQuery.devicePixelRatioOf(context)),
+      cacheWidth: widget.feedContext == null
+          ? artworkWidth(s.itemWidth, MediaQuery.devicePixelRatioOf(context))
+          : feedPosterWidth(s.itemWidth, MediaQuery.devicePixelRatioOf(context)),
       placeholder: (_, _) => ColoredBox(color: scheme.surfaceContainerHighest),
       errorWidget: (_, _, _) => ColoredBox(
         color: scheme.surfaceContainerHighest,
@@ -560,22 +575,26 @@ class _PosterCardState extends State<PosterCard> {
 class _Scrim extends StatelessWidget {
   final _ScrimKind kind;
 
-  const _Scrim({required this.kind});
+  final double height;
+
+  const _Scrim({required this.kind, required this.height});
 
   @override
   Widget build(BuildContext context) {
     final (stop, color) = switch (kind) {
       _ScrimKind.full => (0.42, const Color(0xE6060A12)),
       _ScrimKind.short => (0.64, const Color(0xB3060A12)),
-      _ScrimKind.none => (1.0, const Color(0x00000000)),
     };
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          stops: [stop, 1.0],
-          colors: [Colors.transparent, color],
+    // Paint only the visible end of the gradient over the poster.
+    return Positioned.fill(
+      top: height * stop,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Colors.transparent, color],
+          ),
         ),
       ),
     );

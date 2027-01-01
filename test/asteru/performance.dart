@@ -248,6 +248,11 @@ void performanceTests() {
 
   test('cover resolution tracks layout and stays bounded on high density phones', () {
     expect(artworkWidth(108, 3.5), artworkWidth(112, 3.5));
+    expect(feedPosterWidth(112, 3.5), 288);
+    expect(feedPosterWidth(112, 2), artworkWidth(112, 2));
+    expect(feedPosterWidth(128, 3.5), 320);
+    expect(feedPosterWidth(180, 3.5), artworkWidth(180, 3.5));
+    expect(artworkWidth(112, 3.5), 336);
     expect(artworkWidth(82, 3.5), 256);
     expect(artworkWidth(81, 3.5), 256);
     expect(artworkWidth(411, 3.5, limit: 1080), 1080);

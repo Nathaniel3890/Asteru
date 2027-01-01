@@ -86,9 +86,6 @@ class _DetailScreenState extends BaseScreen<_TitlePage>
   late final _history = DetailTabHistory(state.tab.value);
 
   @override
-  Widget build(BuildContext context) => TitleUnderlay(child: super.build(context));
-
-  @override
   bool get safeArea => false;
 
   @override

@@ -6,6 +6,7 @@ import '../../Utils/Extensions/Responsive.dart';
 import '../../Utils/Nav/DpadLayers.dart';
 import '../../Utils/Nav/DpadNav.dart';
 import '../Components/SectionCard.dart';
+import '../Components/TabSwipe.dart' show FeedViewport;
 import '../Components/ThemedContainer.dart';
 
 class ShelfFrame extends StatelessWidget {
@@ -31,12 +32,19 @@ class ShelfFrame extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Watch(() => _build(context));
 
+  // The main feed's SliverList already places each row in a repaint
+  // boundary. Standalone shelves still need their own boundary.
+  Widget _isolate(BuildContext context, {required Widget child}) =>
+      FeedViewport.of(context) == null ? RepaintBoundary(child: child) : child;
+
   Widget _build(BuildContext context) {
     if (!PrefName.shelfFrame.rx.value) return _bare(context);
     final scheme = Theme.of(context).colorScheme;
-    return RepaintBoundary(
+    return _isolate(context,
       child: ThemedContainer(
         blur: false,
+        // Keep the outline without blurring a row-sized shadow on each fling.
+        shadow: FeedViewport.of(context) == null,
         margin: EdgeInsets.symmetric(
           horizontal: Dimens.gap,
           vertical: Dimens.gapSm / 2,
@@ -72,7 +80,7 @@ class ShelfFrame extends StatelessWidget {
   }
 
   Widget _bare(BuildContext context) {
-    return RepaintBoundary(
+    return _isolate(context,
       child: Padding(
         padding: EdgeInsets.symmetric(vertical: Dimens.gapSm / 2),
         child: Column(
