@@ -4,7 +4,7 @@
   <p><strong>Keep up with the anime you watch and the manga you read.</strong><br>
   An Android app for AniList and MyAnimeList, built on Dartotsu.</p>
   <p>
-    <a href="https://github.com/Nathaniel3890/Asteru/releases/download/v0.6.0/Asteru-0.6.0-arm64.apk"><img alt="Download Asteru 0.6.0 for Android ARM64" src="https://img.shields.io/badge/Download_APK-0.6.0-70E1CF?style=for-the-badge&amp;logo=android&amp;logoColor=70E1CF&amp;labelColor=161B26"></a>
+    <a href="https://github.com/Nathaniel3890/Asteru/releases/download/v0.6.1/Asteru-0.6.1-arm64.apk"><img alt="Download Asteru 0.6.1 for Android ARM64" src="https://img.shields.io/badge/Download_APK-0.6.1-70E1CF?style=for-the-badge&amp;logo=android&amp;logoColor=70E1CF&amp;labelColor=161B26"></a>
   </p>
   <p>
     <a href="https://github.com/Nathaniel3890/Asteru/releases/latest">Release notes &amp; checksum</a> ·
@@ -43,7 +43,7 @@
 
 ## Install
 
-1. Download the [Android ARM64 APK](https://github.com/Nathaniel3890/Asteru/releases/download/v0.6.0/Asteru-0.6.0-arm64.apk) from GitHub Releases.
+1. Download the [Android ARM64 APK](https://github.com/Nathaniel3890/Asteru/releases/download/v0.6.1/Asteru-0.6.1-arm64.apk) from GitHub Releases.
 2. Open the file and choose **Install**. If you have Asteru 0.3.0 or newer, choose **Update** to keep the same installation, accounts and settings.
 3. Sign in to your preferred tracker. For future updates, open **Settings → About → Check now**.
 
@@ -66,6 +66,8 @@ The stable app installs alongside the preview. In the preview, use **Settings �
 3. Return to the monitor and choose **Copy report**. To compare runs, use the same sequence and refresh rate.
 
 **Over budget** counts frames where either the UI or rendering stage took longer than the display interval. The target is under 2%. At 120 Hz, each stage has about 8.33 ms. The p95 times show how long each stage took for 95% of the measured frames. Memory use is sampled, and load times appear for operations completed during the test.
+
+The report groups frames by activity, including tab changes, swipes, card rows, feed scrolling and page transitions. Each group shows slow frames out of the total, followed by separate UI and raster counts. A frame that exceeds both limits counts once in the total.
 
 Recording is optional. Results stay in memory until cleared, replaced or the app closes. No titles, queries or account details appear in the report.
 
