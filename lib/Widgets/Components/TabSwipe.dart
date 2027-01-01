@@ -79,7 +79,13 @@ class _FeedPhysics extends ClampingScrollPhysics {
 
 /// Lets a feed defer nonessential work without subscribing to every frame.
 class FeedViewport extends InheritedWidget {
-  const FeedViewport({super.key, required this.isMoving, required super.child});
+  const FeedViewport({super.key, required this.isMoving, this.animateScroll = true,
+      required super.child});
+
+  final bool animateScroll;
+
+  static bool motionOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<FeedViewport>()?.animateScroll ?? false;
 
   final bool Function() isMoving;
 
@@ -87,7 +93,7 @@ class FeedViewport extends InheritedWidget {
       context.getInheritedWidgetOfExactType<FeedViewport>();
 
   @override
-  bool updateShouldNotify(FeedViewport oldWidget) => false;
+  bool updateShouldNotify(FeedViewport oldWidget) => oldWidget.animateScroll != animateScroll;
 }
 
 /// Swipes track the finger. Button selections and Android Back jump directly
@@ -283,6 +289,7 @@ class _FeedPagerState extends State<FeedPager> with SingleTickerProviderStateMix
         position: _animate ? _slide : _still,
         child: FeedViewport(
           isMoving: () => _moving,
+          animateScroll: _animate,
           child: RepaintBoundary(child: pager),
         ),
       ),

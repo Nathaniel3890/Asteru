@@ -18,6 +18,7 @@ import '../../../Utils/Extensions/Responsive.dart';
 import '../../../Utils/Functions/NavigateToScreen.dart';
 import '../../../Widgets/Components/EmptyState.dart';
 import '../../../Widgets/Components/ScrollConfig.dart';
+import '../../../Widgets/Components/FeedMotion.dart';
 import '../../../Widgets/Shelf/PosterCard.dart';
 import '../../Feed/FeedNavigation.dart';
 import '../../Player/Engine/PlayRequest.dart';
@@ -81,6 +82,7 @@ class OfflineFeed extends StatelessWidget {
     return ScrollConfig(
       context,
       child: CustomScrollView(
+        physics: FeedGlidePhysics.of(context),
         slivers: [
           if (header != null) SliverToBoxAdapter(child: header),
           SliverToBoxAdapter(
@@ -120,7 +122,7 @@ class OfflineFeed extends StatelessWidget {
           else
             SliverPadding(
               padding: EdgeInsets.symmetric(horizontal: Dimens.pagePad),
-              sliver: SliverGrid(
+              sliver: FeedSliverGrid(
                 gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
                   maxCrossAxisExtent: 150,
                   childAspectRatio: 0.55,
@@ -185,7 +187,7 @@ class OfflineFeed extends StatelessWidget {
             ),
             SliverPadding(
               padding: EdgeInsets.symmetric(horizontal: Dimens.pagePad),
-              sliver: SliverGrid(
+              sliver: FeedSliverGrid(
                 gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
                   maxCrossAxisExtent: 150,
                   childAspectRatio: 0.55,

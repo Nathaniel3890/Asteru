@@ -124,6 +124,10 @@ jobs:
             lib/Screen/Social/ProfileScreen.dart \
             lib/Widgets/Components/BlurredImage.dart \
             lib/Widgets/Shelf/ShelfFrame.dart \
+            lib/Screen/Downloads/Components/OfflineFeed.dart \
+            lib/Utils/Animation/ExitFrame.dart \
+            lib/Widgets/Components/FeedMotion.dart \
+            test/asteru/feed_motion.dart \
             lib/Screen/Navbar.dart \
             lib/Api/Services/Anilist/Seasonal.dart \
             lib/Api/Services/Anilist/Mutations.dart \

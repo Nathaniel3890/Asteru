@@ -1,4 +1,5 @@
 import '../Animation/TitleMotion.dart';
+import '../Animation/ExitFrame.dart';
 import '../../Core/Performance/PerformanceMonitor.dart';
 import 'package:flutter/widgets.dart';
 
@@ -12,12 +13,18 @@ abstract interface class ProfileDestination {}
 Axis _axis(Widget page, bool hero) =>
     hero || page is TitleDestination ? Axis.vertical : Axis.horizontal;
 
-FrameActivity pageActivity(Widget page, {required bool closing}) {
+FrameActivity pageActivity(Widget page, {required bool closing, StoryExit? exit}) {
   if (page is TitleDestination) {
     return closing ? FrameActivity.titleBack : FrameActivity.titleOpen;
   }
   if (page is StoriesDestination) {
-    return closing ? FrameActivity.storyBack : FrameActivity.storyOpen;
+    if (!closing) return FrameActivity.storyOpen;
+    return switch (exit) {
+      StoryExit.pull => FrameActivity.storySwipeBack,
+      StoryExit.button => FrameActivity.storyButtonBack,
+      StoryExit.finished => FrameActivity.storyFinished,
+      null => FrameActivity.storyBack,
+    };
   }
   if (page is ProfileDestination) {
     return closing ? FrameActivity.profileBack : FrameActivity.profileOpen;
@@ -39,12 +46,14 @@ PageRouteBuilder<T> _route<T>(
   reverseTransitionDuration: instant || animationsOff
       ? Duration.zero
       : animDuration(145),
-  pageBuilder: (_, _, _) {
+  pageBuilder: (_, animation, _) {
     if (page is NativeViewPage) return page;
     final child = DpadEnter(child: page);
-    if (page is TitleDestination || page is StoriesDestination || page is ProfileDestination) {
-      return PageUnderlay(child: child);
+    if (page is TitleDestination || page is StoriesDestination) {
+      final surface = PageUnderlay(child: child);
+      return instant || animationsOff ? surface : ExitFrame(animation: animation, child: surface);
     }
+    if (page is ProfileDestination) return PageUnderlay(child: child);
     return child;
   },
   transitionsBuilder: (context, animation, _, child) {
@@ -53,6 +62,7 @@ PageRouteBuilder<T> _route<T>(
       PerformanceMonitor.instance.mark(pageActivity(
         page,
         closing: animation.status == AnimationStatus.reverse,
+        exit: page is StoriesDestination ? PageUnderlay.storyExit(animation) : null,
       ));
     }
     return PageUnderlay.transition(animation, child, axis: _axis(page, hero));

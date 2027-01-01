@@ -6,6 +6,8 @@ import 'AppMotion.dart';
 /// the detail screen or putting a media identifier in the route settings.
 abstract interface class TitleDestination {}
 
+enum StoryExit { pull, button, finished }
+
 /// During an opaque slide only a small strip of the previous screen shows.
 /// Keep layout and Hero geometry intact and skip painting the covered area.
 class PageUnderlay extends StatefulWidget {
@@ -14,13 +16,16 @@ class PageUnderlay extends StatefulWidget {
 
   static const travel = .022;
   static const sideTravel = .045;
-  static final _pulled = Expando<bool>();
+  // The route animation owns the marker. Expando keeps no history of pages.
+  static final _exits = Expando<StoryExit>();
+
+  static StoryExit? storyExit(Animation<double> animation) => _exits[animation];
 
   // A story dismissed with a downward pull shrinks and becomes translucent.
   // That exit needs the entire screen behind it, unlike the Back button.
-  static void revealForPull(BuildContext context) {
-    final route = ModalRoute.of(context);
-    if (route != null) _pulled[route] = true;
+  static void markStoryExit(BuildContext context, StoryExit exit) {
+    final animation = ModalRoute.of(context)?.animation;
+    if (animation != null) _exits[animation] = exit;
   }
 
   static Widget transition(Animation<double> animation, Widget child, {
@@ -74,7 +79,7 @@ class _PageUnderlayState extends State<PageUnderlay> {
     final value = _animation!.value;
     // Never mask Hero measurement or either endpoint. Notify the clipper
     // only on the two edge changes, not on every frame of the animation.
-    _edge.value = value > 0 && value < 1 && PageUnderlay._pulled[_route!] != true
+    _edge.value = value > 0 && value < 1 && PageUnderlay.storyExit(_animation!) != StoryExit.pull
         ? _axis : null;
   }
 

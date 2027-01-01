@@ -4,6 +4,7 @@ import '../../Core/Services/MediaService.dart';
 import '../../Core/Services/Model/Media.dart';
 import '../../Core/Services/Model/Season.dart';
 import '../../Core/State/State.dart';
+import '../../Widgets/Components/FeedMotion.dart';
 import '../Detail/Watch/Data/Media/ResumeStore.dart';
 import '../Feed/FeedNavigation.dart';
 import '../Feed/ScreenWidgetListState.dart';
@@ -207,6 +208,6 @@ class _HomeSectionsState extends State<HomeSections> {
             label: Text(search ? 'Search titles' : 'Customize Home')),
         ])));
     }
-    return SliverList(delegate: SliverChildListDelegate(parts));
+    return FeedSliverList(delegate: SliverChildListDelegate(parts));
   }
 }

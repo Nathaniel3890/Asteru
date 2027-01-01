@@ -1,4 +1,5 @@
 import '../../../Utils/Animation/WidgetAnimations.dart';
+import '../../../Utils/Animation/TitleMotion.dart';
 import 'dart:async';
 import 'StorySeen.dart';
 
@@ -36,11 +37,15 @@ class StoryViewerState extends ScreenState {
     pages.dispose();
   }
 
-  void close() => Navigator.of(context).maybePop();
+  void close(StoryExit reason) {
+    if (!mounted || ModalRoute.isCurrentOf(context) != true) return;
+    PageUnderlay.markStoryExit(context, reason);
+    unawaited(Navigator.of(context).maybePop());
+  }
 
   void goTo(int index) {
     if (index < 0 || index >= groupCount) {
-      if (index >= groupCount) close();
+      if (index >= groupCount) close(StoryExit.finished);
       return;
     }
     PerformanceMonitor.instance.mark(FrameActivity.storyGroup);

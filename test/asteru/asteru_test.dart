@@ -1,5 +1,6 @@
 import "title_and_stories.dart";
 import 'performance.dart';
+import 'feed_motion.dart';
 import 'main_tabs.dart';
 import 'resume_053.dart';
 import 'home_and_back.dart';
@@ -70,6 +71,7 @@ class _AmbiguousTrack extends ThemeTrack {
 
 void main() {
   group('Performance', performanceTests);
+  group('Feed motion', feedMotionTests);
   group('Title and story motion', titleAndStoryTests);
   group('Home and title navigation', homeAndBackTests);
   group('Personal Home', home050Tests);

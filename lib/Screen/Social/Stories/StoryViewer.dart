@@ -67,7 +67,14 @@ class _StoryViewerState extends State<StoryViewer>
     child: _buildViewer(context),
   );
 
-  Widget _buildViewer(BuildContext context) => Watch(() => _viewer(context));
+  Widget _buildViewer(BuildContext context) => PopScope<Object?>(
+    onPopInvokedWithResult: (didPop, _) {
+      // A timer ending during a Back animation must not advance the story
+      // or close the screen underneath it.
+      if (didPop) state.hold.value = true;
+    },
+    child: Watch(() => _viewer(context)),
+  );
 
   Widget _viewer(BuildContext context) {
     final current = state.current.value;
@@ -77,14 +84,14 @@ class _StoryViewerState extends State<StoryViewer>
       backgroundColor: Colors.black.withValues(alpha: 1 - progress * 0.85),
       body: StoryDismissRegion(
         onPull: (distance) {
+          PerformanceMonitor.instance.mark(FrameActivity.storyPull);
           state.hold.value = true;
           state.dragging.value = true;
           state.drag.value = distance;
         },
         onEnd: (dismiss) {
           if (dismiss) {
-            PageUnderlay.revealForPull(context);
-            state.close();
+            state.close(StoryExit.pull);
             return;
           }
           state.drag.value = 0;
@@ -134,7 +141,7 @@ class _StoryViewerState extends State<StoryViewer>
                     hold: state.hold,
                     onFinished: () => state.goTo(i + 1),
                     onBack: () => state.goTo(i - 1),
-                    onClose: state.close,
+                    onClose: () => state.close(StoryExit.button),
                   ),
                 ),
               ),

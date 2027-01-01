@@ -15,6 +15,7 @@ import '../../Utils/Extensions/Responsive.dart';
 import '../../Utils/Functions/RefreshController.dart' show routeObserver;
 import '../../Widgets/Components/AppControls.dart';
 import '../../Widgets/Components/ScrollConfig.dart';
+import '../../Widgets/Components/FeedMotion.dart';
 import '../../Widgets/Components/SectionCard.dart';
 import '../../Widgets/Shelf/MediaSection.dart';
 import '../Widgets/ScreenWidgetView.dart';
@@ -179,7 +180,7 @@ class _ScreenWidgetListState extends State<ScreenWidgetList>
           child: CustomScrollConfig(
             context,
             controller: state.scroll,
-            physics: const AlwaysScrollableScrollPhysics(),
+            physics: FeedGlidePhysics.of(context),
             // Give slow drags more time to prepare the next row. A fast
             // fling defers uncached posters through the feed context.
             cacheExtent: (MediaQuery.sizeOf(context).height * .6).clamp(280.0, 560.0),
@@ -306,7 +307,7 @@ class _ScreenWidgetListState extends State<ScreenWidgetList>
       ),
       SliverPadding(
         padding: EdgeInsets.symmetric(horizontal: Dimens.pagePad),
-        sliver: SliverList.separated(
+        sliver: FeedSliverList.separated(
           itemCount: media.length,
           separatorBuilder: (_, _) => SizedBox(height: Dimens.gapSm),
           itemBuilder: (context, i) {
@@ -369,7 +370,7 @@ class _ScreenWidgetListState extends State<ScreenWidgetList>
   Widget _sectionList(List<ScreenWidget> sections, {required Key key}) {
     String keyOf(int i) =>
         sections[i].isMedia ? 'section-${sections[i].title}' : 'extra-$i';
-    return SliverList(
+    return FeedSliverList(
       key: key,
       delegate: SliverChildBuilderDelegate((context, i) {
         final item = sections[i];

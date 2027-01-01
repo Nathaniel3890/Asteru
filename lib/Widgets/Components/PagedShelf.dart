@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import 'FeedMotion.dart';
+import 'TabSwipe.dart' show FeedViewport;
+
 typedef ShelfPage<T> = ({List<T> entries, bool more});
 
 /// A keyed, lazy list. A new filter creates a new State, so old requests
@@ -86,31 +89,48 @@ class _PagedShelfState<T> extends State<PagedShelf<T>> {
     return LayoutBuilder(builder: (context, box) {
       final columns = widget.columns ? (box.maxWidth / 415).floor().clamp(1, 3).toInt() : 1;
       final rows = (items.length / columns).ceil();
+      final padding = EdgeInsets.fromLTRB(14, 4, 14, widget.bottom);
+      Widget row(BuildContext context, int i) {
+        if (i == 0) return widget.header ?? const SizedBox.shrink();
+        if (i > rows) {
+          return Padding(
+            padding: const EdgeInsets.symmetric(vertical: 22),
+            child: Center(child: _footer(items.isEmpty)),
+          );
+        }
+        final start = (i - 1) * columns;
+        return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          for (var j = 0; j < columns; j++)
+            Expanded(child: start + j >= items.length
+                ? const SizedBox.shrink()
+                : KeyedSubtree(key: ValueKey(widget.id(items[start + j])),
+                    child: widget.card(items[start + j]))),
+        ]);
+      }
+      final feed = FeedViewport.of(context) != null;
       return RefreshIndicator(
         onRefresh: () => _load(refresh: true),
-        child: ListView.builder(
-          primary: false,
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: EdgeInsets.fromLTRB(14, 4, 14, widget.bottom),
-          itemCount: rows + 2,
-          itemBuilder: (context, i) {
-            if (i == 0) return widget.header ?? const SizedBox.shrink();
-            if (i > rows) {
-              return Padding(
-                padding: const EdgeInsets.symmetric(vertical: 22),
-                child: Center(child: _footer(items.isEmpty)),
-              );
-            }
-            final start = (i - 1) * columns;
-            return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              for (var j = 0; j < columns; j++)
-                Expanded(child: start + j >= items.length
-                    ? const SizedBox.shrink()
-                    : KeyedSubtree(key: ValueKey(widget.id(items[start + j])),
-                        child: widget.card(items[start + j]))),
-            ]);
-          },
-        ),
+        child: feed
+            ? CustomScrollView(
+                primary: false,
+                physics: FeedGlidePhysics.of(context),
+                semanticChildCount: rows + 2,
+                slivers: [
+                  SliverPadding(
+                    padding: padding,
+                    sliver: FeedSliverList(
+                      delegate: SliverChildBuilderDelegate(row, childCount: rows + 2),
+                    ),
+                  ),
+                ],
+              )
+            : ListView.builder(
+                primary: false,
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: padding,
+                itemCount: rows + 2,
+                itemBuilder: row,
+              ),
       );
     });
   }

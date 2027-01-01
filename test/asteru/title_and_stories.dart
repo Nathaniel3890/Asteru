@@ -25,6 +25,9 @@ void titleAndStoryTests() {
     const profile = _ProfileStub();
     expect(pageActivity(stories, closing: false), FrameActivity.storyOpen);
     expect(pageActivity(stories, closing: true), FrameActivity.storyBack);
+    expect(pageActivity(stories, closing: true, exit: StoryExit.pull), FrameActivity.storySwipeBack);
+    expect(pageActivity(stories, closing: true, exit: StoryExit.button), FrameActivity.storyButtonBack);
+    expect(pageActivity(stories, closing: true, exit: StoryExit.finished), FrameActivity.storyFinished);
     expect(pageActivity(profile, closing: false), FrameActivity.profileOpen);
     expect(pageActivity(profile, closing: true), FrameActivity.profileBack);
     expect(pageActivity(const SizedBox(), closing: false), FrameActivity.navigation);
@@ -39,7 +42,7 @@ void titleAndStoryTests() {
       }
     }
     final rows = {for (final row in frames.rows) row.$1: row.$2};
-    for (final label in ['Opening Stories', 'Closing Stories', 'Opening profile', 'Closing profile']) {
+    for (final label in ['Opening Stories', 'Closing Stories · Back', 'Opening profile', 'Closing profile']) {
       expect(rows['$label · slow/total'], '1/1 · UI 0 · raster 1');
     }
     expect(frames.slow, 4);
@@ -243,7 +246,7 @@ void titleAndStoryTests() {
         expect(find.text('Title sections'), findsOneWidget);
       }
       if (mode == 'pull') {
-        PageUnderlay.revealForPull(tester.element(find.text('Title sections')));
+        PageUnderlay.markStoryExit(tester.element(find.text('Title sections')), StoryExit.pull);
       }
       nav.currentState!.pop();
       if (mode == 'pull' || mode == 'side') {
