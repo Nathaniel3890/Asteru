@@ -61,6 +61,13 @@ void titleAndStoryTests() {
         final rect = clip.clipper!.getClip(const Size(411, 891));
         expect(rect.height, greaterThanOrEqualTo(891 * TitleUnderlay.travel));
         expect(rect.height, lessThan(24));
+        var invalidations = 0;
+        void onClipChange() => invalidations++;
+        clip.clipper!.addListener(onClipChange);
+        await tester.pump(const Duration(milliseconds: 12));
+        await tester.pump(const Duration(milliseconds: 12));
+        clip.clipper!.removeListener(onClipChange);
+        expect(invalidations, 0);
       }
       if (mode != 'interrupt') {
         await tester.pumpAndSettle();
@@ -90,6 +97,7 @@ void titleAndStoryTests() {
     final rows = {for (final row in frames.rows) row.$1: row.$2};
     expect(rows['Opening title · slow/total'], contains('≥50 ms 1 · peak 50.0 ms'));
     expect(rows['Closing title · slow/total'], contains('≥50 ms 1 · peak 59.0 ms'));
+    expect(rows['Closing title · slow/total'], contains('UI 58.0 ms, raster 59.0 ms'));
     expect(rows['Skipping stories · slow/total'], '1/1 · UI 0 · raster 1');
     expect(rows['Changing friends · slow/total'], '0/1 · UI 0 · raster 0');
   });

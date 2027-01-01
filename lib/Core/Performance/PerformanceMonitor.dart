@@ -8,6 +8,8 @@ import 'package:flutter/widgets.dart';
 /// Fixed labels only. A report never records titles, URLs, queries or accounts.
 enum LoadStep {
   tap('Tab tap to layout'),
+  firstTap('First tab layout'),
+  returnTap('Repeat tab layout'),
   swipe('Tab selection to layout'),
   saved('Saved feed'),
   feed('First feed response'),
@@ -54,11 +56,15 @@ class _FrameCounts {
 
   int longFrames = 0;
   int worstUs = 0;
+  int peakBuildUs = 0;
+  int peakRasterUs = 0;
 
   String get summary {
     final counts = '$slow/$total · UI $ui · raster $raster';
     if (longFrames == 0) return counts;
-    return '$counts · ≥50 ms $longFrames · peak ${(worstUs / 1000).toStringAsFixed(1)} ms';
+    String ms(int us) => '${(us / 1000).toStringAsFixed(1)} ms';
+    return '$counts · ≥50 ms $longFrames · peak ${ms(worstUs)}'
+        ' (UI ${ms(peakBuildUs)}, raster ${ms(peakRasterUs)})';
   }
 }
 
@@ -119,6 +125,8 @@ class FrameSamples {
       longFrames++;
       group.longFrames++;
       group.worstUs = math.max(group.worstUs, longest);
+      group.peakBuildUs = math.max(group.peakBuildUs, buildUs);
+      group.peakRasterUs = math.max(group.peakRasterUs, rasterUs);
     }
   }
 

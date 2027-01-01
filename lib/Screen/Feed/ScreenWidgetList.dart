@@ -180,9 +180,9 @@ class _ScreenWidgetListState extends State<ScreenWidgetList>
             context,
             controller: state.scroll,
             physics: const AlwaysScrollableScrollPhysics(),
-            // Prepare the next few shelves without building 1.5 extra
-            // screens of images during the first frame of a new tab.
-            cacheExtent: (MediaQuery.sizeOf(context).height * .70).clamp(320.0, 720.0),
+            // Keep a half screen ready without decoding full rows far
+            // beyond both edges of every retained tab.
+            cacheExtent: (MediaQuery.sizeOf(context).height * .5).clamp(240.0, 480.0),
             children: [
               if (widget.homeSliver != null)
                 widget.homeSliver!(state, list.toList(),

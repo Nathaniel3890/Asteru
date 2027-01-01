@@ -87,9 +87,25 @@ class _DetailScreenState extends BaseScreen<DetailScreen>
 
   @override
   Widget buildContent(BuildContext context) {
+    // Keep the section widgets stable when only their visibility changes.
+    // Each section still observes its own data, theme and layout settings.
+    final info = Watch(_infoSliver);
+    late final watch = WatchSection(
+      key: ValueKey('watch-${state.host.media.value.id}'),
+      service: state.view.service,
+      media: state.host.media,
+      mutations: state.mutations,
+    );
+    late final comments = CommentsSection(
+      key: ValueKey('comments-${state.host.media.value.id}'),
+      service: state.view.service,
+      media: state.host.media,
+      scroll: state.scroll,
+      focusId: state.commentId,
+    );
     final sections = TitleArrival(
       preview: Watch(() => _entryPreview(context)),
-      child: Watch(() => _sheet(context)),
+      child: Watch(() => _sheet(context, info, () => watch, () => comments)),
     );
     final content = RefreshIndicator(
       onRefresh: () => state.load(force: true),
@@ -157,9 +173,15 @@ class _DetailScreenState extends BaseScreen<DetailScreen>
       backgroundColor: Colors.transparent,
       body: FloatingNavLayout(
         nav: nav,
-        content: NotificationListener<ScrollUpdateNotification>(
+        content: NotificationListener<ScrollNotification>(
           onNotification: (event) {
-            PerformanceMonitor.instance.mark(FrameActivity.titleScroll);
+            if (event is ScrollUpdateNotification) {
+              PerformanceMonitor.instance.mark(FrameActivity.titleScroll);
+            }
+            if (event.depth == 0 && event.metrics.axis == Axis.vertical) {
+              if (event is ScrollStartNotification) state.cancelSnap();
+              if (event is ScrollEndNotification) state.scheduleSnap();
+            }
             return false;
           },
           child: content,
@@ -196,7 +218,12 @@ class _DetailScreenState extends BaseScreen<DetailScreen>
     ));
   }
 
-  Widget _sheet(BuildContext context) {
+  Widget _sheet(
+    BuildContext context,
+    Widget info,
+    Widget Function() watch,
+    Widget Function() comments,
+  ) {
     final scheme = context.colorScheme;
     final glass = find<ThemeController>().useGlassMode.value;
     final current = state.tab.value;
@@ -213,28 +240,9 @@ class _DetailScreenState extends BaseScreen<DetailScreen>
     final group = SliverMainAxisGroup(
       slivers: [
         SliverToBoxAdapter(child: SizedBox(height: Dimens.gapLg)),
-        if (visited.contains(0)) keep(0, _infoSliver()),
-        if (visited.contains(1))
-          keep(
-            1,
-            WatchSection(
-              key: ValueKey('watch-${state.host.media.value.id}'),
-              service: state.view.service,
-              media: state.host.media,
-              mutations: state.mutations,
-            ),
-          ),
-        if (visited.contains(2))
-          keep(
-            2,
-            CommentsSection(
-              key: ValueKey('comments-${state.host.media.value.id}'),
-              service: state.view.service,
-              media: state.host.media,
-              scroll: state.scroll,
-              focusId: state.commentId,
-            ),
-          ),
+        if (visited.contains(0)) keep(0, info),
+        if (visited.contains(1)) keep(1, watch()),
+        if (visited.contains(2)) keep(2, comments()),
         if (current == 3)
           SliverToBoxAdapter(child: _trailers(true)),
         SliverLayoutBuilder(
@@ -298,7 +306,9 @@ class _DetailScreenState extends BaseScreen<DetailScreen>
     final blocks = <(InfoBlock?, Widget)>[];
     for (var i = 0; i <= widgets.length; i++) {
       if (!preview && i == trailerAt && !layout.hidden.contains(InfoBlock.trailers)) {
-        blocks.add((InfoBlock.trailers, _trailers(false)));
+        // Stop the inline player when leaving Info without rebuilding
+        // the entire Info list on every tab change.
+        blocks.add((InfoBlock.trailers, Watch(() => _trailers(false))));
       }
       if (!preview && i == themesAt && state.isAnime && !layout.hidden.contains(InfoBlock.themes)) {
         blocks.add((InfoBlock.themes, _themes()));

@@ -112,6 +112,19 @@ class _CardShelfState extends State<CardShelf> {
 
   @override
   Widget build(BuildContext context) {
+    if (_loading && FeedViewport.of(context) != null) {
+      final style = _style;
+      return ShelfFrame(
+        child: FeedShelfPlaceholder(
+          width: style.itemWidth,
+          imageHeight: style.imageHeight,
+          rowHeight: style.itemHeightFor(context) + _pop * 2,
+          gap: _gap,
+          inset: _inset,
+          radius: style.radius,
+        ),
+      );
+    }
     final frame = ShelfFrame(
       title: _loading ? 'Loading' : widget.title,
       onTitleTap: widget.onTitleTap,
@@ -195,6 +208,8 @@ class _CardShelfState extends State<CardShelf> {
             context,
             scrollDirection: Axis.horizontal,
             controller: widget.scrollController,
+            // One extra cover on each side of each retained feed row.
+            cacheExtent: FeedViewport.of(context) == null ? null : _cardW + 2 * _gap,
             physics: const BouncingScrollPhysics(
               decelerationRate: ScrollDecelerationRate.normal,
               parent: AlwaysScrollableScrollPhysics(),
@@ -287,4 +302,74 @@ class _CardShelfState extends State<CardShelf> {
       direction: _direction,
     );
   }
+}
+
+/// A loading shelf needs neither a scrollable nor a controller per poster.
+/// Paint the silhouette once, using the user's actual row dimensions.
+class FeedShelfPlaceholder extends StatelessWidget {
+  const FeedShelfPlaceholder({
+    super.key,
+    required this.width,
+    required this.imageHeight,
+    required this.rowHeight,
+    required this.gap,
+    required this.inset,
+    required this.radius,
+  });
+
+  final double width, imageHeight, rowHeight, gap, inset, radius;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: double.infinity,
+    height: rowHeight + 44,
+    child: CustomPaint(
+      painter: _ShelfSilhouette(
+        width, imageHeight, gap, inset, radius,
+        Theme.of(context).colorScheme.onSurface.withValues(alpha: .1),
+        Directionality.of(context),
+      ),
+    ),
+  );
+}
+
+class _ShelfSilhouette extends CustomPainter {
+  const _ShelfSilhouette(this.width, this.imageHeight, this.gap,
+      this.inset, this.radius, this.color, this.direction);
+
+  final double width, imageHeight, gap, inset, radius;
+  final Color color;
+  final TextDirection direction;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty || width <= 0 || width + 2 * gap <= 0) return;
+    canvas.save();
+    canvas.clipRect(Offset.zero & size);
+    if (direction == TextDirection.rtl) {
+      canvas.translate(size.width, 0);
+      canvas.scale(-1, 1);
+    }
+    final brush = Paint()..color = color;
+    void bar(double x, double y, double w, double h, double r) {
+      canvas.drawRRect(RRect.fromRectAndRadius(
+        Rect.fromLTWH(x, y, w, h), Radius.circular(r),
+      ), brush);
+    }
+
+    bar(inset, 8, width * 1.2, 17, 8);
+    for (var x = inset; x < size.width; x += width + 2 * gap) {
+      bar(x, 44, width, imageHeight, radius);
+      if (size.height >= imageHeight + 68) {
+        bar(x, 54 + imageHeight, width * .78, 11, 5);
+      }
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_ShelfSilhouette old) =>
+      width != old.width || imageHeight != old.imageHeight ||
+      gap != old.gap || inset != old.inset || radius != old.radius ||
+      color != old.color || direction != old.direction;
 }

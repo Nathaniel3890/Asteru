@@ -15,6 +15,7 @@ class ThemedContainer extends StatelessWidget {
   final EdgeInsetsGeometry? margin;
   final AlignmentGeometry? alignment;
   final bool blur;
+  final bool shadow;
 
   const ThemedContainer({
     super.key,
@@ -27,6 +28,7 @@ class ThemedContainer extends StatelessWidget {
     this.margin,
     this.alignment,
     this.blur = false,
+    this.shadow = true,
   });
 
   @override
@@ -45,7 +47,7 @@ class ThemedContainer extends StatelessWidget {
         border: border,
         borderRadius: radius,
         blur: blur,
-        shadow: blur,
+        shadow: shadow && blur,
         child: glassChild ?? child,
       );
     }
@@ -58,7 +60,7 @@ class ThemedContainer extends StatelessWidget {
         color: color ?? scheme.surfaceContainerHigh,
         border: border,
         borderRadius: radius,
-        boxShadow: [
+        boxShadow: !shadow ? null : [
           BoxShadow(
             color: scheme.shadow.withValues(alpha: 0.08),
             blurRadius: 16,

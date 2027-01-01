@@ -40,12 +40,8 @@ PageRouteBuilder<T> _route<T>(
       PerformanceMonitor.instance.mark(FrameActivity.navigation);
     }
     if (hero) {
-      // Keep the shared poster flight, without fading two full screens.
-      return ScaleTransition(
-        scale: animation.drive(Tween<double>(begin: .975, end: 1)
-            .chain(CurveTween(curve: AppMotion.settle))),
-        child: RepaintBoundary(child: child),
-      );
+      // Keep the shared poster flight at the same cost as a title entrance.
+      return TitleUnderlay.transition(animation, child);
     }
     // Keep the entering surface opaque. The old page only shows at the edge.
     return SlideTransition(

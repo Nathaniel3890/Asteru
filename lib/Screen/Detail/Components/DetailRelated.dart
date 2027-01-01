@@ -133,6 +133,7 @@ class DetailRelated extends StatelessWidget {
                 ColoredBox(color: scheme.surfaceContainerHigh)
               else
                 feedBanner(
+                  portraitFallback: media.banner == null,
                   imageUrl: image,
                   placeholder: (_, _) =>
                       ColoredBox(color: scheme.surfaceContainerHigh),

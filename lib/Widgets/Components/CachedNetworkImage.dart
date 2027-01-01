@@ -22,12 +22,18 @@ int artworkWidth(double logicalWidth, double ratio, {int limit = _maxDecode}) {
 /// Feed banners fill their constraints, including in split-screen mode.
 Widget feedBanner({
   required String? imageUrl,
+  bool portraitFallback = false,
   required Widget Function(BuildContext, String) placeholder,
   Widget Function(BuildContext, String, dynamic)? errorWidget,
 }) => LayoutBuilder(builder: (context, box) => cachedNetworkImage(
   imageUrl: imageUrl,
   fit: BoxFit.cover,
-  cacheWidth: artworkWidth(box.maxWidth, MediaQuery.devicePixelRatioOf(context)),
+  direct: true,
+  cacheWidth: artworkWidth(
+    box.maxWidth,
+    MediaQuery.devicePixelRatioOf(context),
+    limit: portraitFallback ? 864 : 1080,
+  ),
   placeholder: placeholder,
   errorWidget: errorWidget,
 ));

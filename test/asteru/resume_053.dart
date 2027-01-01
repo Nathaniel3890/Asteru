@@ -165,16 +165,24 @@ void resume053Tests() {
       await tester.pump();
       final label = find.text('Tab 3');
       final viewport = find.descendant(of: find.byType(FeedPager),
-          matching: find.byType(ScaleTransition));
-      double scale() => tester.widget<ScaleTransition>(viewport).scale.value;
+          matching: find.byType(SlideTransition));
+      double shift() => tester.widget<SlideTransition>(viewport).position.value.dx;
+      expect(find.descendant(of: find.byType(FeedPager),
+          matching: find.byType(ScaleTransition)), findsNothing);
       expect(find.descendant(of: find.byType(FeedPager),
           matching: find.byType(Opacity)), findsNothing);
-      expect(scale(), closeTo(reduced ? 1 : 1.09, .001));
+      expect(shift(), closeTo(reduced ? 0 : .035, .001));
       await tester.pump(const Duration(milliseconds: 100));
-      if (!reduced) expect(scale(), lessThan(1.09));
+      if (!reduced) expect(shift(), inExclusiveRange(0, .035));
       await tester.pumpAndSettle();
-      expect(scale(), 1);
+      expect(shift(), 0);
       expect(label.hitTestable(), findsOneWidget);
+      await tester.pumpWidget(pager(1));
+      await tester.pump();
+      expect(shift(), closeTo(reduced ? 0 : -.035, .001));
+      await tester.pumpAndSettle();
+      expect(shift(), 0);
+      expect(find.text('Tab 1').hitTestable(), findsOneWidget);
     });
   }
 

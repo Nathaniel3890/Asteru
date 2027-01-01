@@ -307,7 +307,10 @@ class DetailHeaderDelegate extends SliverPersistentHeaderDelegate {
 
   Widget _slide(double p, double width, Widget child) => Opacity(
     opacity: 1 - p,
-    child: Transform.translate(offset: Offset(-width * p, 0), child: child),
+    child: Transform.translate(
+      offset: Offset(-width * p, 0),
+      child: RepaintBoundary(child: child),
+    ),
   );
 
   Widget _banner(BuildContext context, Media m, ColorScheme scheme) {

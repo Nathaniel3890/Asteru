@@ -37,41 +37,55 @@ class TitleUnderlay extends StatefulWidget {
 }
 
 class _TitleUnderlayState extends State<TitleUnderlay> {
+  final _covered = ValueNotifier<bool>(false);
   Animation<double>? _animation;
 
   void _track(PageRoute<dynamic> route) {
     final animation = route.animation;
     if (animation == null) return;
-    setState(() => _animation = animation);
+    _animation?.removeListener(_syncEdge);
+    _animation = animation..addListener(_syncEdge);
+    _syncEdge();
     route.completed.whenComplete(() {
-      if (mounted && identical(_animation, animation)) {
-        setState(() => _animation = null);
-      }
+      if (!mounted || !identical(_animation, animation)) return;
+      animation.removeListener(_syncEdge);
+      _animation = null;
+      _covered.value = false;
     });
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final animation = _animation;
-    return ClipRect(
-      clipBehavior: animation == null ? Clip.none : Clip.hardEdge,
-      clipper: animation == null ? null : _ExposedEdge(animation),
-      child: widget.child,
-    );
+  // The exposed strip is constant during the entire flight. Invalidate
+  // paint only when it changes, including an interrupted push or pop.
+  void _syncEdge() {
+    final value = _animation!.value;
+    _covered.value = value > 0 && value < 1;
   }
+
+  @override
+  void dispose() {
+    _animation?.removeListener(_syncEdge);
+    _covered.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ClipRect(
+    clipper: _ExposedEdge(_covered),
+    child: RepaintBoundary(child: widget.child),
+  );
 }
 
 class _ExposedEdge extends CustomClipper<Rect> {
-  _ExposedEdge(this.animation) : super(reclip: animation);
-  final Animation<double> animation;
+  _ExposedEdge(this.covered) : super(reclip: covered);
+  final ValueNotifier<bool> covered;
 
   @override
   Rect getClip(Size size) {
     // Measurement and the endpoints can have no overlying page at all.
-    if (animation.value <= 0 || animation.value >= 1) return Offset.zero & size;
+    if (!covered.value) return Offset.zero & size;
     return Rect.fromLTWH(0, 0, size.width, size.height * TitleUnderlay.travel + 1);
   }
 
   @override
-  bool shouldReclip(_ExposedEdge oldClipper) => oldClipper.animation != animation;
+  bool shouldReclip(_ExposedEdge oldClipper) => oldClipper.covered != covered;
 }

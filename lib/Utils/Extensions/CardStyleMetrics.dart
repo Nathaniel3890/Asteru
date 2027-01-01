@@ -20,6 +20,8 @@ extension CardStyleMetrics on CardStyle {
 
   /// Height a horizontal shelf must reserve for one card in this style.
   double itemHeightFor(BuildContext context) {
+    // Overlay titles have no text below the artwork.
+    if (mode == CardMode.onCard) return imageHeight + 6;
     final text = Theme.of(context).textTheme;
     final scaler = MediaQuery.textScalerOf(context);
     double line(TextStyle? style, int lines) {
@@ -28,7 +30,9 @@ extension CardStyleMetrics on CardStyle {
         textDirection: TextDirection.ltr,
         textScaler: scaler,
       )..layout();
-      return painter.height * lines;
+      final height = painter.height * lines;
+      painter.dispose();
+      return height;
     }
 
     final title = line(text.bodyLarge, lines);
@@ -37,13 +41,8 @@ extension CardStyleMetrics on CardStyle {
         : mayShowInfo
         ? line(text.labelMedium, 1) + 2
         : 0.0;
-    switch (mode) {
-      case CardMode.onCard:
-        return imageHeight + 6;
-      case CardMode.normal:
-        return imageHeight + 7 + title + caption + 6;
-      case CardMode.inCard:
-        return imageHeight + 4 + 13 + title + caption + 9 + 6;
-    }
+    return mode == CardMode.inCard
+        ? imageHeight + 4 + 13 + title + caption + 9 + 6
+        : imageHeight + 7 + title + caption + 6;
   }
 }

@@ -290,6 +290,7 @@ class _PosterCardState extends State<PosterCard> {
         borderRadius: BorderRadius.circular(s.radius),
         child: ThemedContainer(
           blur: false,
+          shadow: false, // The outer rounded clip hides this shadow.
           color: _cardSurface(),
           padding: EdgeInsets.zero,
           borderRadius: BorderRadius.circular(s.radius),

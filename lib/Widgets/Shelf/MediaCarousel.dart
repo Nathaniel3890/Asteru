@@ -4,7 +4,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:skeletonizer/skeletonizer.dart';
+import '../Components/TabSwipe.dart' show FeedViewport;
 
 import '../../Core/Services/Model/Media.dart';
 import '../../Core/ThemeManager/ThemeController.dart';
@@ -38,6 +38,9 @@ class _MediaCarouselState extends State<MediaCarousel> {
   void _advance() {
     if (!mounted || _controller.positions.length != 1 || _items.length < 2 ||
         _controller.position.isScrollingNotifier.value ||
+        (FeedViewport.of(context)?.isMoving() ?? false) ||
+        (Scrollable.maybeOf(context, axis: Axis.vertical)
+            ?.position.isScrollingNotifier.value ?? false) ||
         DateTime.now().isBefore(_pausedUntil)) {
       return;
     }
@@ -311,6 +314,7 @@ class _Slide extends StatelessWidget {
         clipBehavior: Clip.none,
         children: [
           feedBanner(
+            portraitFallback: media.banner == null,
             imageUrl: media.banner ?? media.cover,
             placeholder: (_, _) =>
                 ColoredBox(color: scheme.surfaceContainerHigh),
@@ -478,96 +482,92 @@ class _SlideSkeleton extends StatelessWidget {
     final bone = scheme.onSurface.withValues(alpha: 0.12);
 
     Widget block(double? width, double height, {double radius = 6}) =>
-        Skeleton.leaf(
-          child: Container(
-            width: width,
-            height: height,
-            decoration: BoxDecoration(
-              color: bone,
-              borderRadius: BorderRadius.circular(radius),
-            ),
+        Container(
+          width: width,
+          height: height,
+          decoration: BoxDecoration(
+            color: bone,
+            borderRadius: BorderRadius.circular(radius),
           ),
         );
 
-    return Skeletonizer(
-      child: ColoredBox(
-        color: scheme.surfaceContainerHigh,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Colors.transparent,
-                    scheme.surface.withValues(alpha: 0.5),
-                    scheme.surface,
-                  ],
-                  stops: const [0.0, 0.55, 1.0],
-                ),
+    return ColoredBox(
+      color: scheme.surfaceContainerHigh,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Colors.transparent,
+                  scheme.surface.withValues(alpha: 0.5),
+                  scheme.surface,
+                ],
+                stops: const [0.0, 0.55, 1.0],
               ),
             ),
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                Dimens.cardPad,
-                Dimens.gapLg,
-                Dimens.cardPad,
-                Dimens.gapLg + 12,
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  block(coverH * 0.68, coverH, radius: Dimens.radius),
-                  SizedBox(width: Dimens.gap),
-                  Expanded(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        block(80, 12),
-                        const SizedBox(height: 10),
-                        block(double.infinity, 20),
-                        const SizedBox(height: 6),
-                        block(160, 20),
-                        const SizedBox(height: 12),
-                        Row(
-                          children: [
-                            block(54, 22, radius: 11),
-                            const SizedBox(width: 6),
-                            block(54, 22, radius: 11),
-                            const SizedBox(width: 6),
-                            block(54, 22, radius: 11),
-                          ],
-                        ),
-                      ],
+          ),
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              Dimens.cardPad,
+              Dimens.gapLg,
+              Dimens.cardPad,
+              Dimens.gapLg + 12,
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                block(coverH * 0.68, coverH, radius: Dimens.radius),
+                SizedBox(width: Dimens.gap),
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      block(80, 12),
+                      const SizedBox(height: 10),
+                      block(double.infinity, 20),
+                      const SizedBox(height: 6),
+                      block(160, 20),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          block(54, 22, radius: 11),
+                          const SizedBox(width: 6),
+                          block(54, 22, radius: 11),
+                          const SizedBox(width: 6),
+                          block(54, 22, radius: 11),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          PositionedDirectional(
+            end: Dimens.cardPad,
+            bottom: 12,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (var i = 0; i < 4; i++)
+                  Container(
+                    margin: const EdgeInsetsDirectional.only(start: 4),
+                    width: i == 0 ? 18 : 6,
+                    height: 6,
+                    decoration: BoxDecoration(
+                      color: bone,
+                      borderRadius: BorderRadius.circular(3),
                     ),
                   ),
-                ],
-              ),
+              ],
             ),
-            PositionedDirectional(
-              end: Dimens.cardPad,
-              bottom: 12,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (var i = 0; i < 4; i++)
-                    Container(
-                      margin: const EdgeInsetsDirectional.only(start: 4),
-                      width: i == 0 ? 18 : 6,
-                      height: 6,
-                      decoration: BoxDecoration(
-                        color: bone,
-                        borderRadius: BorderRadius.circular(3),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

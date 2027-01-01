@@ -7,10 +7,56 @@ import 'package:dartotsu/Screen/Settings/Categories/PerformanceSheet.dart';
 import 'package:dartotsu/Utils/Animation/AppMotion.dart';
 import 'package:dartotsu/Widgets/Components/CachedNetworkImage.dart';
 import 'package:dartotsu/Widgets/Components/UserAvatar.dart';
+import 'package:dartotsu/Widgets/Components/TabSwipe.dart';
+import 'package:dartotsu/Widgets/Shelf/CardShelf.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void performanceTests() {
+  testWidgets('loading rows stay still without mounting a second scrollable', (tester) async {
+    for (final direction in TextDirection.values) {
+      await tester.pumpWidget(MaterialApp(
+        home: Center(child: Directionality(
+          textDirection: direction,
+          child: const SizedBox(
+            width: 294,
+            child: FeedShelfPlaceholder(
+              width: 112, imageHeight: 160, rowHeight: 220,
+              gap: 10, inset: 24, radius: 14,
+            ),
+          ),
+        )),
+      ));
+      await tester.pumpAndSettle();
+      final shelf = find.byType(FeedShelfPlaceholder);
+      expect(tester.getSize(shelf), const Size(294, 264));
+      expect(find.descendant(of: shelf, matching: find.byType(Scrollable)), findsNothing);
+      expect(tester.binding.hasScheduledFrame, isFalse);
+      expect(tester.takeException(), isNull);
+    }
+  });
+
+  testWidgets('tap layout counts distinguish new and retained pages', (tester) async {
+    final monitor = PerformanceMonitor.instance;
+    addTearDown(monitor.clear);
+    Widget pager(int index) => MaterialApp(home: FeedPager(
+      index: index, count: 4, onChanged: (_) {},
+      builder: (_, i) => Text('Feed $i'),
+    ));
+    await tester.pumpWidget(pager(0));
+    await tester.pumpAndSettle();
+    monitor.start();
+    for (final index in [3, 0, 3]) {
+      await tester.pumpWidget(pager(index));
+      await tester.pumpAndSettle();
+    }
+    monitor.stop();
+    final report = {for (final row in monitor.sample!.rows) row.$1: row.$2};
+    expect(report['First tab layout · median'], contains('(n=1)'));
+    expect(report['Repeat tab layout · median'], contains('(n=2)'));
+    expect(report['Tab tap to layout · median'], contains('(n=3)'));
+  });
+
   test('120 Hz and 60 Hz have separate budgets and pipelined stages', () {
     final frames = FrameSamples()
       ..frame(7800, 7900, 120)

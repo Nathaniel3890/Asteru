@@ -83,7 +83,9 @@ class DetailState extends ScreenState {
     if (!visited.contains(index)) visited.add(index);
     tab.value = index;
     if (index == 3) return; // Keep the last reading or viewing tab on reopen.
-    MediaRecords.of(view.service, media).tab = index;
+    final record = MediaRecords.of(view.service, media);
+    if (record.tab == index) return;
+    record.tab = index;
     MediaRecords.save(view.service, media);
   }
 
@@ -137,11 +139,11 @@ class DetailState extends ScreenState {
   @override
   void onInit() {
     FocusManager.instance.addListener(_keepFocusVisible);
-    scroll.addListener(_scheduleSnap);
     final theme = find<ThemeController>();
-    theme.cover
-      ..set(this, host.media.value.cover)
-      ..track(this, context);
+    // onClose clears this owner when the reverse flight finishes. Listening
+    // to ModalRoute on the screen itself would rebuild the whole title on
+    // Back and could change the app-wide palette mid-transition.
+    theme.cover.set(this, host.media.value.cover);
     _coverSub = onChange(host.media, (m) => theme.cover.set(this, m.cover));
     _sessionSub = onChange(ResumeStore.sessionTick, (_) {
       if (ResumeStore.sessionKey == '${view.service.id}/${media.id}') {
@@ -315,15 +317,23 @@ class DetailState extends ScreenState {
     image: s.image,
   );
 
-  void _scheduleSnap() {
+  void cancelSnap() {
     _snapTimer?.cancel();
+    _snapTimer = null;
+  }
+
+  void scheduleSnap() {
+    cancelSnap();
+    if (!mounted || !scroll.hasClients) return;
+    final pixels = scroll.position.pixels;
+    if (pixels <= 0 || pixels >= detailHeaderCollapseRange()) return;
     _snapTimer = Timer(const Duration(milliseconds: 140), _snapHeader);
   }
 
   void _snapHeader() {
     if (!mounted || !scroll.hasClients) return;
     final position = scroll.position;
-    if (position.isScrollingNotifier.value) return _scheduleSnap();
+    if (position.isScrollingNotifier.value) return;
     final range = detailHeaderCollapseRange();
     final pixels = position.pixels;
     if (pixels <= 0 || pixels >= range) return;

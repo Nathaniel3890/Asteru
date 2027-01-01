@@ -104,7 +104,7 @@ class _UpNextState extends State<UpNext> {
               selected: id == selectedId,
               leading: ClipRRect(borderRadius: BorderRadius.circular(9),
                 child: cachedNetworkImage(imageUrl: nextArtwork(item),
-                  width: 74, height: 46, fit: BoxFit.cover, cacheWidth: 222)),
+                  direct: true, width: 74, height: 46, fit: BoxFit.cover, cacheWidth: 222)),
               title: Text(item.media.mainName, maxLines: 1, overflow: TextOverflow.ellipsis),
               subtitle: Text([
                 nextUnitText(item),
@@ -180,10 +180,11 @@ class _UpNextState extends State<UpNext> {
     final art = RepaintBoundary(child: ColoredBox(
       color: colors.surfaceContainerHigh,
       child: LayoutBuilder(builder: (context, box) => cachedNetworkImage(
-        imageUrl: source, width: double.infinity,
+        imageUrl: source, direct: true, width: double.infinity,
         height: double.infinity, fit: BoxFit.cover,
         cacheWidth: artworkWidth(box.maxWidth, MediaQuery.devicePixelRatioOf(context), limit: 1080),
         errorWidget: (_, _, _) => cachedNetworkImage(
+          direct: true,
           imageUrl: source != m.banner && m.banner?.isNotEmpty == true ? m.banner : m.cover,
           width: double.infinity, height: double.infinity, fit: BoxFit.cover, cacheWidth: artworkWidth(box.maxWidth,
             MediaQuery.devicePixelRatioOf(context), limit: 600)))),

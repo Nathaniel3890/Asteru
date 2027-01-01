@@ -547,6 +547,7 @@ class MediaBannerTile extends StatelessWidget {
                 clipBehavior: Clip.none,
                 children: [
                   feedBanner(
+                    portraitFallback: media.banner == null,
                     imageUrl: media.banner ?? media.cover,
                     placeholder: (_, _) => const SizedBox.shrink(),
                   ),

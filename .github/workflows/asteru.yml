@@ -113,6 +113,8 @@ jobs:
             lib/Screen/Social/Stories/StoryViewerState.dart \
             lib/Utils/Animation/TitleMotion.dart \
             test/asteru/title_and_stories.dart \
+            lib/Utils/Extensions/CardStyleMetrics.dart \
+            lib/Widgets/Components/ThemedContainer.dart \
             lib/Screen/Navbar.dart \
             lib/Api/Services/Anilist/Seasonal.dart \
             lib/Api/Services/Anilist/Mutations.dart \

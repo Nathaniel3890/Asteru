@@ -116,8 +116,9 @@ class FeedPager extends StatefulWidget {
 
 class _FeedPagerState extends State<FeedPager> with SingleTickerProviderStateMixin {
   late final _entrance = AnimationController(vsync: this, value: 1);
-  late final _scale = Tween<double>(begin: 1.09, end: 1)
-      .chain(CurveTween(curve: AppMotion.accentCurve)).animate(_entrance);
+  static const _still = AlwaysStoppedAnimation<Offset>(Offset.zero);
+  Animation<Offset> _slide = _still;
+  final _builtPages = <int>{};
   bool _dragging = false;
   final _rowActivity = Stopwatch();
   bool get _moving => _dragging || _entrance.isAnimating ||
@@ -144,22 +145,36 @@ class _FeedPagerState extends State<FeedPager> with SingleTickerProviderStateMix
     if (widget.index == _reported) return;
     final target = widget.index;
     _pending = target;
-    final finish = PerformanceMonitor.instance.measure(LoadStep.tap);
+    final monitor = PerformanceMonitor.instance;
+    final finish = monitor.measure(LoadStep.tap);
+    final finishVisit = monitor.measure(
+      _builtPages.contains(target) ? LoadStep.returnTap : LoadStep.firstTap,
+    );
     void selectPage() {
       if (!mounted || _pending != target || !pages.hasClients) return;
       if (_dragging) {
         _dragging = false;
         widget.onDragPage?.call(null);
       }
+      final forward = target > _reported;
       _origin = _reported = target;
       pages.jumpToPage(target);
       _pending = null;
       if (finish != null) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted && _reported == target && widget.index == target) finish();
+          if (mounted && _reported == target && widget.index == target) {
+            finish();
+            finishVisit?.call();
+          }
         });
       }
       if (_animate) {
+        // Translate the retained feed at its native raster size. Rescaling
+        // every poster and text layer is costly on high-density displays.
+        _slide = Tween<Offset>(
+          begin: Offset(forward ? .035 : -.035, 0),
+          end: Offset.zero,
+        ).chain(CurveTween(curve: AppMotion.settle)).animate(_entrance);
         _entrance.duration = Duration(milliseconds: (300 * widget.motionScale).round());
         _entrance.forward(from: 0);
       } else {
@@ -245,24 +260,27 @@ class _FeedPagerState extends State<FeedPager> with SingleTickerProviderStateMix
             });
           }
         },
-        itemBuilder: (context, i) => _RetainedPage(
-          child: TickerMode(
-            enabled: i == widget.index,
-            child: ExcludeFocus(
-              excluding: i != widget.index,
-              child: HeroMode(
-                enabled: i == widget.index,
-                child: widget.builder(context, i),
+        itemBuilder: (context, i) {
+          _builtPages.add(i);
+          return _RetainedPage(
+            child: TickerMode(
+              enabled: i == widget.index,
+              child: ExcludeFocus(
+                excluding: i != widget.index,
+                child: HeroMode(
+                  enabled: i == widget.index,
+                  child: widget.builder(context, i),
+                ),
               ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
     return ClipRect(
-      child: ScaleTransition(
-        alignment: Alignment.topCenter,
-        scale: _animate ? _scale : const AlwaysStoppedAnimation<double>(1),
+      child: SlideTransition(
+        textDirection: Directionality.of(context),
+        position: _animate ? _slide : _still,
         child: FeedViewport(
           isMoving: () => _moving,
           child: RepaintBoundary(child: pager),
