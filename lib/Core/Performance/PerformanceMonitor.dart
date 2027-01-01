@@ -18,12 +18,36 @@ enum LoadStep {
   final String label;
 }
 
+/// First matching activity owns the frame when animations overlap.
+enum FrameActivity {
+  navigation('Page transitions'),
+  swipe('Tab swipes'),
+  tap('Tab changes'),
+  row('Card rows'),
+  scroll('Feed scroll'),
+  other('Other');
+
+  const FrameActivity(this.label);
+  final String label;
+}
+
+class _FrameCounts {
+  int total = 0;
+  int slow = 0;
+  int ui = 0;
+  int raster = 0;
+
+  String get summary => '$slow/$total · UI $ui · raster $raster';
+}
+
 class FrameSamples {
   static const int capacity = 12000;
   final _build = <int>[];
   final _raster = <int>[];
   final _loads = <LoadStep, List<int>>{};
   final rates = <int>{};
+  final _labels = <int, FrameActivity>{};
+  final _counts = <FrameActivity, _FrameCounts>{};
   int slow = 0;
   int buildSlow = 0;
   int rasterSlow = 0;
@@ -35,7 +59,17 @@ class FrameSamples {
   int get count => _build.length;
   double get overBudget => count == 0 ? 0 : slow * 100 / count;
 
-  void frame(int buildUs, int rasterUs, double hz) {
+  // Timings arrive in batches. Match by engine frame number, never by the
+  // gesture active when an earlier frame's timing happens to be delivered.
+  void markFrame(int number, FrameActivity activity) {
+    if (number < 0 || _labels.length >= capacity || count >= capacity) return;
+    final previous = _labels[number];
+    if (previous == null || activity.index < previous.index) {
+      _labels[number] = activity;
+    }
+  }
+
+  void frame(int buildUs, int rasterUs, double hz, {int? frameNumber}) {
     if (count >= capacity || buildUs < 0 || rasterUs < 0) return;
     final rate = hz.isFinite && hz > 0 ? hz : 60.0;
     final budget = (1000000 / rate).ceil();
@@ -43,9 +77,21 @@ class FrameSamples {
     _raster.add(rasterUs);
     rates.add(rate.round());
     // The UI and raster threads are pipelined. Count each slow frame once.
-    if (buildUs > budget) buildSlow++;
-    if (rasterUs > budget) rasterSlow++;
-    if (buildUs > budget || rasterUs > budget) slow++;
+    final activity = _labels.remove(frameNumber) ?? FrameActivity.other;
+    final group = _counts.putIfAbsent(activity, _FrameCounts.new);
+    group.total++;
+    if (buildUs > budget) {
+      buildSlow++;
+      group.ui++;
+    }
+    if (rasterUs > budget) {
+      rasterSlow++;
+      group.raster++;
+    }
+    if (buildUs > budget || rasterUs > budget) {
+      slow++;
+      group.slow++;
+    }
     if (math.max(buildUs, rasterUs) >= 50000) longFrames++;
   }
 
@@ -81,6 +127,10 @@ class FrameSamples {
     ('Peak process memory', _mb(peakRss)),
     ('Peak image cache', _mb(peakImages)),
     ('Memory warnings', '$pressure'),
+    if (_counts.keys.any((a) => a != FrameActivity.other))
+      for (final activity in FrameActivity.values)
+        if (_counts[activity] case final group?)
+          ('${activity.label} · slow/total', group.summary),
     for (final item in _loads.entries)
       ('${item.key.label} · median', '${_percentile(item.value, 50)} (n=${item.value.length})'),
   ];
@@ -97,6 +147,7 @@ class PerformanceMonitor with WidgetsBindingObserver {
   Timer? _limit;
   Timer? _memoryTimer;
   FrameSamples? _sample;
+  FrameActivity? _queued;
 
   FrameSamples? get sample => _sample;
   int get elapsedSeconds => _elapsed.elapsed.inSeconds;
@@ -123,6 +174,7 @@ class PerformanceMonitor with WidgetsBindingObserver {
   void stop() {
     if (!running.value) return;
     _elapsed.stop();
+    _queued = null;
     _memoryTimer?.cancel();
     _limit?.cancel();
     WidgetsBinding.instance
@@ -163,8 +215,30 @@ class PerformanceMonitor with WidgetsBindingObserver {
     if (!running.value) return;
     final hz = PlatformDispatcher.instance.implicitView?.display.refreshRate ?? 60.0;
     for (final f in frames) {
-      _sample!.frame(f.buildDuration.inMicroseconds, f.rasterDuration.inMicroseconds, hz);
+      _sample!.frame(f.buildDuration.inMicroseconds, f.rasterDuration.inMicroseconds,
+          hz, frameNumber: f.frameNumber);
     }
+  }
+
+  /// Pointer events can precede vsync. Read the frame ID after painting.
+  /// This neither schedules frames nor rebuilds widgets while measuring.
+  void mark(FrameActivity activity) {
+    if (!running.value) return;
+    final previous = _queued;
+    if (previous != null) {
+      if (activity.index < previous.index) _queued = activity;
+      return;
+    }
+    _queued = activity;
+    final owner = _sample!;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!running.value || !identical(owner, _sample)) return;
+      final pending = _queued;
+      _queued = null;
+      if (pending != null) {
+        owner.markFrame(PlatformDispatcher.instance.frameData.frameNumber, pending);
+      }
+    });
   }
 
   /// In-flight operations cannot spill into a later recording.

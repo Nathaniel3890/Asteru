@@ -131,7 +131,10 @@ class _FeedPagerState extends State<FeedPager> with SingleTickerProviderStateMix
   void initState() {
     super.initState();
     _origin = _reported = widget.index;
+    _entrance.addListener(_markTabFrame);
   }
+
+  void _markTabFrame() => PerformanceMonitor.instance.mark(FrameActivity.tap);
 
   @override
   void didUpdateWidget(FeedPager oldWidget) {
@@ -139,17 +142,18 @@ class _FeedPagerState extends State<FeedPager> with SingleTickerProviderStateMix
     if (widget.index == oldWidget.index) return;
     _pending = null;
     if (widget.index == _reported) return;
-    _pending = widget.index;
+    final target = widget.index;
+    _pending = target;
     final finish = PerformanceMonitor.instance.measure(LoadStep.tap);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || _pending == null || !pages.hasClients) return;
+    void selectPage() {
+      if (!mounted || _pending != target || !pages.hasClients) return;
       if (_dragging) {
         _dragging = false;
         widget.onDragPage?.call(null);
       }
-      final target = widget.index;
       _origin = _reported = target;
-      pages.jumpToPage(_reported);
+      pages.jumpToPage(target);
+      _pending = null;
       if (finish != null) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted && _reported == target && widget.index == target) finish();
@@ -161,8 +165,15 @@ class _FeedPagerState extends State<FeedPager> with SingleTickerProviderStateMix
       } else {
         _entrance.value = 1;
       }
-      _pending = null;
-    });
+    }
+
+    // An attached viewport can show the destination in the same layout as
+    // its selected button. Only wait when the pager has not been sized yet.
+    if (pages.hasClients && pages.position.hasViewportDimension) {
+      selectPage();
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback((_) => selectPage());
+    }
   }
 
   @override
@@ -180,6 +191,10 @@ class _FeedPagerState extends State<FeedPager> with SingleTickerProviderStateMix
     // when bouncing at an edge. Never redirect their velocity or reset them.
     if (!pages.hasClients) return false;
     if (event.depth != 0) {
+      if (event is ScrollUpdateNotification) {
+        PerformanceMonitor.instance.mark(event.metrics.axis == Axis.horizontal
+            ? FrameActivity.row : FrameActivity.scroll);
+      }
       if (event.metrics.axis == Axis.horizontal) {
         // Do not hold a row's ScrollPosition after the list recycles it.
         if (event is ScrollStartNotification || event is ScrollUpdateNotification) {
@@ -199,6 +214,7 @@ class _FeedPagerState extends State<FeedPager> with SingleTickerProviderStateMix
       widget.onDragPage?.call(null);
     }
     if (_dragging && event is ScrollUpdateNotification) {
+      PerformanceMonitor.instance.mark(FrameActivity.swipe);
       widget.onDragPage?.call(pages.page);
     }
     if (event is ScrollUpdateNotification && event.dragDetails == null) {

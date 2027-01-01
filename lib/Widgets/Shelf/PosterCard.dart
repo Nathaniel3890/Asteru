@@ -425,7 +425,7 @@ class _PosterCardState extends State<PosterCard> {
       height: s.imageHeight,
       child: Stack(
         fit: StackFit.expand,
-        children: [_heroImage(s), ...overlays],
+        children: [_heroImage(s, round), ...overlays],
       ),
     );
     return round
@@ -433,17 +433,20 @@ class _PosterCardState extends State<PosterCard> {
         : base;
   }
 
-  Widget _heroImage(CardStyle s) {
+  Widget _heroImage(CardStyle s, bool clippedByPoster) {
     final image = _image(_scheme, s);
     if (widget.heroTag == null) return image;
+    // Normal and overlaid cards already clip the entire stack. Restore
+    // that clip only while the image flies outside its parent on return.
+    Widget rounded(Widget child) =>
+        ClipRRect(borderRadius: BorderRadius.circular(s.radius), child: child);
     return Hero(
       tag: widget.heroTag!,
-      flightShuttleBuilder: (_, _, _, _, toContext) =>
-          (toContext.widget as Hero).child,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(s.radius),
-        child: image,
-      ),
+      flightShuttleBuilder: (_, _, _, _, toContext) {
+        final child = (toContext.widget as Hero).child;
+        return clippedByPoster ? rounded(child) : child;
+      },
+      child: clippedByPoster ? image : rounded(image),
     );
   }
 
@@ -519,6 +522,7 @@ class _PosterCardState extends State<PosterCard> {
       );
     }
     return cachedNetworkImage(
+      direct: true,
       imageUrl: widget.imageUrl ?? '',
       fit: BoxFit.cover,
       cacheWidth: artworkWidth(s.itemWidth, MediaQuery.devicePixelRatioOf(context)),

@@ -161,6 +161,7 @@ void resume053Tests() {
       await tester.pumpWidget(pager(0));
       await tester.pumpAndSettle();
       await tester.pumpWidget(pager(3));
+      expect(find.text('Tab 3').hitTestable(), findsOneWidget);
       await tester.pump();
       final label = find.text('Tab 3');
       final viewport = find.descendant(of: find.byType(FeedPager),

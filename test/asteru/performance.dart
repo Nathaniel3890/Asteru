@@ -6,6 +6,7 @@ import 'package:dartotsu/Screen/Feed/IdleFeedWarmup.dart';
 import 'package:dartotsu/Screen/Settings/Categories/PerformanceSheet.dart';
 import 'package:dartotsu/Utils/Animation/AppMotion.dart';
 import 'package:dartotsu/Widgets/Components/CachedNetworkImage.dart';
+import 'package:dartotsu/Widgets/Components/UserAvatar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -25,6 +26,53 @@ void performanceTests() {
     expect(frames.rates, {60, 120});
     expect(Map.fromEntries(frames.rows.map((r) => MapEntry(r.$1, r.$2)))['UI build · p95'],
         '9.00 ms');
+  });
+
+  test('activity grouping handles delayed batches and overlapping motion', () {
+    final frames = FrameSamples()
+      ..markFrame(81, FrameActivity.scroll)
+      ..markFrame(82, FrameActivity.row)
+      ..markFrame(82, FrameActivity.swipe)
+      ..markFrame(82, FrameActivity.row)
+      ..markFrame(83, FrameActivity.tap)
+      ..markFrame(-1, FrameActivity.navigation)
+      ..frame(9000, 9000, 120, frameNumber: 82)
+      ..frame(7000, 9200, 120, frameNumber: 81)
+      ..frame(5000, 4000, 120, frameNumber: 83)
+      ..frame(9300, 5000, 120, frameNumber: -1);
+    final rows = {for (final row in frames.rows) row.$1: row.$2};
+    expect(rows['Tab swipes · slow/total'], '1/1 · UI 1 · raster 1');
+    expect(rows['Feed scroll · slow/total'], '1/1 · UI 0 · raster 1');
+    expect(rows['Tab changes · slow/total'], '0/1 · UI 0 · raster 0');
+    expect(rows['Other · slow/total'], '1/1 · UI 1 · raster 0');
+    expect(rows.containsKey('Card rows · slow/total'), isFalse);
+    expect(frames.slow, 3);
+    expect(frames.buildSlow, 2);
+    expect(frames.rasterSlow, 2);
+  });
+
+  test('grouping keeps a 120 Hz baseline comparable across releases', () {
+    final frames = FrameSamples();
+    for (var i = 0; i < 4718; i++) {
+      frames.markFrame(i, FrameActivity.row);
+      frames.frame(i < 80 ? 9500 : 3500, i >= 75 && i < 252 ? 9300 : 6000,
+          120, frameNumber: i);
+    }
+    expect(frames.buildSlow, 80);
+    expect(frames.rasterSlow, 177);
+    expect(frames.slow, 252);
+    expect(frames.overBudget.toStringAsFixed(1), '5.3');
+    expect(frames.rows, contains(('Card rows · slow/total', '252/4718 · UI 80 · raster 177')));
+  });
+
+  testWidgets('story avatars keep circular clipping without a save layer', (tester) async {
+    await tester.pumpWidget(const MaterialApp(
+      home: Center(child: UserAvatar(name: 'Viewer', url: null, size: 66)),
+    ));
+    final clip = find.descendant(of: find.byType(UserAvatar), matching: find.byType(ClipOval));
+    expect(tester.widget<ClipOval>(clip).clipBehavior, Clip.antiAlias);
+    expect(tester.getSize(clip), const Size.square(66));
+    expect(find.text('V'), findsOneWidget);
   });
 
   test('sample limits, memory peaks and unknown rate fallback', () {
@@ -65,7 +113,11 @@ void performanceTests() {
     final monitor = PerformanceMonitor.instance;
     addTearDown(monitor.clear);
     monitor.start();
-    monitor.sample!.frame(7500, 9200, 120);
+    for (final activity in FrameActivity.values) {
+      monitor.sample!
+        ..markFrame(activity.index, activity)
+        ..frame(7500, 9200, 120, frameNumber: activity.index);
+    }
     await tester.pumpWidget(const MaterialApp(home: Scaffold(body: SizedBox(
       width: 300, child: PerformanceSheet(),
     ))));
@@ -75,6 +127,8 @@ void performanceTests() {
     expect(monitor.running.value, isFalse);
     expect(find.text('Over budget'), findsOneWidget);
     expect(find.text('Copy report'), findsOneWidget);
+    expect(find.text('Feed scroll · slow/total'), findsOneWidget);
+    expect(monitor.summary, contains('Card rows · slow/total  1/1'));
     expect(tester.takeException(), isNull);
   });
 
@@ -123,6 +177,7 @@ void performanceTests() {
   });
 
   test('cover resolution tracks layout and stays bounded on high density phones', () {
+    expect(artworkWidth(108, 3.5), artworkWidth(112, 3.5));
     expect(artworkWidth(82, 3.5), 256);
     expect(artworkWidth(81, 3.5), 256);
     expect(artworkWidth(411, 3.5, limit: 1080), 1080);

@@ -23,11 +23,13 @@ int artworkWidth(double logicalWidth, double ratio, {int limit = _maxDecode}) {
 Widget feedBanner({
   required String? imageUrl,
   required Widget Function(BuildContext, String) placeholder,
+  Widget Function(BuildContext, String, dynamic)? errorWidget,
 }) => LayoutBuilder(builder: (context, box) => cachedNetworkImage(
   imageUrl: imageUrl,
   fit: BoxFit.cover,
   cacheWidth: artworkWidth(box.maxWidth, MediaQuery.devicePixelRatioOf(context)),
   placeholder: placeholder,
+  errorWidget: errorWidget,
 ));
 
 Widget cachedNetworkImage({
@@ -36,6 +38,7 @@ Widget cachedNetworkImage({
   double? width,
   double? height,
   int? cacheWidth,
+  bool direct = false,
   Widget Function(BuildContext, String)? placeholder,
   Widget Function(BuildContext, String, dynamic)? errorWidget,
 }) {
@@ -86,6 +89,25 @@ Widget cachedNetworkImage({
       placeholder: placeholder ?? (context, url) => const SizedBox.shrink(),
       errorWidget:
           errorWidget ?? (context, url, error) => const SizedBox.shrink(),
+    );
+  }
+  // Dense rows can bring dozens of covers on screen in one fling. Use
+  // Flutter's scroll-aware Image without a separate fade per cover. Keep
+  // the same disk provider and the same sized keys in the memory cache.
+  if (direct) {
+    return Image(
+      image: ResizeImage.resizeIfNeeded(
+        decodeWidth, decodeHeight, CachedNetworkImageProvider(imageUrl),
+      ),
+      width: width,
+      height: height,
+      fit: fit,
+      filterQuality: FilterQuality.low,
+      frameBuilder: placeholder == null ? null : (context, child, frame, sync) =>
+          sync || frame != null ? child : placeholder(context, imageUrl),
+      errorBuilder: (context, error, _) =>
+          errorWidget?.call(context, imageUrl, error) ??
+          SizedBox(width: width, height: height),
     );
   }
   return CachedNetworkImage(

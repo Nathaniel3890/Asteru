@@ -349,7 +349,7 @@ class _SeasonCard extends StatelessWidget {
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               ClipRRect(borderRadius: BorderRadius.circular(12),
                 child: ColoredBox(color: colors.surfaceContainerHigh, child:
-                  cachedNetworkImage(imageUrl: m.cover, width: 94, height: 137, fit: BoxFit.cover))),
+                  cachedNetworkImage(direct: true, imageUrl: m.cover, width: 94, height: 137, fit: BoxFit.cover))),
               const SizedBox(width: 12),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(entry.premiere, style: theme.textTheme.labelLarge?.copyWith(

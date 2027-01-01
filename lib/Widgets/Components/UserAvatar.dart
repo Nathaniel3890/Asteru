@@ -34,13 +34,14 @@ class UserAvatar extends StatelessWidget {
       ),
     );
     final avatar = ClipOval(
-      clipBehavior: Clip.antiAliasWithSaveLayer,
+      clipBehavior: Clip.antiAlias,
       child: SizedBox(
         width: size,
         height: size,
         child: url == null || url!.isEmpty
             ? fallback
             : cachedNetworkImage(
+                direct: true,
                 imageUrl: url,
                 fit: BoxFit.cover,
                 width: size,

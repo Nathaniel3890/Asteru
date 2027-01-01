@@ -77,7 +77,7 @@ class _PerformanceSheetState extends State<PerformanceSheet> {
                 ])),
               ),
               const SizedBox(height: 12),
-              Text('Aim for fewer than 2% of frames over budget. A slow build or raster stage can cause stutter. The p95 time covers 95% of frames. Memory is sampled every five seconds.',
+              Text('Aim for fewer than 2% of frames over budget. A slow build or raster stage can cause stutter. The p95 time covers 95% of frames. Each recorded frame belongs to one activity. UI and raster can both exceed the budget on that frame. Memory is sampled every five seconds.',
                 style: theme.textTheme.bodySmall),
               const SizedBox(height: 12),
               FilledButton.icon(onPressed: _copy, icon: Icon(copied ? Icons.check : Icons.copy),

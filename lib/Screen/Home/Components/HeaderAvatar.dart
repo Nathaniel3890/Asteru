@@ -36,7 +36,7 @@ class HeaderAvatar extends StatelessWidget {
         ),
       ),
       child: ClipOval(
-        clipBehavior: Clip.antiAliasWithSaveLayer,
+        clipBehavior: Clip.antiAlias,
         child: url == null
             ? ColoredBox(
                 color: scheme.surfaceContainerHighest,
@@ -47,6 +47,7 @@ class HeaderAvatar extends StatelessWidget {
                 ),
               )
             : cachedNetworkImage(
+                direct: true,
                 imageUrl: url,
                 width: size,
                 height: size,

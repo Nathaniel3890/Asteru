@@ -103,6 +103,8 @@ jobs:
             lib/Utils/Functions/NavigateToScreen.dart \
             lib/Widgets/Shelf/PosterCard.dart \
             test/asteru/performance.dart \
+            lib/Screen/Home/Components/HeaderAvatar.dart \
+            lib/Widgets/Components/UserAvatar.dart \
             lib/Screen/Navbar.dart \
             lib/Api/Services/Anilist/Seasonal.dart \
             lib/Api/Services/Anilist/Mutations.dart \

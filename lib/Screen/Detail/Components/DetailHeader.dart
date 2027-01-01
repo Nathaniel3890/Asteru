@@ -150,7 +150,7 @@ class DetailHeaderDelegate extends SliverPersistentHeaderDelegate {
                           name: '${m.mainName} banner',
                           title: getString.imageTitleBanner,
                         ),
-                        child: _banner(m, scheme),
+                        child: _banner(context, m, scheme),
                       ),
                     ),
                   ),
@@ -309,14 +309,20 @@ class DetailHeaderDelegate extends SliverPersistentHeaderDelegate {
     child: Transform.translate(offset: Offset(-width * p, 0), child: child),
   );
 
-  Widget _banner(Media m, ColorScheme scheme) {
+  Widget _banner(BuildContext context, Media m, ColorScheme scheme) {
     final url = m.banner ?? m.cover;
     return Stack(
       fit: StackFit.expand,
       clipBehavior: Clip.none,
       children: [
         url != null
-            ? cachedNetworkImage(imageUrl: url, fit: BoxFit.cover)
+            ? cachedNetworkImage(
+                imageUrl: url,
+                fit: BoxFit.cover,
+                cacheWidth: artworkWidth(
+                  MediaQuery.sizeOf(context).width, MediaQuery.devicePixelRatioOf(context),
+                ),
+              )
             : ColoredBox(color: scheme.surfaceContainerHigh),
         ScrimOverlay(
           gradient: LinearGradient(
@@ -412,7 +418,12 @@ class DetailHeaderDelegate extends SliverPersistentHeaderDelegate {
         width: Dimens.detailPosterW,
         height: _coverH,
         color: context.colorScheme.surfaceContainerHigh,
-        child: cachedNetworkImage(imageUrl: m.cover, fit: BoxFit.cover),
+        child: cachedNetworkImage(
+          direct: true,
+          imageUrl: m.cover,
+          fit: BoxFit.cover,
+          cacheWidth: artworkWidth(Dimens.detailPosterW, MediaQuery.devicePixelRatioOf(context)),
+        ),
       ),
     );
     final tag = host.heroTag;

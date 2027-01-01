@@ -357,6 +357,7 @@ class _Slide extends StatelessWidget {
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(Dimens.radius),
                         child: cachedNetworkImage(
+                          direct: true,
                           imageUrl: media.cover,
                           fit: BoxFit.cover,
                           width: coverH * 0.68,

@@ -132,9 +132,8 @@ class DetailRelated extends StatelessWidget {
               if (image == null)
                 ColoredBox(color: scheme.surfaceContainerHigh)
               else
-                cachedNetworkImage(
+                feedBanner(
                   imageUrl: image,
-                  fit: BoxFit.cover,
                   placeholder: (_, _) =>
                       ColoredBox(color: scheme.surfaceContainerHigh),
                   errorWidget: (_, _, _) =>

@@ -236,11 +236,7 @@ class _StoriesRowState extends State<StoriesRow> {
               if (loading) return circle;
               return KeyedSubtree(
                 key: ValueKey('story-${item.user.id}'),
-                child: circle.animateFadeSlideX(
-                  begin: 0.3,
-                  delay: Duration(milliseconds: 40 * math.min(i, 9)),
-                  duration: 380,
-                ),
+                child: circle,
               );
             },
           ),
@@ -289,7 +285,9 @@ class _StoriesRowState extends State<StoriesRow> {
                   alignment: Alignment.center,
                   children: [
                     TweenAnimationBuilder<double>(
-                      tween: Tween(begin: 0, end: fresh ? 1 : 0),
+                      // Recycled stories appear immediately. Animate only a
+                      // real change between seen and unseen.
+                      tween: Tween<double>(begin: fresh ? 1 : 0, end: fresh ? 1 : 0),
                       duration: animDuration(520),
                       curve: Curves.easeInOutCubic,
                       builder: (_, glow, _) => CustomPaint(
@@ -381,12 +379,6 @@ class _RingPainter extends CustomPainter {
     final count = flags.length;
     final gap = count == 1 ? 0.0 : math.min(.16, math.pi / count);
     final sweep = (math.pi * 2 - gap * count) / count;
-    final gradient = SweepGradient(
-      startAngle: -math.pi / 2,
-      endAngle: math.pi * 1.5,
-      colors: [start, end, start],
-      transform: const GradientRotation(-math.pi / 2),
-    ).createShader(rect);
     double startAt(int i) => -math.pi / 2 + gap / 2 + i * (sweep + gap);
     paint
       ..shader = null
@@ -396,17 +388,19 @@ class _RingPainter extends CustomPainter {
       canvas.drawArc(rect, startAt(i), sweep, false, paint);
     }
     if (glow <= 0) return;
-    canvas.saveLayer(
-      rect.inflate(4),
-      Paint()..color = Colors.white.withValues(alpha: glow.clamp(0.0, 1.0)),
-    );
+    final gradient = SweepGradient(
+      startAngle: -math.pi / 2,
+      endAngle: math.pi * 1.5,
+      colors: [start, end, start],
+      transform: const GradientRotation(-math.pi / 2),
+    ).createShader(rect);
     paint
+      ..color = Colors.white.withValues(alpha: glow.clamp(0.0, 1.0))
       ..shader = gradient
       ..strokeWidth = 3.2;
     for (var i = 0; i < count; i++) {
       if (!flags[i]) canvas.drawArc(rect, startAt(i), sweep, false, paint);
     }
-    canvas.restore();
   }
 
   @override
@@ -414,7 +408,7 @@ class _RingPainter extends CustomPainter {
       old.glow != glow ||
       old.flags.length != flags.length ||
       !_same(old.flags, flags) ||
-      old.start != start;
+      old.start != start || old.end != end || old.idle != idle;
 
   static bool _same(List<bool> a, List<bool> b) {
     for (var i = 0; i < a.length && i < b.length; i++) {

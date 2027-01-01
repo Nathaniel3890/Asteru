@@ -118,16 +118,19 @@ class _MainTabBarState extends State<MainTabBar>
         ),
         child: Padding(
           padding: EdgeInsets.symmetric(horizontal: flat ? 0 : 6),
-          child: CustomPaint(
-            foregroundPainter: _Underline(
-              _paint, () => _position(widget.index), widget.items.length,
-              flat ? colors.primary : colors.tertiary,
-              Directionality.of(context) == TextDirection.rtl, flat,
+          // Isolate the moving underline from the static pill and its shadow.
+          child: RepaintBoundary(
+            child: CustomPaint(
+              foregroundPainter: _Underline(
+                _paint, () => _position(widget.index), widget.items.length,
+                flat ? colors.primary : colors.tertiary,
+                Directionality.of(context) == TextDirection.rtl, flat,
+              ),
+              child: SizedBox(height: flat ? 60 : 56, child: Row(children: [
+                for (final item in widget.items)
+                  Expanded(child: _button(context, item, colors)),
+              ])),
             ),
-            child: SizedBox(height: flat ? 60 : 56, child: Row(children: [
-              for (final item in widget.items)
-                Expanded(child: _button(context, item, colors)),
-            ])),
           ),
         ),
       ),

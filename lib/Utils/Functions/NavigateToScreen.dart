@@ -1,3 +1,4 @@
+import '../../Core/Performance/PerformanceMonitor.dart';
 import '../Animation/AppMotion.dart';
 import 'package:flutter/widgets.dart';
 
@@ -21,6 +22,9 @@ PageRouteBuilder<T> _route<T>(
       page is NativeViewPage ? page : DpadEnter(child: page),
   transitionsBuilder: (context, animation, _, child) {
     if (instant || animationsOff || MediaQuery.disableAnimationsOf(context)) return child;
+    if (!animation.isCompleted && !animation.isDismissed) {
+      PerformanceMonitor.instance.mark(FrameActivity.navigation);
+    }
     if (hero) {
       // Keep the shared poster flight, without fading two full screens.
       return ScaleTransition(

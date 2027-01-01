@@ -249,6 +249,7 @@ class _Cover extends StatelessWidget {
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(radius),
                 child: cachedNetworkImage(
+                  direct: true,
                   imageUrl: media.cover,
                   cacheWidth: artworkWidth(width, MediaQuery.devicePixelRatioOf(context)),
                   fit: BoxFit.cover,

@@ -43,6 +43,39 @@ void mainTabTests() {
     });
   }
 
+  testWidgets('rapid taps show only the requested page in the next layout', (tester) async {
+    var index = 0;
+    final visits = <int>{};
+    final drag = ValueNotifier<double?>(null);
+    addTearDown(drag.dispose);
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: StatefulBuilder(
+      builder: (_, set) => Column(children: [
+        Expanded(child: FeedPager(
+          index: index, count: 4,
+          onChanged: (_) => fail('a direct tap should not report a swipe'),
+          builder: (_, i) {
+            visits.add(i);
+            return Center(child: Text('Page $i'));
+          },
+        )),
+        MainTabBar(items: _items, index: index, drag: drag, motionScale: 1,
+            onSelect: (i) => set(() => index = i)),
+      ]),
+    ))));
+    await tester.pumpAndSettle();
+    final bar = find.byType(MainTabBar);
+    final left = tester.getTopLeft(bar);
+    final width = tester.getSize(bar).width;
+    for (final next in [3, 0, 3]) {
+      await tester.tapAt(left + Offset(width * (next + .5) / 4, 28));
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(find.text('Page $next').hitTestable(), findsOneWidget);
+    }
+    await tester.pumpAndSettle();
+    expect(visits, {0, 3});
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('swipe moves the bar without rebuilding the feed each frame',
       (tester) async {
     final drag = ValueNotifier<double?>(null);
