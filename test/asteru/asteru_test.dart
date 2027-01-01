@@ -1,3 +1,4 @@
+import 'performance.dart';
 import 'main_tabs.dart';
 import 'resume_053.dart';
 import 'home_and_back.dart';
@@ -67,6 +68,7 @@ class _AmbiguousTrack extends ThemeTrack {
 }
 
 void main() {
+  group('Performance', performanceTests);
   group('Home and title navigation', homeAndBackTests);
   group('Personal Home', home050Tests);
   group('Home, notifications and stories', swipe051Tests);

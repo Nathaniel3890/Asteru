@@ -10,6 +10,26 @@ import '../../Core/State/State.dart';
 
 const _maxDecode = 1440;
 
+/// Quantize to nearby physical widths so tiny layout differences reuse a
+/// decoded image. Avoid allocating a banner-sized bitmap for a small card.
+int artworkWidth(double logicalWidth, double ratio, {int limit = _maxDecode}) {
+  if (!logicalWidth.isFinite || logicalWidth <= 0) return limit;
+  final density = ratio.isFinite ? ratio.clamp(1.0, 3.0) : 2.0;
+  final pixels = (logicalWidth * density).clamp(1.0, limit.toDouble());
+  return ((pixels / 16).ceil() * 16).clamp(1, limit);
+}
+
+/// Feed banners fill their constraints, including in split-screen mode.
+Widget feedBanner({
+  required String? imageUrl,
+  required Widget Function(BuildContext, String) placeholder,
+}) => LayoutBuilder(builder: (context, box) => cachedNetworkImage(
+  imageUrl: imageUrl,
+  fit: BoxFit.cover,
+  cacheWidth: artworkWidth(box.maxWidth, MediaQuery.devicePixelRatioOf(context)),
+  placeholder: placeholder,
+));
+
 Widget cachedNetworkImage({
   required String? imageUrl,
   BoxFit? fit,

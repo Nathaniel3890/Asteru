@@ -1,3 +1,4 @@
+import 'PerformanceSheet.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -69,6 +70,13 @@ List<Setting> appearanceRows(BuildContext context) {
         onSwitchChange: t.setUseJsonTheme,
       ),
     Setting.header(getString.sectionDisplay),
+    Setting.normal(
+      name: 'Performance monitor',
+      description: 'Test scrolling, frame times, load times and memory for 60 seconds.',
+      icon: Icons.monitor_heart_outlined,
+      trailing: const Icon(Icons.chevron_right_rounded),
+      onClick: () => showPerformanceSheet(context),
+    ),
     Setting.switchType(
       name: 'Flat main tab bar',
       description: 'Use a full-width bar on the main tabs. Turn off for the floating bar.',

@@ -521,8 +521,7 @@ class _PosterCardState extends State<PosterCard> {
     return cachedNetworkImage(
       imageUrl: widget.imageUrl ?? '',
       fit: BoxFit.cover,
-      cacheWidth: (s.itemWidth * MediaQuery.devicePixelRatioOf(context))
-          .round(),
+      cacheWidth: artworkWidth(s.itemWidth, MediaQuery.devicePixelRatioOf(context)),
       placeholder: (_, _) => ColoredBox(color: scheme.surfaceContainerHighest),
       errorWidget: (_, _, _) => ColoredBox(
         color: scheme.surfaceContainerHighest,

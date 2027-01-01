@@ -1,3 +1,5 @@
+import '../../Core/Performance/PerformanceMonitor.dart';
+import '../../Utils/Animation/AppMotion.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
@@ -71,12 +73,8 @@ class _FeedPhysics extends ClampingScrollPhysics {
     return 0;
   }
 
-  static final _snap = SpringDescription.withDampingRatio(
-    mass: 1, stiffness: 1080, ratio: 1,
-  );
-
   @override
-  SpringDescription get spring => _snap;
+  SpringDescription get spring => AppMotion.page;
 }
 
 /// Lets a feed defer nonessential work without subscribing to every frame.
@@ -119,8 +117,11 @@ class FeedPager extends StatefulWidget {
 class _FeedPagerState extends State<FeedPager> with SingleTickerProviderStateMixin {
   late final _entrance = AnimationController(vsync: this, value: 1);
   late final _scale = Tween<double>(begin: 1.09, end: 1)
-      .chain(CurveTween(curve: Curves.easeOutBack)).animate(_entrance);
+      .chain(CurveTween(curve: AppMotion.accentCurve)).animate(_entrance);
   bool _dragging = false;
+  final _rowActivity = Stopwatch();
+  bool get _moving => _dragging || _entrance.isAnimating ||
+      (_rowActivity.isRunning && _rowActivity.elapsedMilliseconds < 140);
   late int _origin;
   late final pages = PageController(initialPage: widget.index, keepPage: false);
   late int _reported;
@@ -139,14 +140,21 @@ class _FeedPagerState extends State<FeedPager> with SingleTickerProviderStateMix
     _pending = null;
     if (widget.index == _reported) return;
     _pending = widget.index;
+    final finish = PerformanceMonitor.instance.measure(LoadStep.tap);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _pending == null || !pages.hasClients) return;
       if (_dragging) {
         _dragging = false;
         widget.onDragPage?.call(null);
       }
-      _origin = _reported = widget.index;
+      final target = widget.index;
+      _origin = _reported = target;
       pages.jumpToPage(_reported);
+      if (finish != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _reported == target && widget.index == target) finish();
+        });
+      }
       if (_animate) {
         _entrance.duration = Duration(milliseconds: (300 * widget.motionScale).round());
         _entrance.forward(from: 0);
@@ -170,7 +178,18 @@ class _FeedPagerState extends State<FeedPager> with SingleTickerProviderStateMix
   bool _scroll(ScrollNotification event) {
     // Nested lists and the episode carousel own their entire gesture, even
     // when bouncing at an edge. Never redirect their velocity or reset them.
-    if (event.depth != 0 || !pages.hasClients) return false;
+    if (!pages.hasClients) return false;
+    if (event.depth != 0) {
+      if (event.metrics.axis == Axis.horizontal) {
+        // Do not hold a row's ScrollPosition after the list recycles it.
+        if (event is ScrollStartNotification || event is ScrollUpdateNotification) {
+          _rowActivity..reset()..start();
+        } else if (event is ScrollEndNotification) {
+          _rowActivity.stop();
+        }
+      }
+      return false;
+    }
     if (event is ScrollStartNotification && event.dragDetails != null) {
       _origin = _reported;
       _dragging = true;
@@ -202,7 +221,13 @@ class _FeedPagerState extends State<FeedPager> with SingleTickerProviderStateMix
         onPageChanged: (index) {
           if (_pending != null) return;
           _reported = index;
+          final finish = PerformanceMonitor.instance.measure(LoadStep.swipe);
           widget.onChanged(index);
+          if (finish != null) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted && _reported == index) finish();
+            });
+          }
         },
         itemBuilder: (context, i) => _RetainedPage(
           child: TickerMode(
@@ -220,7 +245,7 @@ class _FeedPagerState extends State<FeedPager> with SingleTickerProviderStateMix
         alignment: Alignment.topCenter,
         scale: _animate ? _scale : const AlwaysStoppedAnimation<double>(1),
         child: FeedViewport(
-          isMoving: () => _dragging || _entrance.isAnimating,
+          isMoving: () => _moving,
           child: RepaintBoundary(child: pager),
         ),
       ),

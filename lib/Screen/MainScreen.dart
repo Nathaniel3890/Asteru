@@ -1,3 +1,8 @@
+import 'dart:async';
+import '../Utils/Functions/DisplayMode.dart';
+import '../Core/Offline/OfflineMode.dart';
+import '../Core/Services/SectionCache.dart';
+import 'Feed/IdleFeedWarmup.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 
@@ -62,6 +67,23 @@ class MainScreenState extends BaseScreen<MainScreen>
     );
   });
 
+  // Match the keys used by HomeFeed and BrowseFeed, including account scope.
+  // Seasonal has no persisted shelf snapshot and uses its own catalog cache.
+  List<String?> _snapshotKeys(MediaService service, List<FeedTab> tabs) {
+    if (find<OfflineMode>().isOffline.value) return List.filled(tabs.length, null);
+    final signedIn = service.isLoggedIn;
+    final account = signedIn ? service.auth?.user.value?.id : null;
+    final scope = service.feedScope;
+    final homeScope = scope ?? (account == null ? null : 'account/$account');
+    return tabs.map((tab) {
+      if (tab.tabId == 'seasonal') return null;
+      final id = tab.isHome ? 'home/${signedIn ? 'api' : 'local'}' : tab.tabId;
+      final owner = tab.isHome ? homeScope : scope;
+      final base = '${service.id}/$id';
+      return owner == null ? base : '$base/$owner';
+    }).toList();
+  }
+
   final _pages = <String, Widget>{};
 
   Widget _page(MediaService service, int i, FeedTab t) {
@@ -85,14 +107,21 @@ class MainScreenState extends BaseScreen<MainScreen>
       _pages.removeWhere((k, _) => !k.startsWith('${service.id}-'));
       final tabs = feedTabsFor(service);
       final index = state.tab.value.clamp(0, tabs.length - 1);
-      return FeedPager(
-        key: ValueKey((service.id, tabs.map((t) => t.tabId).join('/'))),
+      return IdleFeedWarmup(
+        keys: _snapshotKeys(service, tabs),
         index: index,
-        count: tabs.length,
-        motionScale: kAnimationSpeed,
-        onDragPage: (page) => _dragPage.value = page,
-        onChanged: state.select,
-        builder: (_, i) => _page(service, i, tabs[i]),
+        prepare: SectionCache.warm,
+        clear: SectionCache.trim,
+        onResume: () => unawaited(applyRefreshRate()),
+        child: FeedPager(
+          key: ValueKey((service.id, tabs.map((t) => t.tabId).join('/'))),
+          index: index,
+          count: tabs.length,
+          motionScale: kAnimationSpeed,
+          onDragPage: (page) => _dragPage.value = page,
+          onChanged: state.select,
+          builder: (_, i) => _page(service, i, tabs[i]),
+        ),
       );
     });
 

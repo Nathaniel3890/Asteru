@@ -310,9 +310,8 @@ class _Slide extends StatelessWidget {
         fit: StackFit.expand,
         clipBehavior: Clip.none,
         children: [
-          cachedNetworkImage(
+          feedBanner(
             imageUrl: media.banner ?? media.cover,
-            fit: BoxFit.cover,
             placeholder: (_, _) =>
                 ColoredBox(color: scheme.surfaceContainerHigh),
           ),

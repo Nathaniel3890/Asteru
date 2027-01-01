@@ -250,6 +250,7 @@ class _Cover extends StatelessWidget {
                 borderRadius: BorderRadius.circular(radius),
                 child: cachedNetworkImage(
                   imageUrl: media.cover,
+                  cacheWidth: artworkWidth(width, MediaQuery.devicePixelRatioOf(context)),
                   fit: BoxFit.cover,
                   placeholder: (_, _) =>
                       ColoredBox(color: scheme.surfaceContainerHighest),
@@ -544,9 +545,8 @@ class MediaBannerTile extends StatelessWidget {
                 fit: StackFit.expand,
                 clipBehavior: Clip.none,
                 children: [
-                  cachedNetworkImage(
+                  feedBanner(
                     imageUrl: media.banner ?? media.cover,
-                    fit: BoxFit.cover,
                     placeholder: (_, _) => const SizedBox.shrink(),
                   ),
                   ScrimOverlay(

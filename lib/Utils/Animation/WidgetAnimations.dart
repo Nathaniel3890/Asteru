@@ -1,3 +1,4 @@
+import 'AppMotion.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 
@@ -35,11 +36,11 @@ class AppSwitcher extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (animationsOff) return child;
+    if (animationsOff || MediaQuery.disableAnimationsOf(context)) return child;
     return AnimatedSwitcher(
       duration: animDuration(duration),
       reverseDuration: animDuration((duration * 0.6).round()),
-      switchInCurve: Curves.easeOutCubic,
+      switchInCurve: AppMotion.settle,
       switchOutCurve: Curves.easeIn,
       layoutBuilder: (current, previous) =>
           Stack(alignment: alignment, children: [...previous, ?current]),

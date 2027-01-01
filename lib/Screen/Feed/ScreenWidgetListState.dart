@@ -1,3 +1,4 @@
+import '../../Core/Performance/PerformanceMonitor.dart';
 import '../../Widgets/Components/TabSwipe.dart' show FeedViewport;
 import '../Home/HomeHides.dart';
 import '../../Model/SectionLayout.dart';
@@ -67,13 +68,9 @@ class ScreenWidgetListState extends ScreenState {
   @override
   void onInit() {
     unawaited(paintCached());
-    refresh();
+    _requestWhenStill();
     reloadSub = reloadOn?.listen((_) {
-      if (isVisible()) {
-        unawaited(refresh());
-      } else {
-        dirty = true;
-      }
+      _requestWhenStill();
     });
 
     final key = cacheId;
@@ -82,12 +79,24 @@ class ScreenWidgetListState extends ScreenState {
       signalSub = onChange(flag, (v) {
         if (!v) return;
         flag.value = false;
-        if (isVisible()) {
-          refresh();
-        } else {
-          dirty = true;
-        }
+        _requestWhenStill();
       });
+    }
+  }
+
+  Timer? _startTimer;
+  bool get _moving => (FeedViewport.of(context)?.isMoving() ?? false) ||
+      scroll.positions.any((p) => p.isScrollingNotifier.value);
+
+  void _requestWhenStill() {
+    _startTimer?.cancel();
+    if (!mounted) return;
+    if (!isVisible()) {
+      dirty = true;
+    } else if (_moving) {
+      _startTimer = Timer(const Duration(milliseconds: 65), _requestWhenStill);
+    } else {
+      unawaited(refresh());
     }
   }
 
@@ -97,11 +106,12 @@ class ScreenWidgetListState extends ScreenState {
     if (pending != null) composeThrottled(pending);
     if (!dirty) return;
     dirty = false;
-    unawaited(refresh());
+    _requestWhenStill();
   }
 
   @override
   void onClose() {
+    _startTimer?.cancel();
     _scope?.cancel();
     final active = _active;
     _active = null;
@@ -151,9 +161,11 @@ class ScreenWidgetListState extends ScreenState {
   };
 
   Future<void> paintCached() async {
+    final finish = PerformanceMonitor.instance.measure(LoadStep.saved);
     final cached = await cache?.read();
     if (!mounted || cached == null || cached.isEmpty || loaded.value) return;
     tailReady = true;
+    finish?.call();
     mediaByTitle.addAll(cached);
     order.addAll(cached.keys);
     for (final title in cached.keys) {
@@ -180,6 +192,7 @@ class ScreenWidgetListState extends ScreenState {
   StreamIterator<List<ScreenWidget>>? _active;
 
   Future<void> refresh({bool manual = false}) {
+    _startTimer?.cancel();
     final running = _running;
     if (running != null) {
       queued = true;
@@ -198,12 +211,14 @@ class ScreenWidgetListState extends ScreenState {
     error.value = null;
     List<ScreenWidget>? last;
     try {
+      final finish = PerformanceMonitor.instance.measure(LoadStep.feed);
       final stream = StreamIterator(loader());
       _active = stream;
       final applied = <String, ScreenWidget>{};
       while (await stream.moveNext()) {
         if (!mounted) return;
         final list = stream.current;
+        if (list.isNotEmpty) finish?.call();
         last = list;
         patch(list, applied);
         loaded.value = true;
@@ -255,9 +270,16 @@ class ScreenWidgetListState extends ScreenState {
     }
     composeThrottled(list);
     if (cache == null) return;
+    _saveLater(900);
+  }
+
+  void _saveLater(int delay) {
     cacheTimer?.cancel();
-    cacheTimer = Timer(const Duration(milliseconds: 900), () {
-      if (mounted && mediaByTitle.isNotEmpty) {
+    cacheTimer = Timer(Duration(milliseconds: delay), () {
+      if (!mounted || mediaByTitle.isEmpty) return;
+      if (_moving) {
+        _saveLater(250);
+      } else {
         unawaited(cache?.write(_ordered));
       }
     });
@@ -289,10 +311,7 @@ class ScreenWidgetListState extends ScreenState {
     types.removeWhere((t, _) => !keep.contains(t));
     composeThrottled(finalList);
     if (cache == null) return;
-    cacheTimer?.cancel();
-    cacheTimer = Timer(const Duration(milliseconds: 350), () {
-      if (mounted && mediaByTitle.isNotEmpty) unawaited(cache?.write(_ordered));
-    });
+    _saveLater(350);
   }
 
   // Paint the first rows immediately. Keep only the latest refresh while
@@ -309,8 +328,7 @@ class ScreenWidgetListState extends ScreenState {
       composeTimer = null;
       final pending = pendingCompose;
       if (!mounted || pending == null || !isVisible()) return;
-      if ((FeedViewport.of(context)?.isMoving() ?? false) ||
-          scroll.positions.any((p) => p.isScrollingNotifier.value)) {
+      if (_moving) {
         composeThrottled(pending);
         return;
       }

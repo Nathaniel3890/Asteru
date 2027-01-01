@@ -1,3 +1,4 @@
+import '../../Core/Performance/PerformanceMonitor.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -281,10 +282,12 @@ class _SeasonBrowserState extends State<SeasonBrowser> {
       id: (entry) => entry.media.id,
       load: (page, refresh) async {
         final revision = _revision;
+        final finish = PerformanceMonitor.instance.measure(LoadStep.season);
         final result = await widget.load(SeasonRequest(
           season: season, format: _format, order: _order, page: page,
           allowAdult: widget.allowAdult, genre: _genre, onList: _onList,
         ), refresh);
+        finish?.call();
         // Pull-to-refresh reconciles edits made on another device. Keep any
         // local edits that were acknowledged while the refresh was in flight.
         if (mounted && refresh && revision == _revision) {

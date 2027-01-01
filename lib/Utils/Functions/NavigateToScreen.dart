@@ -1,3 +1,4 @@
+import '../Animation/AppMotion.dart';
 import 'package:flutter/widgets.dart';
 
 import '../Animation/WidgetAnimations.dart';
@@ -18,12 +19,14 @@ PageRouteBuilder<T> _route<T>(
       : animDuration(145),
   pageBuilder: (_, _, _) =>
       page is NativeViewPage ? page : DpadEnter(child: page),
-  transitionsBuilder: (_, animation, _, child) {
-    if (instant || animationsOff) return child;
+  transitionsBuilder: (context, animation, _, child) {
+    if (instant || animationsOff || MediaQuery.disableAnimationsOf(context)) return child;
     if (hero) {
-      return FadeTransition(
-        opacity: animation.drive(CurveTween(curve: Curves.easeOutCubic)),
-        child: child,
+      // Keep the shared poster flight, without fading two full screens.
+      return ScaleTransition(
+        scale: animation.drive(Tween<double>(begin: .975, end: 1)
+            .chain(CurveTween(curve: AppMotion.settle))),
+        child: RepaintBoundary(child: child),
       );
     }
     // Keep the entering surface opaque. The old page only shows at the edge.
@@ -31,7 +34,7 @@ PageRouteBuilder<T> _route<T>(
       position: animation.drive(Tween<Offset>(
         begin: const Offset(0.045, 0),
         end: Offset.zero,
-      ).chain(CurveTween(curve: Curves.easeOutCubic))),
+      ).chain(CurveTween(curve: AppMotion.settle))),
       child: RepaintBoundary(child: child),
     );
   },
@@ -43,12 +46,12 @@ Future<T?> navigateToPage<T>(
   bool header = true,
   bool hero = false,
   bool instant = false,
-}) => Navigator.of(context).push(_route<T>(page, hero: hero, instant: instant));
+}) => Navigator.of(context).push(_route<T>(page, hero: hero, instant: instant || MediaQuery.disableAnimationsOf(context)));
 
 Future<T?> replacePage<T extends Object?, R extends Object?>(
   BuildContext context,
   Widget page,
-) => Navigator.of(context).pushReplacement<T, R>(_route<T>(page));
+) => Navigator.of(context).pushReplacement<T, R>(_route<T>(page, instant: MediaQuery.disableAnimationsOf(context)));
 
 void popPage<T extends Object?>(BuildContext context, [T? result]) {
   final nav = Navigator.of(context);

@@ -95,6 +95,14 @@ jobs:
             lib/Widgets/Components/ScrollTopButton.dart \
             lib/Screen/Settings/Categories/AppearanceSettings.dart \
             test/asteru/main_tabs.dart \
+            lib/Core/Performance/PerformanceMonitor.dart \
+            lib/Screen/Feed/IdleFeedWarmup.dart \
+            lib/Screen/Settings/Categories/PerformanceSheet.dart \
+            lib/Utils/Animation/AppMotion.dart \
+            lib/Utils/Animation/WidgetAnimations.dart \
+            lib/Utils/Functions/NavigateToScreen.dart \
+            lib/Widgets/Shelf/PosterCard.dart \
+            test/asteru/performance.dart \
             lib/Screen/Navbar.dart \
             lib/Api/Services/Anilist/Seasonal.dart \
             lib/Api/Services/Anilist/Mutations.dart \

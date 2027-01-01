@@ -1,3 +1,4 @@
+import '../Utils/Animation/AppMotion.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 
@@ -58,10 +59,7 @@ class _MainTabBarState extends State<MainTabBar>
 
   bool get _instant => _reduce || widget.motionScale <= 0;
 
-  double get _fraction {
-    final x = _clock.value - 1;
-    return 1 + x * x * (2.4 * x + 1.4);
-  }
+  double get _fraction => AppMotion.accent(_clock.value);
 
   double _position(int target) {
     if (_instant) return target.toDouble();

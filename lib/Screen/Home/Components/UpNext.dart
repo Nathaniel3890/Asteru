@@ -1,3 +1,5 @@
+import '../../../Utils/Animation/AppMotion.dart';
+import '../../../Utils/Animation/WidgetAnimations.dart' show animDuration, animationsOff;
 import 'dart:async';
 import 'package:flutter/material.dart';
 
@@ -174,13 +176,17 @@ class _UpNextState extends State<UpNext> {
     void details() => openDetail(context, service, m);
     void play() => unawaited(_launch(item));
 
+    final compactWidth = (MediaQuery.sizeOf(context).width * .22).clamp(64.0, 115.0);
     final art = RepaintBoundary(child: ColoredBox(
       color: colors.surfaceContainerHigh,
-      child: cachedNetworkImage(imageUrl: source, width: double.infinity,
-        height: double.infinity, fit: BoxFit.cover, cacheWidth: compact ? 320 : 1080,
+      child: LayoutBuilder(builder: (context, box) => cachedNetworkImage(
+        imageUrl: source, width: double.infinity,
+        height: double.infinity, fit: BoxFit.cover,
+        cacheWidth: artworkWidth(box.maxWidth, MediaQuery.devicePixelRatioOf(context), limit: 1080),
         errorWidget: (_, _, _) => cachedNetworkImage(
           imageUrl: source != m.banner && m.banner?.isNotEmpty == true ? m.banner : m.cover,
-          width: double.infinity, height: double.infinity, fit: BoxFit.cover, cacheWidth: 600)),
+          width: double.infinity, height: double.infinity, fit: BoxFit.cover, cacheWidth: artworkWidth(box.maxWidth,
+            MediaQuery.devicePixelRatioOf(context), limit: 600)))),
     ));
     final bar = ClipRRect(borderRadius: BorderRadius.circular(8),
       child: LinearProgressIndicator(value: progress.clamp(0.0, 1.0),
@@ -219,7 +225,7 @@ class _UpNextState extends State<UpNext> {
       final radius = BorderRadius.circular(18);
       final content = InkWell(onTap: play, onLongPress: more,
             child: Row(children: [
-              SizedBox(width: (MediaQuery.sizeOf(context).width * .22).clamp(64.0, 115.0),
+              SizedBox(width: compactWidth,
                 child: Stack(fit: StackFit.expand, children: [art,
                   if (progress > 0) Align(alignment: Alignment.bottomCenter, child: bar)])),
               const SizedBox(width: 12),
@@ -366,10 +372,10 @@ class _SwipeDeckState extends State<SwipeDeck> {
 
   void go(int i) {
     if (!pages.hasClients) return;
-    if (MediaQuery.disableAnimationsOf(context) || (current - i).abs() > 1) {
+    if (animationsOff || MediaQuery.disableAnimationsOf(context) || (current - i).abs() > 1) {
       pages.jumpToPage(i);
     } else {
-      pages.animateToPage(i, duration: const Duration(milliseconds: 260), curve: Curves.easeOutCubic);
+      pages.animateToPage(i, duration: animDuration(260), curve: AppMotion.settle);
     }
   }
 

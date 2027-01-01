@@ -1,0 +1,146 @@
+import 'dart:async';
+
+import 'package:dartotsu/Core/Performance/PerformanceMonitor.dart';
+import 'package:dartotsu/Core/Services/SectionCache.dart';
+import 'package:dartotsu/Screen/Feed/IdleFeedWarmup.dart';
+import 'package:dartotsu/Screen/Settings/Categories/PerformanceSheet.dart';
+import 'package:dartotsu/Utils/Animation/AppMotion.dart';
+import 'package:dartotsu/Widgets/Components/CachedNetworkImage.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void performanceTests() {
+  test('120 Hz and 60 Hz have separate budgets and pipelined stages', () {
+    final frames = FrameSamples()
+      ..frame(7800, 7900, 120)
+      ..frame(9000, 9000, 120)
+      ..frame(9000, 9000, 60)
+      ..frame(2000, 51000, 60);
+    expect(frames.count, 4);
+    expect(frames.slow, 2);
+    expect(frames.buildSlow, 1);
+    expect(frames.rasterSlow, 2);
+    expect(frames.longFrames, 1);
+    expect(frames.overBudget, 50);
+    expect(frames.rates, {60, 120});
+    expect(Map.fromEntries(frames.rows.map((r) => MapEntry(r.$1, r.$2)))['UI build · p95'],
+        '9.00 ms');
+  });
+
+  test('sample limits, memory peaks and unknown rate fallback', () {
+    final frames = FrameSamples()
+      ..memory(40 << 20, 12 << 20)
+      ..memory(30 << 20, 16 << 20);
+    for (int i = 0; i < FrameSamples.capacity + 1; i++) {
+      frames.frame(10000, 7000, double.nan);
+    }
+    expect(frames.overBudget, 0);
+    expect(frames.count, FrameSamples.capacity);
+    expect(frames.peakRss, 40 << 20);
+    expect(frames.peakImages, 16 << 20);
+  });
+
+  testWidgets('monitor is opt-in, session scoped and stops in the background', (tester) async {
+    final monitor = PerformanceMonitor.instance;
+    addTearDown(monitor.clear);
+    expect(monitor.measure(LoadStep.detail), isNull);
+    monitor.start();
+    final lateResponse = monitor.measure(LoadStep.feed)!;
+    monitor.stop();
+    monitor.start();
+    lateResponse();
+    final complete = monitor.measure(LoadStep.detail)!;
+    complete();
+    complete();
+    monitor.didChangeAppLifecycleState(AppLifecycleState.paused);
+    expect(monitor.running.value, isFalse);
+    expect(monitor.summary, contains('Title details'));
+    expect(monitor.summary, contains('n=1'));
+    expect(monitor.summary, isNot(contains('First feed response')));
+    monitor.clear();
+    expect(monitor.sample, isNull);
+  });
+
+  testWidgets('test ends automatically and summary fits a narrow phone', (tester) async {
+    final monitor = PerformanceMonitor.instance;
+    addTearDown(monitor.clear);
+    monitor.start();
+    monitor.sample!.frame(7500, 9200, 120);
+    await tester.pumpWidget(const MaterialApp(home: Scaffold(body: SizedBox(
+      width: 300, child: PerformanceSheet(),
+    ))));
+    expect(find.text('Stop and view results'), findsOneWidget);
+    await tester.pump(PerformanceMonitor.duration);
+    await tester.pump();
+    expect(monitor.running.value, isFalse);
+    expect(find.text('Over budget'), findsOneWidget);
+    expect(find.text('Copy report'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  test('warming is bounded, single-use, and invalidated by a new snapshot', () async {
+    final pool = WarmSnapshots();
+    final loading = Completer<FeedSnapshot?>();
+    final job = pool.warm('a', 'old', () => loading.future);
+    final first = pool.take('a', 'old');
+    expect(first, same(loading.future));
+    expect(pool.take('a', 'old'), isNull);
+    loading.complete({});
+    await job;
+    for (final id in ['a', 'b', 'c']) {
+      await pool.warm(id, 'snapshot', () async => {});
+    }
+    expect(pool.length, 2);
+    expect(pool.take('a', 'snapshot'), isNull);
+    expect(pool.take('b', 'changed'), isNull);
+    pool.clear();
+    expect(pool.length, 0);
+  });
+
+  testWidgets('idle preparation waits for release and respects memory pressure',
+      (tester) async {
+    final visits = <String>[];
+    var trims = 0;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpWidget(MaterialApp(home: IdleFeedWarmup(
+      keys: const ['anime', 'home', 'manga', null], index: 1,
+      prepare: (key) async { visits.add(key); },
+      clear: () => trims++,
+      child: const ColoredBox(color: Colors.black),
+    )));
+    final finger = await tester.startGesture(const Offset(100, 100));
+    await tester.pump(const Duration(seconds: 1));
+    expect(visits, isEmpty);
+    await finger.up();
+    await tester.pump(const Duration(milliseconds: 680));
+    await tester.pump();
+    expect(visits, ['anime']);
+    tester.binding.handleMemoryPressure();
+    await tester.pump(const Duration(seconds: 2));
+    expect(visits, ['anime']);
+    expect(trims, greaterThan(0));
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  test('cover resolution tracks layout and stays bounded on high density phones', () {
+    expect(artworkWidth(82, 3.5), 256);
+    expect(artworkWidth(81, 3.5), 256);
+    expect(artworkWidth(411, 3.5, limit: 1080), 1080);
+    expect(artworkWidth(1300, 2), 1440);
+    expect(artworkWidth(200, 1.5), 304);
+  });
+
+  test('spring timing is monotonic and independent of frame rate', () {
+    for (final rate in [60, 90, 120]) {
+      var last = 0.0;
+      for (var i = 1; i <= rate; i++) {
+        final value = AppMotion.settle.transform(i / rate);
+        expect(value, greaterThan(last));
+        last = value;
+      }
+      expect(last, 1);
+    }
+    expect(AppMotion.accent(0), closeTo(0, .00001));
+    expect(AppMotion.accent(1), 1);
+  });
+}

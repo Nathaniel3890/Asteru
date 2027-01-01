@@ -1,3 +1,4 @@
+import '../../Core/Performance/PerformanceMonitor.dart';
 import 'Components/InfoLayout.dart';
 import 'Components/ThemesState.dart';
 import '../../Core/SourceAlerts/SourceSubscriptions.dart';
@@ -200,6 +201,7 @@ class DetailState extends ScreenState {
 
   Future<void> load({bool force = false}) async {
     final run = ++_loadRun;
+    final finish = PerformanceMonitor.instance.measure(LoadStep.detail);
     var stale = false;
     final cached = force ? null : DetailCache.get(cacheKey);
     host.cached = cached != null;
@@ -230,6 +232,7 @@ class DetailState extends ScreenState {
           break;
         }
         widgets.value = list;
+        if (list.isNotEmpty) finish?.call();
       }
     } catch (e) {
       failed = true;
