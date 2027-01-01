@@ -215,6 +215,17 @@ class ThemeController extends AppController {
       base = AppTheme.byName(themeName.value).themeFor(brightness);
     }
 
+    return _style(base);
+  }
+
+  // Use the same OLED, glass and font settings for the route-local palette.
+  ThemeData forTitle(ColorScheme colors) => _style(
+    colors.brightness == Brightness.dark
+        ? materialThemeDark(colors)
+        : materialThemeLight(colors),
+  );
+
+  ThemeData _style(ThemeData base) {
     final fontFamily = useCustomFont.value ? _loadedFontFamily : null;
     return buildAppTheme(
       base,

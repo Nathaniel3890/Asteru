@@ -134,6 +134,30 @@ void performanceTests() {
     expect(frames.peakImages, 16 << 20);
   });
 
+  testWidgets('a restored feed is not timed as a blank feed', (tester) async {
+    final monitor = PerformanceMonitor.instance;
+    addTearDown(monitor.clear);
+    expect(monitor.measureFeed(), isNull);
+    monitor.start();
+    final old = monitor.measureFeed()!;
+    monitor.stop();
+    monitor.start();
+    old(false);
+    final restored = monitor.measureFeed()!;
+    restored(true);
+    restored(false);
+    expect(monitor.summary, isNot(contains('First feed response')));
+    expect(monitor.summary, contains('Feed refresh with content'));
+    final empty = monitor.measureFeed()!;
+    empty(false);
+    empty(true);
+    monitor.stop();
+    final rows = {for (final row in monitor.sample!.rows) row.$1: row.$2};
+    expect(rows['First feed response · median'], contains('(n=1)'));
+    expect(rows['Feed refresh with content · median'], contains('(n=1)'));
+    expect(monitor.summary, isNot(contains('AniList rate-limit wait')));
+  });
+
   testWidgets('monitor is opt-in, session scoped and stops in the background', (tester) async {
     final monitor = PerformanceMonitor.instance;
     addTearDown(monitor.clear);

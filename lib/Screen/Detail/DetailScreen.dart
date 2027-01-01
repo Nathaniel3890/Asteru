@@ -1,6 +1,8 @@
 import '../../Core/Performance/PerformanceMonitor.dart';
 import '../../Utils/Animation/TitleMotion.dart';
 import 'TitleArrival.dart';
+import 'TitlePalette.dart';
+import '../../Core/ThemeManager/Themes/DynamicThemes.dart' show getImageMainColor;
 import 'DetailTabHistory.dart';
 import 'Components/InfoLayout.dart';
 import 'dart:async';
@@ -39,7 +41,7 @@ import '../../Core/ThemeManager/LanguageSwitcher.dart';
 import '../../Widgets/Components/ScreenState.dart';
 import 'DetailState.dart';
 
-class DetailScreen extends StatefulWidget implements TitleDestination {
+class DetailScreen extends StatelessWidget implements TitleDestination {
   final Media media;
   final DetailScreenView view;
   final Mutations? mutations;
@@ -55,12 +57,32 @@ class DetailScreen extends StatefulWidget implements TitleDestination {
     this.commentId,
   });
 
+  static final _colors = TitleColors(getImageMainColor);
+
   @override
-  State<DetailScreen> createState() => _DetailScreenState();
+  Widget build(BuildContext context) {
+    final theme = find<ThemeController>();
+    final page = _TitlePage(this);
+    return Watch(() => TitlePalette(
+      cover: media.cover,
+      enabled: theme.cover.enabled.value,
+      load: _colors.resolve,
+      decorate: theme.forTitle,
+      child: page,
+    ));
+  }
 }
 
-class _DetailScreenState extends BaseScreen<DetailScreen>
-    with ScreenStateHost<DetailScreen, DetailState> {
+class _TitlePage extends StatefulWidget {
+  const _TitlePage(this.screen);
+  final DetailScreen screen;
+
+  @override
+  State<_TitlePage> createState() => _DetailScreenState();
+}
+
+class _DetailScreenState extends BaseScreen<_TitlePage>
+    with ScreenStateHost<_TitlePage, DetailState> {
   late final _history = DetailTabHistory(state.tab.value);
 
   @override
@@ -71,11 +93,11 @@ class _DetailScreenState extends BaseScreen<DetailScreen>
 
   @override
   DetailState buildState() => DetailState(
-    media: widget.media,
-    view: widget.view,
-    mutations: widget.mutations,
-    heroTag: widget.heroTag,
-    commentId: widget.commentId,
+    media: widget.screen.media,
+    view: widget.screen.view,
+    mutations: widget.screen.mutations,
+    heroTag: widget.screen.heroTag,
+    commentId: widget.screen.commentId,
   );
 
   @override

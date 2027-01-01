@@ -38,6 +38,7 @@ class PosterCard extends StatefulWidget {
   final bool focusable;
 
   final CardStyle? style;
+  final DisposableBuildContext<State<StatefulWidget>>? feedContext;
 
   final bool demo;
 
@@ -62,6 +63,7 @@ class PosterCard extends StatefulWidget {
     this.onLongPress,
     this.focusable = false,
     this.style,
+    this.feedContext,
     this.demo = false,
     this.heroTag,
   });
@@ -74,6 +76,7 @@ class PosterCard extends StatefulWidget {
     VoidCallback? onTap,
     VoidCallback? onLongPress,
     this.style,
+    this.feedContext,
     bool skeleton = false,
   }) : title = item.title,
        imageUrl = item.imageUrl,
@@ -524,6 +527,7 @@ class _PosterCardState extends State<PosterCard> {
     }
     return cachedNetworkImage(
       direct: true,
+      feedContext: widget.feedContext,
       imageUrl: widget.imageUrl ?? '',
       fit: BoxFit.cover,
       cacheWidth: artworkWidth(s.itemWidth, MediaQuery.devicePixelRatioOf(context)),

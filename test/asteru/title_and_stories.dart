@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:dartotsu/Screen/Detail/TitlePalette.dart';
 import 'package:dartotsu/Core/Performance/PerformanceMonitor.dart';
 import 'package:dartotsu/Screen/Detail/TitleArrival.dart';
 import 'package:dartotsu/Screen/Social/Stories/StoryMotion.dart';
@@ -7,6 +10,120 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void titleAndStoryTests() {
+  testWidgets('nested title colors leave the feed and earlier title intact', (tester) async {
+    final nav = GlobalKey<NavigatorState>();
+    final base = ThemeData(colorSchemeSeed: Colors.blue);
+    final red = ColorScheme.fromSeed(seedColor: Colors.red);
+    final green = ColorScheme.fromSeed(seedColor: Colors.green);
+    final reads = <String>[];
+    var builds = 0;
+    await tester.pumpWidget(MaterialApp(
+      navigatorKey: nav,
+      theme: base,
+      home: Builder(builder: (context) {
+        builds++;
+        return Text('Feed', style: TextStyle(color: Theme.of(context).colorScheme.primary));
+      }),
+    ));
+    await tester.pumpAndSettle();
+    final original = builds;
+    Future<void> open(String name) async {
+      nav.currentState!.push(PageRouteBuilder<void>(
+        transitionDuration: const Duration(milliseconds: 210),
+        reverseTransitionDuration: const Duration(milliseconds: 145),
+        pageBuilder: (_, _, _) => TitlePalette(
+          cover: name,
+          enabled: true,
+          load: (url, brightness) async {
+            reads.add(url);
+            return url == 'first' ? red : green;
+          },
+          decorate: (scheme) => ThemeData(colorScheme: scheme),
+          child: Builder(builder: (context) => Text(name,
+              style: TextStyle(color: Theme.of(context).colorScheme.primary))),
+        ),
+      ));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(reads, isNot(contains(name)));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pumpAndSettle();
+    }
+
+    Color? ink(String name) => tester.widget<Text>(find.text(name)).style?.color;
+    await open('first');
+    expect(ink('first'), red.primary);
+    await open('second');
+    expect(ink('second'), green.primary);
+    nav.currentState!.pop();
+    await tester.pumpAndSettle();
+    expect(ink('first'), red.primary);
+    await tester.pump(const Duration(milliseconds: 500));
+    nav.currentState!.pop();
+    await tester.pumpAndSettle();
+    expect(ink('Feed'), base.colorScheme.primary);
+    expect(builds, original);
+    expect(reads, ['first', 'second']);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a quick exit, disabled colors and a late poster cannot recolor a page',
+      (tester) async {
+    final old = Completer<ColorScheme>();
+    final reads = <String>[];
+    final green = ColorScheme.fromSeed(seedColor: Colors.green);
+    Widget page(String url, {bool enabled = true}) => MaterialApp(
+      home: TitlePalette(
+        enabled: enabled, cover: url,
+        load: (cover, brightness) async {
+          reads.add(cover);
+          if (cover == 'old') return old.future;
+          return green;
+        },
+        decorate: (scheme) => ThemeData(colorScheme: scheme),
+        child: Builder(builder: (context) => Text('Title',
+            style: TextStyle(color: Theme.of(context).colorScheme.primary))),
+      ),
+    );
+    const settle = Duration(milliseconds: 500);
+    await tester.pumpWidget(page('disabled', enabled: false));
+    await tester.pump(settle);
+    await tester.pumpWidget(page('quick'));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(settle);
+    expect(reads, isEmpty);
+    await tester.pumpWidget(page('old'));
+    await tester.pump(settle);
+    expect(reads, ['old']);
+    TitlePalette.update(tester.element(find.text('Title')), 'new');
+    await tester.pump(settle);
+    await tester.pumpAndSettle();
+    old.complete(ColorScheme.fromSeed(seedColor: Colors.red));
+    await tester.pumpAndSettle();
+    expect(reads, ['old', 'new']);
+    expect(tester.widget<Text>(find.text('Title')).style?.color, green.primary);
+    expect(tester.takeException(), isNull);
+  });
+
+  test('cover colors cache the active brightness and evict old entries', () async {
+    var reads = 0;
+    final palette = TitleColors((url, brightness) async {
+      reads++;
+      return ColorScheme.fromSeed(seedColor: Colors.indigo, brightness: brightness);
+    });
+    final first = await palette.resolve('0', Brightness.dark);
+    expect(await palette.resolve('0', Brightness.dark), same(first));
+    expect((await palette.resolve('0', Brightness.light)).brightness, Brightness.light);
+    expect(reads, 2);
+    for (var i = 1; i <= 11; i++) {
+      await palette.resolve('$i', Brightness.dark);
+    }
+    await palette.resolve('0', Brightness.dark);
+    expect(reads, 14);
+  });
+
   for (final mode in ['finish', 'interrupt', 'instant']) {
     testWidgets('title opens and backs out with the feed intact ($mode)', (tester) async {
       var builds = 0;

@@ -5,6 +5,7 @@ import 'dart:collection';
 import 'dart:convert';
 
 import '../../../Core/NetworkManager/NetworkManager.dart';
+import '../../../Core/Performance/PerformanceMonitor.dart';
 import '../../../Utils/Functions/SnackBar.dart';
 import '../../../Core/State/State.dart';
 import '../../../Core/ThemeManager/LanguageSwitcher.dart';
@@ -57,9 +58,11 @@ class AnilistClient {
       _active++;
       return;
     }
+    final finish = PerformanceMonitor.instance.measure(LoadStep.apiQueue);
     final turn = Completer<void>();
     _queue.add(turn);
     await turn.future;
+    finish?.call();
   }
 
   void _release() {
@@ -77,7 +80,9 @@ class AnilistClient {
     if (left > _maxWait) {
       throw AnilistException('Rate limited, wait ${left}s');
     }
+    final finish = PerformanceMonitor.instance.measure(LoadStep.apiLimit);
     await Future<void>.delayed(Duration(seconds: left));
+    finish?.call();
   }
 
   Map<String, String> _headers(bool useToken) {

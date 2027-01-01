@@ -211,14 +211,14 @@ class ScreenWidgetListState extends ScreenState {
     error.value = null;
     List<ScreenWidget>? last;
     try {
-      final finish = PerformanceMonitor.instance.measure(LoadStep.feed);
+      final finish = PerformanceMonitor.instance.measureFeed();
       final stream = StreamIterator(loader());
       _active = stream;
       final applied = <String, ScreenWidget>{};
       while (await stream.moveNext()) {
         if (!mounted) return;
         final list = stream.current;
-        if (list.isNotEmpty) finish?.call();
+        if (list.isNotEmpty) finish?.call(current.isNotEmpty);
         last = list;
         patch(list, applied);
         loaded.value = true;

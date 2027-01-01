@@ -45,6 +45,7 @@ Widget cachedNetworkImage({
   double? height,
   int? cacheWidth,
   bool direct = false,
+  DisposableBuildContext<State<StatefulWidget>>? feedContext,
   Widget Function(BuildContext, String)? placeholder,
   Widget Function(BuildContext, String, dynamic)? errorWidget,
 }) {
@@ -101,9 +102,16 @@ Widget cachedNetworkImage({
   // Flutter's scroll-aware Image without a separate fade per cover. Keep
   // the same disk provider and the same sized keys in the memory cache.
   if (direct) {
+    final sized = ResizeImage.resizeIfNeeded(
+      decodeWidth, decodeHeight, CachedNetworkImageProvider(imageUrl),
+    );
     return Image(
-      image: ResizeImage.resizeIfNeeded(
-        decodeWidth, decodeHeight, CachedNetworkImageProvider(imageUrl),
+      // Image handles the nearest (horizontal) row. Use the feed context
+      // too, so a fast vertical fling needn't decode every passing row.
+      // Already cached artwork can resolve immediately on both axes.
+      image: feedContext == null ? sized : ScrollAwareImageProvider<Object>(
+        context: feedContext,
+        imageProvider: sized,
       ),
       width: width,
       height: height,

@@ -26,7 +26,7 @@ import '../../Core/Services/Model/Media.dart';
 import '../../Core/Services/Screens/DetailCache.dart';
 import '../../Core/State/State.dart';
 import '../../Core/ThemeManager/LanguageSwitcher.dart';
-import '../../Core/ThemeManager/ThemeController.dart';
+import 'TitlePalette.dart';
 import '../../Utils/Extensions/ContextExtensions.dart';
 import '../../Utils/Nav/KeyboardMode.dart';
 import '../../Utils/Functions/NavigateToScreen.dart';
@@ -139,12 +139,9 @@ class DetailState extends ScreenState {
   @override
   void onInit() {
     FocusManager.instance.addListener(_keepFocusVisible);
-    final theme = find<ThemeController>();
-    // onClose clears this owner when the reverse flight finishes. Listening
-    // to ModalRoute on the screen itself would rebuild the whole title on
-    // Back and could change the app-wide palette mid-transition.
-    theme.cover.set(this, host.media.value.cover);
-    _coverSub = onChange(host.media, (m) => theme.cover.set(this, m.cover));
+    _coverSub = onChange(host.media, (m) {
+      if (mounted) TitlePalette.update(context, m.cover);
+    });
     _sessionSub = onChange(ResumeStore.sessionTick, (_) {
       if (ResumeStore.sessionKey == '${view.service.id}/${media.id}') {
         unawaited(load(force: true));
@@ -163,7 +160,6 @@ class DetailState extends ScreenState {
     _loadRun++;
     _coverSub?.dispose();
     _sessionSub?.dispose();
-    find<ThemeController>().cover.clear(this);
     FocusManager.instance.removeListener(_keepFocusVisible);
     _snapTimer?.cancel();
     scroll.dispose();

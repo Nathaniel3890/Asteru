@@ -115,6 +115,9 @@ jobs:
             test/asteru/title_and_stories.dart \
             lib/Utils/Extensions/CardStyleMetrics.dart \
             lib/Widgets/Components/ThemedContainer.dart \
+            lib/Api/Services/Anilist/Queries/GetHomePageData.dart \
+            lib/Core/ThemeManager/ThemeController.dart \
+            lib/Screen/Detail/TitlePalette.dart \
             lib/Screen/Navbar.dart \
             lib/Api/Services/Anilist/Seasonal.dart \
             lib/Api/Services/Anilist/Mutations.dart \

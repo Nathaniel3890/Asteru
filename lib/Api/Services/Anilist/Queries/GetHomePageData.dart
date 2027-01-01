@@ -50,15 +50,22 @@ extension on AnilistQueries {
   Future<Map<String, List<Media>>> _parseSections(
     String gql,
     List<String> sections,
-  ) async => compute(_parseHome, {
-    'body': await client.queryRaw(gql),
-    'sections': sections,
-    'removeList': AnilistPref.removeList.value,
-    'hidePrivate': AnilistPref.hidePrivate.value,
-    'excludeList': AnilistPref.excludeListActive,
-    'continueAnime': anilistContinueOrder.read(anime: true),
-    'continueManga': anilistContinueOrder.read(anime: false),
-  });
+  ) => client.read<Map<String, List<Media>>>(
+    gql,
+    // Share the same short-lived, session-scoped reads as Anime/Manga.
+    // Mutations invalidate them and an explicit pull always requests fresh data.
+    reuse: true,
+    fresh: SectionReload.manual,
+    decode: (body) => compute(_parseHome, {
+      'body': body,
+      'sections': sections,
+      'removeList': AnilistPref.removeList.value,
+      'hidePrivate': AnilistPref.hidePrivate.value,
+      'excludeList': AnilistPref.excludeListActive,
+      'continueAnime': anilistContinueOrder.read(anime: true),
+      'continueManga': anilistContinueOrder.read(anime: false),
+    }),
+  );
 }
 
 String homeSelection(List<String> wanted, int id, String sort, {required bool excludeList}) {

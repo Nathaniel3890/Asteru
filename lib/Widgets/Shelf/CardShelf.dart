@@ -54,6 +54,7 @@ class CardShelf extends StatefulWidget {
 
 class _CardShelfState extends State<CardShelf> {
   final state = CardShelfState();
+  DisposableBuildContext<State<StatefulWidget>>? _feed;
   int _direction = 1;
   bool _scrolled = false;
   bool _entrance = true;
@@ -92,6 +93,8 @@ class _CardShelfState extends State<CardShelf> {
     // Main tabs already have a page entrance. Avoid an animation controller
     // per poster on top of that, including for off-screen cached shelves.
     if (FeedViewport.of(context) != null) {
+      // Above the inner row, the nearest scrollable is the vertical feed.
+      _feed = DisposableBuildContext(this);
       _entrance = false;
       return;
     }
@@ -100,6 +103,12 @@ class _CardShelfState extends State<CardShelf> {
         position == null ||
         !position.hasPixels ||
         position.pixels < MediaQuery.sizeOf(context).height * 0.25;
+  }
+
+  @override
+  void dispose() {
+    _feed?.dispose();
+    super.dispose();
   }
 
   @override
@@ -294,7 +303,11 @@ class _CardShelfState extends State<CardShelf> {
   }
 
   Widget _cardFor(int index, ShelfCardItem item) {
-    final defaultCard = PosterCard.item(item, style: widget.styleOverride);
+    final defaultCard = PosterCard.item(
+      item,
+      style: widget.styleOverride,
+      feedContext: _feed,
+    );
     final card = item.cardBuilder?.call(defaultCard) ?? defaultCard;
     if (!_entrance || _scrolled) return card;
     return card.animateHorizontalEntrance(

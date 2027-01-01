@@ -13,6 +13,9 @@ enum LoadStep {
   swipe('Tab selection to layout'),
   saved('Saved feed'),
   feed('First feed response'),
+  refresh('Feed refresh with content'),
+  apiQueue('AniList request queue'),
+  apiLimit('AniList rate-limit wait'),
   season('Season page'),
   detail('Title details');
 
@@ -320,13 +323,26 @@ class PerformanceMonitor extends NavigatorObserver with WidgetsBindingObserver {
     WidgetsBinding.instance.addPostFrameCallback(capture);
   }
 
-  /// In-flight operations cannot spill into a later recording.
   VoidCallback? measure(LoadStep step) {
+    final finish = _startLoad();
+    return finish == null ? null : () => finish(step);
+  }
+
+  /// A restored snapshot can reach the feed while the request is in flight.
+  /// Classify at the first response, before applying it to the visible list.
+  ValueChanged<bool>? measureFeed() {
+    final finish = _startLoad();
+    return finish == null ? null : (hasRows) =>
+        finish(hasRows ? LoadStep.refresh : LoadStep.feed);
+  }
+
+  /// In-flight operations cannot spill into a later recording.
+  ValueChanged<LoadStep>? _startLoad() {
     if (!running.value) return null;
     final owner = _sample!;
     final start = _elapsed.elapsedMicroseconds;
     var ended = false;
-    return () {
+    return (step) {
       if (ended || !running.value || !identical(_sample, owner)) return;
       ended = true;
       owner.load(step, _elapsed.elapsedMicroseconds - start);

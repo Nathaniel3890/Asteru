@@ -180,9 +180,9 @@ class _ScreenWidgetListState extends State<ScreenWidgetList>
             context,
             controller: state.scroll,
             physics: const AlwaysScrollableScrollPhysics(),
-            // Keep a half screen ready without decoding full rows far
-            // beyond both edges of every retained tab.
-            cacheExtent: (MediaQuery.sizeOf(context).height * .5).clamp(240.0, 480.0),
+            // Give slow drags more time to prepare the next row. A fast
+            // fling defers uncached posters through the feed context.
+            cacheExtent: (MediaQuery.sizeOf(context).height * .6).clamp(280.0, 560.0),
             children: [
               if (widget.homeSliver != null)
                 widget.homeSliver!(state, list.toList(),
