@@ -64,7 +64,7 @@ class _StoriesRowState extends State<StoriesRow> {
   }
 
   void _reveal(String userId) {
-    if (!_scroll.hasClients) return;
+    if (!mounted || !_scroll.hasClients) return;
     final items = [?_own.value, ..._ordered(StorySeen.read(widget.service))];
     final index = items.indexWhere((g) => g.user.id == userId);
     if (index < 0) return;
@@ -166,17 +166,22 @@ class _StoriesRowState extends State<StoriesRow> {
     final index = playable.indexWhere((g) => g.user.id == group.user.id);
     if (index < 0) return;
     unawaited(HapticFeedback.selectionClick());
+    String? lastUser;
     await navigateToPage(
       context,
       StoryViewer(
         service: widget.service,
         groups: playable,
         initialGroup: index,
-        onUserChanged: _reveal,
+        onUserChanged: (id) => lastUser = id,
       ),
       hero: true,
     );
-    if (mounted) _seenTick.fire();
+    if (!mounted) return;
+    _seenTick.fire();
+    // Reorder and reveal once on return, never animate the hidden row.
+    final id = lastUser;
+    if (id != null) WidgetsBinding.instance.addPostFrameCallback((_) => _reveal(id));
   }
 
   static final _placeholder = StoryGroup(

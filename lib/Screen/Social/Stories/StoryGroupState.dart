@@ -1,3 +1,4 @@
+import '../../../Core/Performance/PerformanceMonitor.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -47,6 +48,7 @@ class StoryGroupState extends ScreenState {
     final first = items.indexWhere((a) => !seen.contains(a.id));
     index.value = first < 0 ? 0 : first;
     holdSub = onChange(hold, (_) => onSwipeHold());
+    if (hold.value) onSwipeHold();
     if (active) start();
   }
 
@@ -104,6 +106,7 @@ class StoryGroupState extends ScreenState {
   void next() {
     if (!mounted) return;
     if (index.value < items.length - 1) {
+      PerformanceMonitor.instance.mark(FrameActivity.storySkip);
       forward.value = true;
       index.value++;
       start();
@@ -114,6 +117,7 @@ class StoryGroupState extends ScreenState {
 
   void previous() {
     if (index.value > 0) {
+      PerformanceMonitor.instance.mark(FrameActivity.storySkip);
       forward.value = false;
       index.value--;
       start();

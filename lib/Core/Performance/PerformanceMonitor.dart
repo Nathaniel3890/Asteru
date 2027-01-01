@@ -18,13 +18,28 @@ enum LoadStep {
   final String label;
 }
 
+// Anonymous marker only. Do not store route names, objects or arguments.
+const titleRouteSettings = RouteSettings(name: '/title');
+const storiesRouteSettings = RouteSettings(name: '/stories');
+
 /// First matching activity owns the frame when animations overlap.
 enum FrameActivity {
+  titleBack('Closing title'),
+  titleOpen('Opening title'),
+  storyGroup('Changing friends'),
+  storySkip('Skipping stories'),
   navigation('Page transitions'),
+  titleTab('Title section change'),
+  titleScroll('Title scroll'),
   swipe('Tab swipes'),
   tap('Tab changes'),
   row('Card rows'),
   scroll('Feed scroll'),
+  afterOpen('After opening'),
+  afterBack('After closing'),
+  storyView('Story on screen'),
+  titleView('Title on screen'),
+  mainView('Main tabs on screen'),
   other('Other');
 
   const FrameActivity(this.label);
@@ -37,7 +52,14 @@ class _FrameCounts {
   int ui = 0;
   int raster = 0;
 
-  String get summary => '$slow/$total · UI $ui · raster $raster';
+  int longFrames = 0;
+  int worstUs = 0;
+
+  String get summary {
+    final counts = '$slow/$total · UI $ui · raster $raster';
+    if (longFrames == 0) return counts;
+    return '$counts · ≥50 ms $longFrames · peak ${(worstUs / 1000).toStringAsFixed(1)} ms';
+  }
 }
 
 class FrameSamples {
@@ -92,7 +114,12 @@ class FrameSamples {
       slow++;
       group.slow++;
     }
-    if (math.max(buildUs, rasterUs) >= 50000) longFrames++;
+    final longest = math.max(buildUs, rasterUs);
+    if (longest >= 50000) {
+      longFrames++;
+      group.longFrames++;
+      group.worstUs = math.max(group.worstUs, longest);
+    }
   }
 
   void memory(int rss, int images) {
@@ -138,7 +165,7 @@ class FrameSamples {
 
 /// One optional, foreground-only capture. No per-frame widget updates,
 /// screenshots, file writes or telemetry. Sort only when viewing the report.
-class PerformanceMonitor with WidgetsBindingObserver {
+class PerformanceMonitor extends NavigatorObserver with WidgetsBindingObserver {
   PerformanceMonitor._();
   static final instance = PerformanceMonitor._();
   static const duration = Duration(seconds: 60);
@@ -148,6 +175,33 @@ class PerformanceMonitor with WidgetsBindingObserver {
   Timer? _memoryTimer;
   FrameSamples? _sample;
   FrameActivity? _queued;
+  FrameActivity _surface = FrameActivity.other;
+  FrameActivity? _after;
+  int _untilUs = 0;
+
+  @override
+  void didChangeTop(Route<dynamic> topRoute, Route<dynamic>? previousTopRoute) {
+    final settings = topRoute.settings;
+    if (identical(settings, titleRouteSettings)) {
+      _surface = FrameActivity.titleView;
+    } else if (identical(settings, storiesRouteSettings)) {
+      _surface = FrameActivity.storyView;
+    } else {
+      _surface = settings.name == Navigator.defaultRouteName
+          ? FrameActivity.mainView : FrameActivity.other;
+    }
+    _after = null;
+  }
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (identical(route.settings, titleRouteSettings)) mark(FrameActivity.titleOpen);
+  }
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (identical(route.settings, titleRouteSettings)) mark(FrameActivity.titleBack);
+  }
 
   FrameSamples? get sample => _sample;
   int get elapsedSeconds => _elapsed.elapsed.inSeconds;
@@ -155,6 +209,7 @@ class PerformanceMonitor with WidgetsBindingObserver {
     'Asteru performance · ${elapsedSeconds}s',
     for (final pair in _sample?.rows ?? const <(String, String)>[]) '${pair.$1}  ${pair.$2}',
     'Slow frame = UI build or raster longer than the display budget.',
+    'After opening/closing covers the next 400 ms without another tracked gesture.',
     'Memory is sampled. Only reported Flutter frames are included.',
   ].join('\n');
 
@@ -163,6 +218,7 @@ class PerformanceMonitor with WidgetsBindingObserver {
     _sample = FrameSamples();
     _elapsed..reset()..start();
     running.value = true;
+    _followFrames(_sample!);
     WidgetsBinding.instance
       ..addObserver(this)
       ..addTimingsCallback(_frames);
@@ -175,6 +231,8 @@ class PerformanceMonitor with WidgetsBindingObserver {
     if (!running.value) return;
     _elapsed.stop();
     _queued = null;
+    _after = null;
+    _untilUs = 0;
     _memoryTimer?.cancel();
     _limit?.cancel();
     WidgetsBinding.instance
@@ -220,25 +278,38 @@ class PerformanceMonitor with WidgetsBindingObserver {
     }
   }
 
-  /// Pointer events can precede vsync. Read the frame ID after painting.
-  /// This neither schedules frames nor rebuilds widgets while measuring.
+  // Cache only one activity per frame. A title transition takes priority
+  // over a list that happens to be settling behind it.
   void mark(FrameActivity activity) {
     if (!running.value) return;
     final previous = _queued;
-    if (previous != null) {
-      if (activity.index < previous.index) _queued = activity;
-      return;
-    }
-    _queued = activity;
-    final owner = _sample!;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (previous == null || activity.index < previous.index) _queued = activity;
+  }
+
+  /// Post-frame callbacks do not schedule frames. While recording, label the
+  /// frames Flutter actually paints, including quiet frames with no gesture.
+  void _followFrames(FrameSamples owner) {
+    void capture(Duration _) {
       if (!running.value || !identical(owner, _sample)) return;
-      final pending = _queued;
+      final now = _elapsed.elapsedMicroseconds;
+      final activity = _queued;
       _queued = null;
-      if (pending != null) {
-        owner.markFrame(PlatformDispatcher.instance.frameData.frameNumber, pending);
+      if (activity == FrameActivity.titleOpen || activity == FrameActivity.titleBack) {
+        _after = activity == FrameActivity.titleOpen
+            ? FrameActivity.afterOpen : FrameActivity.afterBack;
+        _untilUs = now + 400000;
+      } else if (activity != null || now >= _untilUs) {
+        _after = null;
       }
-    });
+      final label = activity ?? _after ?? _surface;
+      if (label != FrameActivity.other) {
+        owner.markFrame(PlatformDispatcher.instance.frameData.frameNumber, label);
+      }
+      if (owner.count < FrameSamples.capacity) {
+        WidgetsBinding.instance.addPostFrameCallback(capture);
+      }
+    }
+    WidgetsBinding.instance.addPostFrameCallback(capture);
   }
 
   /// In-flight operations cannot spill into a later recording.

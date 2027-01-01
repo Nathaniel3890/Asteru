@@ -11,7 +11,8 @@ import '../../../Utils/Animation/WidgetAnimations.dart';
 import '../../../Utils/Extensions/ContextExtensions.dart';
 import '../../../Utils/Extensions/StringExtensions.dart';
 import '../../../Utils/Functions/TimeAgo.dart';
-import '../../../Widgets/Components/BlurredImage.dart';
+import '../../../Core/Performance/PerformanceMonitor.dart';
+import 'StoryMotion.dart';
 import '../../../Widgets/Components/AniHtml.dart';
 import '../../../Widgets/Components/CachedNetworkImage.dart';
 import '../../../Widgets/Components/Clickable.dart';
@@ -33,7 +34,7 @@ import 'StoryGroupState.dart';
 import 'StoryDismissRegion.dart';
 import 'StoryViewerState.dart';
 
-class StoryViewer extends StatefulWidget {
+class StoryViewer extends StatefulWidget implements StoriesDestination {
   final MediaService service;
   final List<StoryGroup> groups;
   final int initialGroup;
@@ -88,45 +89,18 @@ class _StoryViewerState extends State<StoryViewer>
           state.dragging.value = false;
           state.hold.value = false;
         },
-        child: GestureDetector(
-          behavior: HitTestBehavior.translucent,
-          onHorizontalDragStart: (_) => state.hold.value = true,
-          onHorizontalDragCancel: () {
-            if (!state.dragging.value) state.hold.value = false;
-          },
-          onHorizontalDragUpdate: (d) {
-            if (state.dragging.value || !state.pages.hasClients) return;
-            final position = state.pages.position;
-            position.jumpTo(
-              (position.pixels - d.delta.dx).clamp(
-                position.minScrollExtent,
-                position.maxScrollExtent,
-              ),
-            );
-          },
-          onHorizontalDragEnd: (d) {
-            if (state.dragging.value) return;
-            state.hold.value = false;
-            if (!state.pages.hasClients) return;
-            final page = state.pages.page ?? state.current.value.toDouble();
-            final velocity = d.primaryVelocity ?? 0;
-            var target = page.round();
-            if (velocity < -350) {
-              target = page.floor() + 1;
-            } else if (velocity > 350) {
-              target = page.ceil() - 1;
+        child: NotificationListener<ScrollNotification>(
+          onNotification: (event) {
+            if (event.depth != 0 || event.metrics.axis != Axis.horizontal) return false;
+            if (event is ScrollStartNotification) {
+              state.hold.value = true;
+            } else if (event is ScrollEndNotification && !state.dragging.value) {
+              state.hold.value = false;
             }
-            target = target.clamp(0, widget.groups.length - 1);
-            if (target != state.current.value) {
-              unawaited(HapticFeedback.selectionClick());
+            if (event is ScrollUpdateNotification) {
+              PerformanceMonitor.instance.mark(FrameActivity.storyGroup);
             }
-            unawaited(
-              state.pages.animateToPage(
-                target,
-                duration: animDuration(380),
-                curve: Curves.easeOutCubic,
-              ),
-            );
+            return false;
           },
           child: AnimatedContainer(
             duration: state.dragging.value && state.drag.value > 0
@@ -141,34 +115,15 @@ class _StoryViewerState extends State<StoryViewer>
               borderRadius: BorderRadius.circular(progress * 32),
               child: PageView.builder(
                 controller: state.pages,
-                physics: const NeverScrollableScrollPhysics(),
+                physics: const ClampingScrollPhysics(),
                 itemCount: widget.groups.length,
                 onPageChanged: (i) {
+                  if (state.current.value != i) unawaited(HapticFeedback.selectionClick());
                   state.current.value = i;
                   widget.onUserChanged?.call(widget.groups[i].user.id);
                 },
-                itemBuilder: (context, i) => AnimatedBuilder(
-                  animation: state.pages,
-                  builder: (context, child) {
-                    final page =
-                        state.pages.hasClients &&
-                            state.pages.position.haveDimensions
-                        ? state.pages.page ?? state.current.value.toDouble()
-                        : state.current.value.toDouble();
-                    final delta = (page - i).clamp(-1.0, 1.0);
-                    return Opacity(
-                      opacity: 1 - delta.abs() * 0.5,
-                      child: Transform(
-                        alignment: delta > 0
-                            ? AlignmentDirectional.centerEnd
-                            : AlignmentDirectional.centerStart,
-                        transform: Matrix4.identity()
-                          ..setEntry(3, 2, 0.0012)
-                          ..rotateY(-delta * 0.55),
-                        child: child,
-                      ),
-                    );
-                  },
+                itemBuilder: (context, i) => HeroMode(
+                  enabled: i == current,
                   child: _StoryGroupPage(
                     key: ValueKey(widget.groups[i].user.id),
                     service: widget.service,
@@ -312,74 +267,42 @@ class _StoryGroupPageState extends State<_StoryGroupPage>
     final url =
         [a.media?.cover, a.media?.banner, a.user?.banner, a.user?.avatar]
             .whereType<String>().where((s) => s.isNotEmpty).firstOrNull;
-    return AnimatedSwitcher(
-      duration: animDuration(130),
-      child: KeyedSubtree(
-        key: ValueKey('bg-${a.id}'),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: AlignmentDirectional.topStart,
-                  end: AlignmentDirectional.bottomEnd,
-                  colors: [
-                    scheme.primaryContainer.withValues(alpha: 0.9),
-                    scheme.surface,
-                    scheme.tertiaryContainer.withValues(alpha: 0.8),
-                  ],
-                ),
+    return RepaintBoundary(
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: AlignmentDirectional.topStart,
+                end: AlignmentDirectional.bottomEnd,
+                colors: [
+                  scheme.primaryContainer.withValues(alpha: 0.9),
+                  scheme.surface,
+                  scheme.tertiaryContainer.withValues(alpha: 0.8),
+                ],
               ),
             ),
-            if (url != null)
-              AnimatedBuilder(
-                animation: state.timer,
-                builder: (_, child) => Transform.scale(
-                  scale: 1.04 + 0.1 * state.timer.value,
-                  child: child,
-                ),
-                child: SizedBox.expand(
-                  child: RepaintBoundary(child: BlurredImage(url: url,
-                    fallback: a.media?.banner ?? a.user?.banner, saturation: 1.2)),
-                ),
-              ),
-            ColoredBox(color: Colors.black.withValues(alpha: 0.42)),
-          ],
-        ),
+          ),
+          if (url != null)
+            StoryBackdrop(url: url, fallback: a.media?.banner ?? a.user?.banner),
+          ColoredBox(color: Colors.black.withValues(alpha: 0.42)),
+        ],
       ),
     );
   }
 
   Widget _content(BuildContext context) {
     final a = state.story;
-    final top = MediaQuery.paddingOf(context).top;
-    final bottom = MediaQuery.paddingOf(context).bottom;
+    final padding = MediaQuery.paddingOf(context);
     return Positioned.fill(
-      top: top + 86,
-      bottom: bottom + 96,
-      child: AnimatedSwitcher(
-        layoutBuilder: (current, previous) => Stack(fit: StackFit.expand,
-          children: [...previous, ?current]),
-        duration: animDuration(125),
-        switchInCurve: Curves.easeOutCubic,
-        transitionBuilder: (child, animation) => FadeTransition(
-          opacity: animation,
-          child: SlideTransition(
-            position: Tween<Offset>(
-              begin: Offset(state.forward.value ? 0.12 : -0.12, 0),
-              end: Offset.zero,
-            ).animate(animation),
-            child: ScaleTransition(
-              scale: Tween<double>(begin: 0.94, end: 1).animate(animation),
-              child: child,
-            ),
-          ),
-        ),
-        child: KeyedSubtree(
-          key: ValueKey('c-${a.id}'),
-          child: a.kind == ActivityKind.list ? _listBody(a) : _textBody(a),
-        ),
+      top: padding.top + 86,
+      bottom: padding.bottom + 96,
+      child: StorySlide(
+        id: a.id,
+        forward: state.forward.value,
+        duration: animationsOff ? Duration.zero : animDuration(125),
+        child: a.kind == ActivityKind.list ? _listBody(a) : _textBody(a),
       ),
     );
   }
@@ -394,35 +317,10 @@ class _StoryGroupPageState extends State<_StoryGroupPage>
       end: 12,
       child: Column(
         children: [
-          Row(
-            children: [
-              for (var i = 0; i < state.items.length; i++)
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 2),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(4),
-                      child: SizedBox(
-                        height: 4,
-                        child: i == state.index.value
-                            ? AnimatedBuilder(
-                                animation: state.timer,
-                                builder: (_, _) => LinearProgressIndicator(
-                                  value: state.timer.value,
-                                  backgroundColor: Colors.white24,
-                                  color: Colors.white,
-                                ),
-                              )
-                            : LinearProgressIndicator(
-                                value: i < state.index.value ? 1 : 0,
-                                backgroundColor: Colors.white24,
-                                color: Colors.white,
-                              ),
-                      ),
-                    ),
-                  ),
-                ),
-            ],
+          StoryProgress(
+            count: state.items.length,
+            index: state.index.value,
+            progress: state.timer,
           ),
           const SizedBox(height: 12),
           Row(
@@ -685,7 +583,7 @@ class _StoryGroupPageState extends State<_StoryGroupPage>
                       boxShadow: [
                         BoxShadow(
                           color: Colors.black.withValues(alpha: 0.5),
-                          blurRadius: 36,
+                          blurRadius: 20,
                           offset: const Offset(0, 16),
                         ),
                       ],
@@ -697,6 +595,9 @@ class _StoryGroupPageState extends State<_StoryGroupPage>
                         height: height,
                         child: cachedNetworkImage(
                           imageUrl: media.cover,
+                          direct: true,
+                          cacheWidth: artworkWidth(width,
+                              MediaQuery.devicePixelRatioOf(context), limit: 864),
                           fit: BoxFit.cover,
                           width: width,
                           height: height,

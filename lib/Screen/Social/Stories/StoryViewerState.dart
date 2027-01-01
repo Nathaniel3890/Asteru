@@ -1,8 +1,11 @@
 import '../../../Utils/Animation/WidgetAnimations.dart';
 import 'dart:async';
+import 'StorySeen.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
+import '../../../Core/Performance/PerformanceMonitor.dart';
 
 import '../../../Core/State/State.dart';
 import '../../../Widgets/Components/ScreenState.dart';
@@ -28,6 +31,7 @@ class StoryViewerState extends ScreenState {
 
   @override
   void onClose() {
+    StorySeen.flush();
     unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
     pages.dispose();
   }
@@ -39,7 +43,7 @@ class StoryViewerState extends ScreenState {
       if (index >= groupCount) close();
       return;
     }
-    unawaited(HapticFeedback.selectionClick());
+    PerformanceMonitor.instance.mark(FrameActivity.storyGroup);
     unawaited(
       pages.animateToPage(
         index,

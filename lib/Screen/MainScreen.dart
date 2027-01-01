@@ -1,3 +1,4 @@
+import '../Utils/Animation/TitleMotion.dart';
 import 'dart:async';
 import '../Utils/Functions/DisplayMode.dart';
 import '../Core/Offline/OfflineMode.dart';
@@ -31,6 +32,9 @@ class MainScreen extends StatefulWidget {
 
 class MainScreenState extends BaseScreen<MainScreen>
     with ScreenStateHost<MainScreen, MainState> {
+  @override
+  Widget build(BuildContext context) => TitleUnderlay(child: super.build(context));
+
   @override
   bool get safeArea => false;
 

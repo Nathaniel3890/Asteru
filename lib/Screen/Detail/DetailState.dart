@@ -68,7 +68,7 @@ class DetailState extends ScreenState {
   final ready = false.live;
   final favouriteBusy = false.live;
   late final tab = _initialTab().live;
-  late final visited = <int>[0, tab.value].liveList;
+  late final visited = <int>[tab.value].liveList;
 
   int _initialTab() {
     if (commentId != null) return 2;
@@ -158,6 +158,7 @@ class DetailState extends ScreenState {
 
   @override
   void onClose() {
+    _loadRun++;
     _coverSub?.dispose();
     _sessionSub?.dispose();
     find<ThemeController>().cover.clear(this);
@@ -216,6 +217,7 @@ class DetailState extends ScreenState {
         view.service.id,
         host.media.value.id,
       );
+      if (run != _loadRun) return;
       if (snapshot != null) {
         host.update(snapshot.media);
         find<PendingWrites>().overlay(view.service.id, host.media.value);

@@ -250,7 +250,10 @@ class _FeedPagerState extends State<FeedPager> with SingleTickerProviderStateMix
             enabled: i == widget.index,
             child: ExcludeFocus(
               excluding: i != widget.index,
-              child: widget.builder(context, i),
+              child: HeroMode(
+                enabled: i == widget.index,
+                child: widget.builder(context, i),
+              ),
             ),
           ),
         ),

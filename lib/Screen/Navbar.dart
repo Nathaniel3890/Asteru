@@ -19,6 +19,7 @@ class FloatingBottomNavBar extends StatefulWidget {
   final ValueChanged<int> onTabSelected;
   final List<NavItem> items;
   final bool standalone;
+  final bool animateEntrance;
   final bool swipeable;
   final ValueNotifier<double?>? dragPage;
   final GlobalKey<DpadRegionState>? laneKey;
@@ -26,6 +27,7 @@ class FloatingBottomNavBar extends StatefulWidget {
   const FloatingBottomNavBar({
     super.key,
     this.standalone = false,
+    this.animateEntrance = true,
     this.swipeable = false,
     this.dragPage,
     this.laneKey,
@@ -234,7 +236,7 @@ class _FloatingBottomNavBarState extends State<FloatingBottomNavBar> {
       bottom: 32 + MediaQuery.paddingOf(context).bottom,
       child: Align(
         alignment: Alignment.bottomCenter,
-        child: SizedBox(
+        child: _mobileSurface(SizedBox(
           width: itemWidth * _items.length,
           height: navHeight,
           child: Stack(
@@ -286,10 +288,14 @@ class _FloatingBottomNavBarState extends State<FloatingBottomNavBar> {
               ),
             ],
           ),
-        ).animateFadeUp(begin: .2),
+        )),
       ),
     );
   }
+
+  Widget _mobileSurface(Widget bar) => RepaintBoundary(
+    child: widget.animateEntrance ? bar.animateFadeUp(begin: .2) : bar,
+  );
 
   Widget _lane(Widget child, {bool vertical = false}) {
     // The bar itself uses PositionedDirectional. Keep gesture detection

@@ -1,3 +1,4 @@
+import '../Animation/TitleMotion.dart';
 import '../../Core/Performance/PerformanceMonitor.dart';
 import '../Animation/AppMotion.dart';
 import 'package:flutter/widgets.dart';
@@ -6,11 +7,15 @@ import '../Animation/WidgetAnimations.dart';
 import '../Nav/DpadLayers.dart';
 import '../../Core/State/State.dart';
 
+abstract interface class StoriesDestination {}
+
 PageRouteBuilder<T> _route<T>(
   Widget page, {
   bool hero = false,
   bool instant = false,
 }) => PageRouteBuilder<T>(
+  settings: page is TitleDestination ? titleRouteSettings
+      : page is StoriesDestination ? storiesRouteSettings : null,
   opaque: true,
   transitionDuration: instant || animationsOff
       ? Duration.zero
@@ -22,6 +27,15 @@ PageRouteBuilder<T> _route<T>(
       page is NativeViewPage ? page : DpadEnter(child: page),
   transitionsBuilder: (context, animation, _, child) {
     if (instant || animationsOff || MediaQuery.disableAnimationsOf(context)) return child;
+    if (page is TitleDestination) {
+      if (!animation.isCompleted && !animation.isDismissed) {
+        PerformanceMonitor.instance.mark(animation.status == AnimationStatus.reverse
+            ? FrameActivity.titleBack : FrameActivity.titleOpen);
+      }
+      // Move a native-size surface a short distance. Only the shared poster
+      // scales. The banner, typography and shelves retain their raster size.
+      return TitleUnderlay.transition(animation, child);
+    }
     if (!animation.isCompleted && !animation.isDismissed) {
       PerformanceMonitor.instance.mark(FrameActivity.navigation);
     }
@@ -50,7 +64,13 @@ Future<T?> navigateToPage<T>(
   bool header = true,
   bool hero = false,
   bool instant = false,
-}) => Navigator.of(context).push(_route<T>(page, hero: hero, instant: instant || MediaQuery.disableAnimationsOf(context)));
+}) {
+  final route = _route<T>(page, hero: hero,
+      instant: instant || MediaQuery.disableAnimationsOf(context));
+  final result = Navigator.of(context).push(route);
+  if (page is TitleDestination && context.mounted) TitleUnderlay.follow(context, route);
+  return result;
+}
 
 Future<T?> replacePage<T extends Object?, R extends Object?>(
   BuildContext context,

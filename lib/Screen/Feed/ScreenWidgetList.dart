@@ -112,12 +112,6 @@ class _ScreenWidgetListState extends State<ScreenWidgetList>
       _tickers?.removeListener(_flush);
       _tickers = tickers..addListener(_flush);
     }
-    final route = ModalRoute.of(context);
-    if (route != null && !identical(route, _route)) {
-      routeObserver.unsubscribe(this);
-      _route = route;
-      routeObserver.subscribe(this, route);
-    }
   }
 
   @override
@@ -128,7 +122,7 @@ class _ScreenWidgetListState extends State<ScreenWidgetList>
   void _flush() {
     if (!mounted) return;
     if (_tickers?.value == false) state.concealHidden();
-    final animation = ModalRoute.of(context)?.secondaryAnimation;
+    final animation = _route?.secondaryAnimation;
     if (animation == null || animation.isDismissed) {
       state.flushDirty();
       return;
@@ -155,7 +149,18 @@ class _ScreenWidgetListState extends State<ScreenWidgetList>
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    return _list(context);
+    final child = _list(context);
+    // A push or pop changes the inherited route status of every retained
+    // tab. Only this listener needs the update, not the shelves below it.
+    return Builder(builder: (routeContext) {
+      final route = ModalRoute.of(routeContext);
+      if (route != null && !identical(route, _route)) {
+        routeObserver.unsubscribe(this);
+        _route = route;
+        routeObserver.subscribe(this, route);
+      }
+      return child;
+    });
   }
 
   Widget _list(BuildContext context) {

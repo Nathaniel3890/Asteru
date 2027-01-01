@@ -1,3 +1,6 @@
+import '../../Core/Performance/PerformanceMonitor.dart';
+import '../../Utils/Animation/TitleMotion.dart';
+import 'TitleArrival.dart';
 import 'DetailTabHistory.dart';
 import 'Components/InfoLayout.dart';
 import 'dart:async';
@@ -36,7 +39,7 @@ import '../../Core/ThemeManager/LanguageSwitcher.dart';
 import '../../Widgets/Components/ScreenState.dart';
 import 'DetailState.dart';
 
-class DetailScreen extends StatefulWidget {
+class DetailScreen extends StatefulWidget implements TitleDestination {
   final Media media;
   final DetailScreenView view;
   final Mutations? mutations;
@@ -58,32 +61,10 @@ class DetailScreen extends StatefulWidget {
 
 class _DetailScreenState extends BaseScreen<DetailScreen>
     with ScreenStateHost<DetailScreen, DetailState> {
-  Animation<double>? _entrance;
   late final _history = DetailTabHistory(state.tab.value);
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final animation = ModalRoute.of(context)?.animation;
-    if (identical(animation, _entrance)) return;
-    _entrance?.removeStatusListener(_settle);
-    _entrance = animation;
-    if (animation != null && !animation.isCompleted) {
-      animation.addStatusListener(_settle);
-    }
-  }
-
-  void _settle(AnimationStatus status) {
-    if (status != AnimationStatus.completed) return;
-    _entrance?.removeStatusListener(_settle);
-    if (mounted) setState(() {});
-  }
-
-  @override
-  void dispose() {
-    _entrance?.removeStatusListener(_settle);
-    super.dispose();
-  }
+  Widget build(BuildContext context) => TitleUnderlay(child: super.build(context));
 
   @override
   bool get safeArea => false;
@@ -106,6 +87,10 @@ class _DetailScreenState extends BaseScreen<DetailScreen>
 
   @override
   Widget buildContent(BuildContext context) {
+    final sections = TitleArrival(
+      preview: Watch(() => _entryPreview(context)),
+      child: Watch(() => _sheet(context)),
+    );
     final content = RefreshIndicator(
       onRefresh: () => state.load(force: true),
       child: Watch(
@@ -126,13 +111,7 @@ class _DetailScreenState extends BaseScreen<DetailScreen>
                 onFavourite: state.canFavourite ? state.toggleFavourite : null,
                 favouriteBusy: state.favouriteBusy,
                 onLayout: _editLayout,
-                onShareCard: () => unawaited(
-                  showShareCard(
-                    context,
-                    state.view.service,
-                    state.host.media.value,
-                  ),
-                ),
+                onShareCard: _shareCard,
                 actionFocus: state.actionFocus,
                 toolbarLane: state.lane(0),
                 actionsLane: state.lane(1),
@@ -140,7 +119,7 @@ class _DetailScreenState extends BaseScreen<DetailScreen>
                 horizontalEdge: state.horizontalEdge,
               ),
             ),
-            _sheet(context),
+            sections,
           ],
         ),
       ),
@@ -149,6 +128,7 @@ class _DetailScreenState extends BaseScreen<DetailScreen>
     final nav = Watch(
       () => FloatingBottomNavBar(
         standalone: true,
+        animateEntrance: false,
         laneKey: state.navLane,
         selectedIndex: state.tab.value,
         onTabSelected: _selectTab,
@@ -175,7 +155,16 @@ class _DetailScreenState extends BaseScreen<DetailScreen>
     );
     final page = Scaffold(
       backgroundColor: Colors.transparent,
-      body: FloatingNavLayout(nav: nav, content: content),
+      body: FloatingNavLayout(
+        nav: nav,
+        content: NotificationListener<ScrollUpdateNotification>(
+          onNotification: (event) {
+            PerformanceMonitor.instance.mark(FrameActivity.titleScroll);
+            return false;
+          },
+          child: content,
+        ),
+      ),
     );
     return Watch(() {
       state.tab.value;
@@ -187,20 +176,44 @@ class _DetailScreenState extends BaseScreen<DetailScreen>
     });
   }
 
+  // Keep title loading and theme requests running. Only mount the first
+  // statistics row if it actually leads this user's Info layout. Don't parse
+  // HTML, start trailer players or enumerate sources during the cover flight.
+  Widget _entryPreview(BuildContext context) {
+    const empty = SliverToBoxAdapter(child: SizedBox(height: 120));
+    if (state.tab.value != 0 || state.widgets.isEmpty) return empty;
+    final first = state.widgets.first;
+    if (infoBlock(first) != InfoBlock.stats) return empty;
+    final saved = infoPreference(state.isAnime).rx.value;
+    if (saved.isNotEmpty) {
+      final layout = InfoLayout.decode(saved, anime: state.isAnime);
+      if (layout.order.where((b) => !layout.hidden.contains(b)).firstOrNull
+          != InfoBlock.stats) return empty;
+    }
+    return SliverToBoxAdapter(child: Padding(
+      padding: EdgeInsets.only(top: Dimens.gapLg),
+      child: first.widget,
+    ));
+  }
+
   Widget _sheet(BuildContext context) {
     final scheme = context.colorScheme;
     final glass = find<ThemeController>().useGlassMode.value;
     final current = state.tab.value;
     final visited = state.visited.toList();
-    Widget keep(int index, Widget sliver) => SliverVisibility(
-      visible: current == index,
-      maintainState: true,
-      sliver: sliver,
+    Widget keep(int index, Widget sliver) => HeroMode(
+      key: ValueKey('title-section-$index'),
+      enabled: current == index,
+      child: SliverVisibility(
+        visible: current == index,
+        maintainState: true,
+        sliver: sliver,
+      ),
     );
     final group = SliverMainAxisGroup(
       slivers: [
         SliverToBoxAdapter(child: SizedBox(height: Dimens.gapLg)),
-        keep(0, _infoSliver()),
+        if (visited.contains(0)) keep(0, _infoSliver()),
         if (visited.contains(1))
           keep(
             1,
@@ -250,6 +263,10 @@ class _DetailScreenState extends BaseScreen<DetailScreen>
     );
   }
 
+  void _shareCard() => unawaited(
+    showShareCard(context, state.view.service, state.host.media.value),
+  );
+
   Future<void> _editLayout() async {
     final anime = state.isAnime;
     final pref = infoPreference(anime);
@@ -268,17 +285,11 @@ class _DetailScreenState extends BaseScreen<DetailScreen>
   }
 
   Widget _infoSliver() {
-    // Keep the header and first rows during the hero animation. Data
-    // requests continue, but expensive shelves wait for the route to settle.
-    final entering = _entrance?.status == AnimationStatus.forward;
-    final preview = !state.ready.value || entering;
-    if (entering && state.widgets.isEmpty) {
-      return const SliverToBoxAdapter(child: SizedBox(height: 120));
-    }
-    if (!entering && preview && (state.view.service.id != 'anilist' || state.widgets.isEmpty)) {
+    final preview = !state.ready.value;
+    if (preview && (state.view.service.id != 'anilist' || state.widgets.isEmpty)) {
       return SliverToBoxAdapter(child: _skeleton());
     }
-    final widgets = entering ? state.widgets.take(2).toList() : state.widgets.toList();
+    final widgets = state.widgets.toList();
     final reviews = widgets.indexWhere((item) => item.widget is ReviewsShelf);
     final trailerAt = widgets.length.clamp(0, 2);
     final themesAt = reviews < 0 ? widgets.length : reviews;
@@ -317,7 +328,7 @@ class _DetailScreenState extends BaseScreen<DetailScreen>
         ),
       if (!preview && arranged.isEmpty)
         Center(child: TextButton(onPressed: _editLayout, child: const Text('Edit Info layout'))),
-      if (preview && !entering) const LinearProgressIndicator(minHeight: 2),
+      if (preview) const LinearProgressIndicator(minHeight: 2),
     ];
     return SliverList(
       delegate: SliverChildBuilderDelegate(
@@ -335,6 +346,7 @@ class _DetailScreenState extends BaseScreen<DetailScreen>
   void _selectTab(int index, {bool resetScroll = false}) {
     final from = state.tab.value;
     if (from == index) return;
+    PerformanceMonitor.instance.mark(FrameActivity.titleTab);
     final scroll = state.scroll;
     final offset = scroll.hasClients ? scroll.offset : null;
     final saved = _history.visit(index, offset);

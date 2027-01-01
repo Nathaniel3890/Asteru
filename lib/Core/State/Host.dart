@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../Performance/PerformanceMonitor.dart';
+
 final _navigatorKey = GlobalKey<NavigatorState>();
 
 BuildContext? get appContext => _navigatorKey.currentContext;
@@ -49,7 +51,7 @@ class AppRoot extends StatelessWidget {
     localizationsDelegates: localizationsDelegates,
     supportedLocales: supportedLocales,
     locale: locale,
-    navigatorObservers: navigatorObservers,
+    navigatorObservers: [...navigatorObservers, PerformanceMonitor.instance],
     themeMode: themeMode,
     theme: theme,
     darkTheme: darkTheme,

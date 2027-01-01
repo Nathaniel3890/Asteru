@@ -217,29 +217,30 @@ class DetailHeaderDelegate extends SliverPersistentHeaderDelegate {
                   ),
                 ),
               ),
-              PositionedDirectional(
-                start: 56,
-                end: collapsed ? 56 : 140,
-                top: top,
-                height: _toolbarHeight,
-                child: IgnorePointer(
-                  child: Opacity(
-                    opacity: labelP,
-                    child: Transform.translate(
-                      offset: Offset(48 * (1 - labelP), 0),
-                      child: Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: MarqueeText(
-                          m.mainName,
-                          style: context.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
+              if (labelP > 0)
+                PositionedDirectional(
+                  start: 56,
+                  end: collapsed ? 56 : 140,
+                  top: top,
+                  height: _toolbarHeight,
+                  child: IgnorePointer(
+                    child: Opacity(
+                      opacity: labelP,
+                      child: Transform.translate(
+                        offset: Offset(48 * (1 - labelP), 0),
+                        child: Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: MarqueeText(
+                            m.mainName,
+                            style: context.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              ),
               PositionedDirectional(
                 top: top,
                 start: 6,
@@ -317,10 +318,14 @@ class DetailHeaderDelegate extends SliverPersistentHeaderDelegate {
       children: [
         url != null
             ? cachedNetworkImage(
+                direct: true,
                 imageUrl: url,
                 fit: BoxFit.cover,
                 cacheWidth: artworkWidth(
-                  MediaQuery.sizeOf(context).width, MediaQuery.devicePixelRatioOf(context),
+                  MediaQuery.sizeOf(context).width,
+                  MediaQuery.devicePixelRatioOf(context),
+                  // A portrait fallback is heavily cropped under the scrim.
+                  limit: m.banner == null ? 864 : 1440,
                 ),
               )
             : ColoredBox(color: scheme.surfaceContainerHigh),
@@ -439,8 +444,8 @@ class DetailHeaderDelegate extends SliverPersistentHeaderDelegate {
     if (tag == null) return tappable;
     return Hero(
       tag: tag,
-      flightShuttleBuilder: (_, _, _, _, toContext) =>
-          (toContext.widget as Hero).child,
+      // The overlay needs artwork only, without input, focus or press effects.
+      flightShuttleBuilder: (_, _, _, _, _) => image,
       child: tappable,
     );
   }

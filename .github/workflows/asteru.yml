@@ -105,6 +105,14 @@ jobs:
             test/asteru/performance.dart \
             lib/Screen/Home/Components/HeaderAvatar.dart \
             lib/Widgets/Components/UserAvatar.dart \
+            lib/Core/State/Host.dart \
+            lib/Screen/Detail/TitleArrival.dart \
+            lib/Screen/Social/Stories/StoryGroupState.dart \
+            lib/Screen/Social/Stories/StoryMotion.dart \
+            lib/Screen/Social/Stories/StorySeen.dart \
+            lib/Screen/Social/Stories/StoryViewerState.dart \
+            lib/Utils/Animation/TitleMotion.dart \
+            test/asteru/title_and_stories.dart \
             lib/Screen/Navbar.dart \
             lib/Api/Services/Anilist/Seasonal.dart \
             lib/Api/Services/Anilist/Mutations.dart \

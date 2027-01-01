@@ -408,11 +408,18 @@ class ResumeStore {
     final next = <ResumeEntry>[];
     for (final e in entries) {
       if (e.serviceId == service.id && e.mediaId == media.id) {
-        changed = true;
         if (hides(e, progress)) {
+          changed = true;
           _deleteShot(e.thumbnail);
           continue;
         }
+        // Opening a paused title often returns exactly the progress already
+        // in the deck. Don't invalidate Home or rewrite all its snapshots.
+        if (e.progress == progress) {
+          next.add(e);
+          continue;
+        }
+        changed = true;
         next.add(e.withProgress(progress));
       } else {
         next.add(e);
