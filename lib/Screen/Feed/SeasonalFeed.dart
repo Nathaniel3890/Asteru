@@ -1,8 +1,10 @@
-import '../../Core/Performance/PerformanceMonitor.dart';
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 
+import '../../Api/Services/MyAnimeList/SeasonDefault.dart';
+import '../../Core/Performance/PerformanceMonitor.dart';
 import '../../Core/Services/Model/Season.dart';
 import '../../Core/Services/Screens/SeasonalView.dart';
 import '../../Core/Offline/OfflineMode.dart';
@@ -35,7 +37,7 @@ class SeasonalFeed extends StatelessWidget {
           ? const Center(child: Text('Go online to browse seasons.'))
           : SeasonBrowser(
               key: ValueKey((service.id, scope, loggedIn, adult, exclude)),
-              current: AnimeSeason.fromDate(DateTime.now()),
+              defaults: SeasonDefaults.shared,
               allowAdult: adult, signedIn: loggedIn, excludeList: exclude,
               trackerName: service.name, genres: view.genres,
               changes: loggedIn ? view.changes : null, load: view.load,
@@ -51,7 +53,7 @@ class SeasonBrowser extends StatefulWidget {
   final String trackerName;
   final List<String> genres;
   final Stream<SeasonListChange>? changes;
-  final AnimeSeason current;
+  final SeasonDefaults defaults;
   final bool allowAdult;
   final bool signedIn;
   final bool excludeList;
@@ -61,7 +63,7 @@ class SeasonBrowser extends StatefulWidget {
   final bool Function(Media) hidden;
 
   const SeasonBrowser({
-    super.key, required this.current, required this.allowAdult,
+    super.key, required this.defaults, required this.allowAdult,
     required this.trackerName, required this.genres, this.changes,
     required this.signedIn, required this.excludeList, required this.load,
     required this.onOpen, required this.onEdit, required this.hidden,
@@ -72,8 +74,13 @@ class SeasonBrowser extends StatefulWidget {
 }
 
 class _SeasonBrowserState extends State<SeasonBrowser> {
-  late AnimeSeason _period = widget.current.shift(1);
+  late var _seasons = widget.defaults.value;
+  AnimeSeason? _chosen;
+  AnimeSeason get _period => _chosen ?? AnimeSeason(_seasons.preferred);
   bool _upcoming = false;
+  ValueListenable<bool>? _visible;
+  late final AppLifecycleListener _lifecycle;
+  Timer? _check;
   SeasonFormat _format = SeasonFormat.all;
   SeasonOrder _order = SeasonOrder.popular;
   String? _genre;
@@ -85,6 +92,7 @@ class _SeasonBrowserState extends State<SeasonBrowser> {
   @override
   void initState() {
     super.initState();
+    _lifecycle = AppLifecycleListener(onStateChange: (_) => _schedule());
     if (widget.signedIn) {
       _updates = widget.changes?.listen((change) {
         if (!mounted) return;
@@ -97,14 +105,57 @@ class _SeasonBrowserState extends State<SeasonBrowser> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final visible = TickerMode.getNotifier(context);
+    if (!identical(visible, _visible)) {
+      _visible?.removeListener(_schedule);
+      _visible = visible..addListener(_schedule);
+      _schedule();
+    }
+  }
+
+  bool get _active {
+    final state = WidgetsBinding.instance.lifecycleState;
+    return mounted && _visible?.value == true &&
+        (state == null || state == AppLifecycleState.resumed);
+  }
+
+  // Main tabs stay mounted. Check on return and at the quarter boundary,
+  // without rebuilding the shelf on every tab change or starting hidden work.
+  void _schedule() {
+    _check?.cancel();
+    if (!_active) return;
+    _check = Timer(Duration.zero, _refreshDefault);
+  }
+
+  void _applyDefault() {
+    final next = widget.defaults.value;
+    if (next != _seasons) setState(() => _seasons = next);
+  }
+
+  Future<void> _refreshDefault() async {
+    if (!_active) return;
+    _applyDefault();
+    await widget.defaults.refresh();
+    if (!_active) return;
+    _applyDefault();
+    _check?.cancel();
+    _check = Timer(widget.defaults.untilCheck, _refreshDefault);
+  }
+
+  @override
   void dispose() {
+    _check?.cancel();
+    _visible?.removeListener(_schedule);
+    _lifecycle.dispose();
     _updates?.cancel();
     super.dispose();
   }
 
   void _jump(AnimeSeason? period) => setState(() {
     _upcoming = period == null;
-    if (period != null) _period = period;
+    if (period != null) _chosen = period;
     if (_upcoming && _format == SeasonFormat.continuing) _format = SeasonFormat.tv;
   });
 
@@ -210,7 +261,7 @@ class _SeasonBrowserState extends State<SeasonBrowser> {
 
   @override
   Widget build(BuildContext context) {
-    final current = widget.current;
+    final current = AnimeSeason(_seasons.current);
     final season = _upcoming ? null : _period;
     final filters = [_order.label, ?_genre,
       if (_onList != null) _onList! ? 'On my list' : 'Not on my list'];
@@ -258,6 +309,9 @@ class _SeasonBrowserState extends State<SeasonBrowser> {
           onSelectionChanged: (choice) {
             if (choice.isNotEmpty) {
               _jump(choice.first < 0 ? null : current.shift(choice.first));
+            } else if (!_upcoming) {
+              // Explicitly tapping the already selected segment also pins it.
+              _chosen = _period;
             }
           },
         ),

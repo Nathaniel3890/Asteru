@@ -12,6 +12,7 @@ import 'package:dartotsu/Core/Services/Api/LibraryCache.dart';
 import 'package:dartotsu/Core/Services/Model/Season.dart';
 import 'package:dartotsu/Core/Services/Screens/SeasonalView.dart';
 import 'package:dartotsu/Screen/Feed/FeedTabs.dart';
+import 'package:dartotsu/Api/Services/MyAnimeList/SeasonDefault.dart';
 import 'package:dartotsu/Screen/Feed/SeasonalFeed.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -251,7 +252,8 @@ void malSeasonalTests() {
     }, anime: true);
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: SeasonBrowser(
       trackerName: 'MyAnimeList', genres: const ['Action', 'Drama'],
-      current: winter.shift(-1), allowAdult: false, signedIn: true,
+      defaults: SeasonDefaults(now: () => DateTime(2027, 1, 2), fetch: () async => winter),
+      allowAdult: false, signedIn: true,
       excludeList: false, changes: changes.stream,
       onEdit: (m) => edited = m.id, onOpen: (m) => opened = m.id,
       hidden: (_) => false,

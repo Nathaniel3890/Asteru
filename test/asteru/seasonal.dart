@@ -8,6 +8,7 @@ import 'package:dartotsu/Core/Services/Api/AniTrendz.dart';
 import 'package:dartotsu/Core/ThemeManager/AppTheme.dart';
 import 'package:dartotsu/Screen/Detail/Components/InfoLayout.dart';
 import 'package:dartotsu/Screen/Detail/Components/MediaNewsSheet.dart';
+import 'package:dartotsu/Api/Services/MyAnimeList/SeasonDefault.dart';
 import 'package:dartotsu/Screen/Feed/SeasonalFeed.dart';
 import 'package:dartotsu/Widgets/Components/PagedShelf.dart';
 import 'package:flutter/material.dart';
@@ -25,6 +26,138 @@ void seasonalTests() {
       expect(AnimeSeason.fromDate(DateTime(2027, month, 28)).name,
           ['Winter', 'Spring', 'Summer', 'Fall'][(month - 1) ~/ 3]);
     }
+  });
+
+  test('read the active MAL season, ignoring other links and challenge pages', () {
+    const html = '''
+      <a class="on">Spring 2027</a>
+      <div class="navi-seasonal">
+        <a>Fall 2026</a>
+        <a class="link on">Winter&nbsp;2027</a>
+        <a>Spring 2027</a>
+      </div>''';
+    expect(parseMalSeasonDefault(html)?.ordinal, winter.ordinal);
+    expect(parseMalSeasonDefault('<title>Spring 2027 Anime - MyAnimeList.net</title>')?.label,
+        'Spring 2027');
+    expect(parseMalSeasonDefault(html.replaceAll('link on', 'link')), isNull);
+    expect(parseMalSeasonDefault('<title>Just a moment...</title>Winter 2027'), isNull);
+    expect(parseMalSeasonDefault(html.replaceAll('Winter', 'Upcoming')), isNull);
+  });
+
+  test('share a lookup, cache an early rollover and expire it at the next quarter', () async {
+    var time = DateTime(2026, 12, 31, 23, 58);
+    var calls = 0;
+    final saved = <int>[];
+    final result = Completer<AnimeSeason?>();
+    final defaults = SeasonDefaults(now: () => time, remember: saved.add, fetch: () {
+      calls++;
+      return result.future;
+    });
+    final a = defaults.refresh();
+    final b = defaults.refresh();
+    expect(defaults.value.preferred, fall.ordinal);
+    result.complete(winter);
+    await Future.wait([a, b]);
+    await defaults.refresh();
+    expect(calls, 1);
+    expect(saved, [winter.ordinal]);
+    expect(defaults.value, (current: fall.ordinal, preferred: winter.ordinal));
+    expect(defaults.untilCheck, const Duration(minutes: 2));
+    final restart = SeasonDefaults(now: () => time, confirmed: saved.single,
+        fetch: () async => throw TimeoutException('offline'));
+    await restart.refresh();
+    expect(restart.value.preferred, winter.ordinal);
+    time = DateTime(2027, 1);
+    expect(defaults.value, (current: winter.ordinal, preferred: winter.ordinal));
+    time = DateTime(2027, 4);
+    expect(restart.value.preferred, winter.ordinal + 1);
+  });
+
+  test('unavailable, old and implausible website results cannot change the default', () async {
+    for (final response in [null, fall.shift(-1), fall.shift(2)]) {
+      final defaults = SeasonDefaults(now: () => now, fetch: () async => response);
+      await defaults.refresh();
+      expect(defaults.value.preferred, fall.ordinal);
+    }
+    final offline = SeasonDefaults(now: () => now, fetch: () => throw StateError('offline'));
+    await offline.refresh();
+    expect(offline.value.preferred, fall.ordinal);
+  });
+
+  Widget browser(SeasonDefaults defaults, List<SeasonRequest> requests, {bool active = true}) =>
+      MaterialApp(home: Scaffold(body: TickerMode(enabled: active, child: SeasonBrowser(
+        trackerName: 'AniList', genres: const [], defaults: defaults,
+        signedIn: false, excludeList: false, allowAdult: false,
+        onEdit: (_) {}, onOpen: (_) {}, hidden: (_) => false,
+        load: (request, _) async {
+          requests.add(request);
+          return (entries: <SeasonEntry>[], more: false);
+        },
+      ))));
+
+  testWidgets('an early MAL change keeps filters and both calendar buttons usable',
+      (tester) async {
+    final site = Completer<AnimeSeason?>();
+    final defaults = SeasonDefaults(now: () => now, fetch: () => site.future);
+    final calls = <SeasonRequest>[];
+    await tester.pumpWidget(browser(defaults, calls));
+    await tester.pumpAndSettle();
+    expect(calls.single.season?.label, 'Fall 2026');
+    await tester.tap(find.text('TV'));
+    await tester.pumpAndSettle();
+    site.complete(winter);
+    await tester.pumpAndSettle();
+    expect(calls.last.season?.label, 'Winter 2027');
+    expect(calls.last.format, SeasonFormat.tv);
+    expect(find.text('Winter 2027'), findsOneWidget);
+    await tester.tap(find.text('This season'));
+    await tester.pumpAndSettle();
+    expect(calls.last.season?.label, 'Fall 2026');
+    await tester.tap(find.text('Next season'));
+    await tester.pumpAndSettle();
+    expect(calls.last.season?.label, 'Winter 2027');
+  });
+
+  for (final upcoming in [false, true]) {
+    testWidgets('late MAL result respects a manual choice (upcoming = $upcoming)', (tester) async {
+      final site = Completer<AnimeSeason?>();
+      final defaults = SeasonDefaults(now: () => now, fetch: () => site.future);
+      final calls = <SeasonRequest>[];
+      await tester.pumpWidget(browser(defaults, calls));
+      await tester.pumpAndSettle();
+      await tester.tap(upcoming ? find.text('All upcoming') : find.byTooltip('Previous season'));
+      await tester.pumpAndSettle();
+      expect(calls.last.season?.label, upcoming ? null : 'Summer 2026');
+      final count = calls.length;
+      site.complete(winter);
+      await tester.pumpAndSettle();
+      expect(defaults.value.preferred, winter.ordinal);
+      expect(calls.length, count);
+      expect(calls.last.season?.label, upcoming ? null : 'Summer 2026');
+    });
+  }
+
+  testWidgets('retained tab advances on return and while left open without MAL', (tester) async {
+    var time = DateTime(2026, 12, 31);
+    var checks = 0;
+    final defaults = SeasonDefaults(now: () => time, fetch: () async {
+      checks++;
+      return null;
+    });
+    final calls = <SeasonRequest>[];
+    await tester.pumpWidget(browser(defaults, calls, active: false));
+    await tester.pumpAndSettle();
+    expect(checks, 0);
+    time = DateTime(2027, 3, 31, 23, 59);
+    await tester.pumpWidget(browser(defaults, calls));
+    await tester.pump(const Duration(milliseconds: 20));
+    await tester.pumpAndSettle();
+    expect(checks, 1);
+    expect(calls.last.season?.label, 'Winter 2027');
+    time = DateTime(2027, 4);
+    await tester.pump(const Duration(minutes: 1));
+    await tester.pumpAndSettle();
+    expect(calls.last.season?.label, 'Spring 2027');
   });
 
   test('server-side filters apply across all pages and announcements', () {
@@ -72,7 +205,7 @@ void seasonalTests() {
     expect(page.more, isFalse);
   });
 
-  testWidgets('phone starts on next season, ignores a stale result and opens the list editor',
+  testWidgets('phone starts on this season, ignores a stale result and opens the list editor',
       (tester) async {
     await tester.binding.setSurfaceSize(const Size(360, 820));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -85,21 +218,24 @@ void seasonalTests() {
     ], more: false);
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: SeasonBrowser(
       trackerName: 'AniList', genres: const ['Drama'],
-      current: fall, signedIn: true, excludeList: false, allowAdult: false,
+      defaults: SeasonDefaults(now: () => now, fetch: () async => null),
+      signedIn: true, excludeList: false, allowAdult: false,
       onEdit: (m) => selected = m.id, onOpen: (_) {}, hidden: (_) => false,
       load: (request, refresh) async {
         calls.add(request);
         if (calls.length == 1) return wait.future;
-        return result('Current series');
+        return result('Next series');
       },
     ))));
-    expect(find.text('Winter 2027'), findsOneWidget);
-    await tester.tap(find.text('This season'));
+    expect(find.text('Fall 2026'), findsOneWidget);
+    expect(calls.single.season?.ordinal, fall.ordinal);
+    await tester.tap(find.text('Next season'));
     await tester.pumpAndSettle();
     wait.complete(result('Old result'));
     await tester.pumpAndSettle();
-    expect(find.text('Fall 2026'), findsOneWidget);
-    expect(find.text('Current series'), findsOneWidget);
+    expect(find.text('Winter 2027'), findsOneWidget);
+    expect(calls.last.season?.ordinal, winter.ordinal);
+    expect(find.text('Next series'), findsOneWidget);
     expect(find.text('Old result'), findsNothing);
     await tester.tap(find.text('Add to list'));
     expect(selected, '1');

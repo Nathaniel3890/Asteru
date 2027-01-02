@@ -89,6 +89,7 @@ jobs:
             lib/Screen/MainState.dart \
             lib/Screen/MainScreen.dart \
             lib/Screen/Settings/Categories/GeneralSettings.dart \
+            test/asteru/season_live.dart \
             test/asteru/seasonal.dart \
             lib/Screen/MainTabBar.dart \
             lib/Widgets/Shelf/CardShelf.dart \
@@ -129,6 +130,7 @@ jobs:
             lib/Widgets/Components/FeedMotion.dart \
             test/asteru/feed_motion.dart \
             lib/Widgets/Components/FeedCardMotion.dart \
+            lib/Api/Services/MyAnimeList/SeasonDefault.dart \
             lib/Screen/Navbar.dart \
             lib/Api/Services/Anilist/Seasonal.dart \
             lib/Api/Services/Anilist/Mutations.dart \
@@ -255,6 +257,10 @@ jobs:
         if: contains(github.event.head_commit.message, '[check directories]')
         continue-on-error: true
         run: flutter test --no-pub --reporter expanded test/asteru/repository_live.dart
+      - name: Check live MAL season on request
+        if: contains(github.event.head_commit.message, '[check season]')
+        continue-on-error: true
+        run: flutter test --no-pub --reporter expanded test/asteru/season_live.dart
       - name: Check native report redaction and truncated input
         run: |
           javac -d "$RUNNER_TEMP" android/app/src/main/java/ani/aayush262/dartotsu/NativeTrace.java test/asteru/NativeTraceTest.java
