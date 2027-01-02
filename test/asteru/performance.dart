@@ -74,6 +74,25 @@ void performanceTests() {
         '9.00 ms');
   });
 
+  test('coast zoom is a subset and counts a frame only once across multiple cards', () {
+    final frames = FrameSamples()
+      ..markFrame(1, FrameActivity.coast)
+      ..markFrame(2, FrameActivity.coast)
+      ..markFrame(3, FrameActivity.scroll)
+      ..markZoom(1)
+      ..markZoom(1)
+      ..markZoom(3)
+      ..frame(3500, 5000, 120, frameNumber: 2)
+      ..frame(2800, 9200, 120, frameNumber: 1)
+      ..frame(3700, 4700, 120, frameNumber: 3);
+    final rows = {for (final row in frames.rows) row.$1: row.$2};
+    expect(rows['Feed coast · slow/total'], '1/2 · UI 0 · raster 1');
+    expect(rows['Of feed coast · zoom moving'], '1/1 · UI 0 · raster 1');
+    expect(rows['Of feed coast · no zoom change'], '0/1 · UI 0 · raster 0');
+    expect(frames.count, 3);
+    expect(frames.slow, 1);
+  });
+
   test('vertical scrolling owns entry frames until the list stops', () {
     final frames = FrameSamples()
       ..markFrame(1, FrameActivity.entry)

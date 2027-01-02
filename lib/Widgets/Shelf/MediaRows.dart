@@ -14,7 +14,6 @@ import '../../Utils/Extensions/Responsive.dart';
 import '../../Utils/Extensions/StringExtensions.dart';
 import '../../Utils/Nav/DpadNav.dart';
 import '../Components/CachedNetworkImage.dart';
-import '../Components/FeedCardMotion.dart';
 import '../Components/TabSwipe.dart' show FeedViewport;
 import '../../Core/State/State.dart';
 import '../../Core/ThemeManager/LanguageSwitcher.dart';
@@ -564,12 +563,10 @@ class MediaBannerTile extends StatelessWidget {
                 fit: StackFit.expand,
                 clipBehavior: Clip.none,
                 children: [
-                  FeedCardArt(
-                    child: feedBanner(
-                      portraitFallback: media.banner == null,
-                      imageUrl: media.banner ?? media.cover,
-                      placeholder: (_, _) => const SizedBox.shrink(),
-                    ),
+                  feedBanner(
+                    portraitFallback: media.banner == null,
+                    imageUrl: media.banner ?? media.cover,
+                    placeholder: (_, _) => const SizedBox.shrink(),
                   ),
                   ScrimOverlay(
                     gradient: LinearGradient(

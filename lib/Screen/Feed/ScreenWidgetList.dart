@@ -309,6 +309,8 @@ class _ScreenWidgetListState extends State<ScreenWidgetList>
       SliverPadding(
         padding: EdgeInsets.symmetric(horizontal: Dimens.pagePad),
         sliver: SliverList.separated(
+          // Each card already owns a composited layer. Gaps are just space.
+          addRepaintBoundaries: false,
           itemCount: media.length,
           separatorBuilder: (_, _) => SizedBox(height: Dimens.gapSm),
           itemBuilder: (context, i) {

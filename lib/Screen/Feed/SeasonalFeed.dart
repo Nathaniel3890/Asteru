@@ -340,9 +340,12 @@ class _SeasonCard extends StatelessWidget {
     };
     final small = theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant);
     return Card(
+      // Use a tonal surface without a moving physical shadow and outer mask.
+      elevation: 0,
       margin: const EdgeInsets.fromLTRB(3, 3, 3, 11),
-      clipBehavior: Clip.antiAlias,
+      clipBehavior: Clip.none,
       child: InkWell(onTap: open, onLongPress: edit,
+        borderRadius: BorderRadius.circular(12),
         child: Padding(padding: const EdgeInsets.all(12), child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -352,12 +355,11 @@ class _SeasonCard extends StatelessWidget {
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               SizedBox(width: 94, height: 137, child: ClipRRect(
                 borderRadius: BorderRadius.circular(12),
-                child: ColoredBox(color: colors.surfaceContainerHigh, child: FeedCardArt(
-                  overscan: .05,
+                child: ColoredBox(color: colors.surfaceContainerHigh,
                   child: cachedNetworkImage(direct: true, imageUrl: m.cover,
                       cacheWidth: artworkWidth(94, MediaQuery.devicePixelRatioOf(context)),
                       width: 94, height: 137, fit: BoxFit.cover),
-                )),
+                ),
               )),
               const SizedBox(width: 12),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

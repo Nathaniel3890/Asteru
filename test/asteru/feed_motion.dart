@@ -6,6 +6,16 @@ import 'package:dartotsu/Widgets/Components/TabSwipe.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+class _PaintCount extends CustomPainter {
+  int paints = 0;
+
+  @override
+  void paint(Canvas canvas, Size size) { paints++; }
+
+  @override
+  bool shouldRepaint(_PaintCount old) => false;
+}
+
 void feedMotionTests() {
   const glide = FeedGlidePhysics();
   const standard = ClampingScrollPhysics();
@@ -52,90 +62,150 @@ void feedMotionTests() {
   });
 
   Widget cardScene(ScrollController scroll, {bool enabled = true, bool large = true,
-      VoidCallback? onTap}) => MaterialApp(home: Align(
+      bool extraBoundary = false, _PaintCount? probe, VoidCallback? onTap}) =>
+      MaterialApp(home: Align(
     alignment: Alignment.topLeft,
     child: SizedBox(width: 320, height: 400, child: FeedViewport(
       isMoving: () => false,
       animateScroll: enabled,
       child: ListView.builder(
         controller: scroll, physics: glide, itemCount: 12, itemExtent: 200,
+        addRepaintBoundaries: extraBoundary,
         cacheExtent: 420, padding: EdgeInsets.zero,
         itemBuilder: (_, index) => FeedCardMotion(
           large: large, key: ValueKey('block-$index'),
           child: GestureDetector(
-            onTap: onTap,
-            behavior: HitTestBehavior.opaque,
-            child: Stack(fit: StackFit.expand, children: [
-              FeedCardArt(child: ColoredBox(key: ValueKey('art-$index'), color: Colors.blue)),
-              Center(child: Text('item $index')),
-            ]),
+            onTap: onTap, behavior: HitTestBehavior.opaque,
+            child: CustomPaint(
+              painter: index == 0 ? probe : null,
+              child: ColoredBox(key: ValueKey('art-$index'), color: Colors.blue,
+                child: Center(child: Text('item $index'))),
+            ),
           ),
         ),
       ),
     )),
   ));
 
-  testWidgets('a cached card enters from each direction and settles without replay', (tester) async {
+  Finder art(int index) => find.byKey(ValueKey('art-$index'));
+
+  double visualScale(WidgetTester tester, int index) {
+    final rect = art(index);
+    return (tester.getTopRight(rect).dx - tester.getTopLeft(rect).dx) / 320;
+  }
+
+  for (final nested in [false, true]) {
+    testWidgets('zoom goes both ways and reverses without a timer (outer layer $nested)', (tester) async {
+      final scroll = ScrollController();
+      addTearDown(scroll.dispose);
+      await tester.pumpWidget(cardScene(scroll, extraBoundary: nested));
+      await tester.pumpAndSettle();
+      final end = scroll.position.maxScrollExtent;
+      expect(visualScale(tester, 0), 1);
+      for (final offset in [50.0, 100.0, 150.0, 100.0, 50.0]) {
+        scroll.jumpTo(offset);
+        await tester.pump(const Duration(microseconds: 8333));
+        final rising = visualScale(tester, 2);
+        final leaving = visualScale(tester, 0);
+        final expected = offset == 50 ? .62875 : offset == 100 ? .78 : .93125;
+        expect(rising, closeTo(expected, .0001));
+        expect(leaving, closeTo(1.56 - expected, .0001));
+        expect(visualScale(tester, 1), 1);
+        expect(tester.getTopLeft(art(2)).dy, closeTo(400 - offset, .001));
+        expect(tester.getBottomLeft(art(0)).dy, closeTo(200 - offset, .001));
+        expect(scroll.position.maxScrollExtent, end);
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(visualScale(tester, 2), rising);
+        expect(tester.binding.hasScheduledFrame, isFalse);
+      }
+      // A retained layer coming back in a single frame must not have a
+      // stale scale, even after leaving the viewport completely.
+      scroll.jumpTo(280);
+      await tester.pump();
+      scroll.jumpTo(100);
+      await tester.pump();
+      expect(visualScale(tester, 0), closeTo(.78, .0001));
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('a finger drag scales the existing layer without repainting its contents', (tester) async {
     final scroll = ScrollController();
     addTearDown(scroll.dispose);
-    await tester.pumpWidget(cardScene(scroll));
+    final probe = _PaintCount();
+    await tester.pumpWidget(cardScene(scroll, probe: probe));
     await tester.pumpAndSettle();
-    Finder inside(int i, Type type) => find.descendant(
-      of: find.byKey(ValueKey('block-$i')), matching: find.byType(type));
-    double opacity(int i) => tester.widget<FadeTransition>(inside(i, FadeTransition)).opacity.value;
-    Matrix4 pose(int i) {
-      final transition = tester.widget<MatrixTransition>(inside(i, MatrixTransition));
-      return transition.onTransform(transition.animation.value);
-    }
-    expect(opacity(0), 1);
+    final start = probe.paints;
+    expect(start, greaterThan(0));
     final finger = await tester.startGesture(const Offset(140, 350));
     await finger.moveBy(const Offset(0, -40));
     await tester.pump();
-    await finger.moveBy(const Offset(0, -80));
-    await tester.pump(const Duration(milliseconds: 12));
-    expect(opacity(2), lessThan(1));
-    expect(pose(2).storage[0], lessThan(1));
-    expect(pose(2).storage[13], greaterThan(0));
-    await tester.pump(const Duration(milliseconds: 200));
-    expect(opacity(2), 1);
-    expect(pose(2).storage[0], 1);
-    expect(pose(2).storage[13], 0);
-    await finger.moveBy(const Offset(0, -155));
-    await tester.pump();
-    expect(scroll.offset, greaterThan(200));
-    await finger.moveBy(const Offset(0, 135));
-    await tester.pump();
-    expect(pose(0).storage[13], lessThan(0));
-    expect(opacity(0), lessThan(1));
-    expect(opacity(2), 1);
+    var previous = visualScale(tester, 0);
+    for (var i = 0; i < 30; i++) {
+      await finger.moveBy(const Offset(0, -3));
+      await tester.pump(const Duration(microseconds: 8333));
+      final scale = visualScale(tester, 0);
+      expect(scale, lessThan(previous));
+      previous = scale;
+    }
+    expect(previous, lessThan(.83));
+    expect(probe.paints, start);
     await finger.up();
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('art pans within stable card bounds and never needs an idle animation', (tester) async {
+  testWidgets('tap targets follow the scaled bounds and reduced motion restores full size', (tester) async {
     final scroll = ScrollController();
     addTearDown(scroll.dispose);
     var taps = 0;
     await tester.pumpWidget(cardScene(scroll, onTap: () => taps++));
     await tester.pumpAndSettle();
-    final card = find.byKey(const ValueKey('block-1'));
-    final art = find.byKey(const ValueKey('art-1'));
-    final first = tester.getTopLeft(art).dy;
-    scroll.jumpTo(80);
+    scroll.jumpTo(100);
     await tester.pumpAndSettle();
-    expect(tester.getTopLeft(card).dy, 120);
-    expect(tester.getTopLeft(art).dy, greaterThan(first - 80));
-    expect(tester.getTopLeft(art).dy, lessThanOrEqualTo(120));
-    expect(tester.getBottomRight(art).dy, greaterThanOrEqualTo(320));
-    await tester.tapAt(const Offset(130, 142));
+    await tester.tapAt(const Offset(10, 355));
+    expect(taps, 0);
+    await tester.tapAt(const Offset(160, 355));
     expect(taps, 1);
-    expect(tester.binding.hasScheduledFrame, isFalse);
-    await tester.pumpWidget(cardScene(scroll, enabled: false));
+    await tester.pumpWidget(cardScene(scroll, enabled: false, onTap: () => taps++));
     await tester.pumpAndSettle();
-    expect(find.descendant(of: card, matching: find.byType(Flow)), findsNothing);
-    expect(find.descendant(of: card, matching: find.byType(MatrixTransition)), findsNothing);
-    expect(tester.getTopLeft(art).dy, 120);
+    expect(visualScale(tester, 0), 1);
+    expect(visualScale(tester, 2), 1);
+    await tester.tapAt(const Offset(10, 355));
+    expect(taps, 2);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('compact shelves retain normal scale while scrolling', (tester) async {
+    final scroll = ScrollController();
+    addTearDown(scroll.dispose);
+    await tester.pumpWidget(cardScene(scroll, large: false));
+    await tester.pumpAndSettle();
+    scroll.jumpTo(100);
+    await tester.pumpAndSettle();
+    expect(visualScale(tester, 0), 1);
+    expect(visualScale(tester, 2), 1);
+  });
+
+  testWidgets('coasting spaces out cold work per frame, independently for each tab', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: SizedBox()));
+    final context = tester.element(find.byType(MaterialApp));
+    final first = glide.applyTo(null);
+    final next = glide.applyTo(null);
+    final measured = <bool>[];
+    for (var i = 0; i < 2; i++) {
+      tester.binding.scheduleFrame();
+      tester.binding.addPostFrameCallback((_) {
+        bool defer(FeedGlidePhysics feed, double speed) =>
+            feed.recommendDeferredLoading(speed, metrics(200), context);
+        measured.addAll([
+          defer(first, 4000), defer(first, 900), defer(first, 900),
+          defer(first, 0), defer(next, -900),
+        ]);
+      });
+      await tester.pump(const Duration(microseconds: 8333));
+    }
+    expect(measured, [true, false, true, false, false, true, false, true, false, false]);
   });
 
   for (final kind in ['shelf', 'separated', 'offline grid']) {

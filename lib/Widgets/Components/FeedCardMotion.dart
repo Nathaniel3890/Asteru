@@ -1,11 +1,13 @@
-import 'package:flutter/rendering.dart' show RenderAbstractViewport;
+import 'dart:math' as math;
+
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../Core/Performance/PerformanceMonitor.dart';
 import 'TabSwipe.dart' show FeedViewport;
 
-/// Arm offscreen and play once on entry. A retained card stays still while
-/// the user changes direction, switches tabs or returns from a title.
+/// Main feeds only. Small horizontal shelves retain their brief entrance.
+/// Full-width cards track visibility on both the way in and the way out.
 class FeedCardMotion extends StatelessWidget {
   const FeedCardMotion({super.key, required this.child, this.large = true});
   final Widget child;
@@ -14,31 +16,126 @@ class FeedCardMotion extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!FeedViewport.motionOf(context) || MediaQuery.disableAnimationsOf(context)) {
-      return child;
+      return large ? RepaintBoundary(child: child) : child;
     }
     final scale = FeedViewport.of(context)!.motionScale;
-    if (scale <= 0) return child;
-    return _Entrance(large: large, scale: scale, child: child);
+    if (scale <= 0) return large ? RepaintBoundary(child: child) : child;
+    if (!large) return _ShelfEntrance(scale: scale, child: child);
+    final position = Scrollable.maybeOf(context, axis: Axis.vertical)?.position;
+    if (position == null) return RepaintBoundary(child: child);
+    return _Zoom(position: position, child: child);
   }
 }
 
-class _Entrance extends StatefulWidget {
-  const _Entrance({required this.child, required this.large, required this.scale});
+class _Zoom extends SingleChildRenderObjectWidget {
+  const _Zoom({required this.position, required super.child});
+  final ScrollPosition position;
+
+  @override
+  _RenderZoom createRenderObject(BuildContext context) => _RenderZoom(position);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderZoom renderObject) {
+    renderObject.position = position;
+  }
+}
+
+/// The transform layer doubles as the card's repaint boundary. No second
+/// ticker, opacity pass, artwork layer, bitmap copy or per-tick widget build.
+class _RenderZoom extends RenderProxyBox {
+  _RenderZoom(this._position);
+  ScrollPosition _position;
+  Matrix4 _matrix = Matrix4.identity();
+
+  @override
+  bool get isRepaintBoundary => true;
+
+  set position(ScrollPosition value) {
+    // Also refresh after a card has been moved or its neighbours changed.
+    markNeedsCompositedLayerUpdate();
+    if (identical(value, _position)) return;
+    if (attached) _position.removeListener(_scroll);
+    _position = value;
+    if (attached) _position.addListener(_scroll);
+  }
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    _position.addListener(_scroll);
+    markNeedsCompositedLayerUpdate();
+  }
+
+  @override
+  void detach() {
+    _position.removeListener(_scroll);
+    super.detach();
+  }
+
+  void _scroll() {
+    // A prefetched card has no layer before its first paint. Also mark
+    // retained layers so reversing into the cache uses the new position.
+    if (layer != null) markNeedsCompositedLayerUpdate();
+  }
+
+  @override
+  TransformLayer updateCompositedLayer({required covariant TransformLayer? oldLayer}) {
+    final result = oldLayer ?? TransformLayer();
+    final viewport = RenderAbstractViewport.maybeOf(this);
+    final extent = _position.hasViewportDimension ? _position.viewportDimension : 0.0;
+    var scale = 1.0;
+    var anchor = 0.0;
+    if (viewport != null && extent > 0 && size.height > 0) {
+      final top = localToGlobal(Offset.zero, ancestor: viewport).dy;
+      final above = top + size.height;
+      final below = extent - top;
+      final visible = math.min(above, below);
+      final band = math.min(size.height, extent * .5);
+      if (visible.isFinite && visible < band) {
+        // Keep the inward edge under the finger. The outward end scales
+        // towards it. A smoothstep joins the middle at zero slope.
+        final t = (visible / band).clamp(0.0, 1.0);
+        scale = .56 + .44 * t * t * (3 - 2 * t);
+        if (above < below) anchor = size.height;
+      }
+    }
+    final x = size.width * .5 * (1 - scale);
+    final y = anchor * (1 - scale);
+    if (_matrix.storage[0] != scale || _matrix.storage[12] != x || _matrix.storage[13] != y) {
+      _matrix = Matrix4.translationValues(x, y, 0)..scaleByDouble(scale, scale, 1, 1);
+      PerformanceMonitor.instance.markCardZoom();
+    }
+    result.transform = _matrix;
+    return result;
+  }
+
+  @override
+  void applyPaintTransform(RenderObject child, Matrix4 transform) {
+    transform.multiply(_matrix);
+  }
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) {
+    return result.addWithPaintTransform(
+      transform: _matrix,
+      position: position,
+      hitTest: (result, point) => super.hitTestChildren(result, position: point),
+    );
+  }
+}
+
+class _ShelfEntrance extends StatefulWidget {
+  const _ShelfEntrance({required this.child, required this.scale});
   final Widget child;
-  final bool large;
   final double scale;
 
   @override
-  State<_Entrance> createState() => _EntranceState();
+  State<_ShelfEntrance> createState() => _ShelfEntranceState();
 }
 
-class _EntranceState extends State<_Entrance> with SingleTickerProviderStateMixin {
+class _ShelfEntranceState extends State<_ShelfEntrance> with SingleTickerProviderStateMixin {
   late final _clock = AnimationController(vsync: this, value: 1)
     ..addListener(() => PerformanceMonitor.instance.mark(FrameActivity.entry));
-  late final _fade = Tween<double>(begin: .68, end: 1).chain(
-    CurveTween(curve: const Interval(0, .52, curve: Curves.easeOut)),
-  ).animate(_clock);
-  final _pan = ValueNotifier<double>(.5);
   ScrollPosition? _position;
   double? _origin;
   double _height = 0;
@@ -68,7 +165,7 @@ class _EntranceState extends State<_Entrance> with SingleTickerProviderStateMixi
   }
 
   @override
-  void didUpdateWidget(_Entrance old) {
+  void didUpdateWidget(_ShelfEntrance old) {
     super.didUpdateWidget(old);
     _queueMeasure();
   }
@@ -111,8 +208,6 @@ class _EntranceState extends State<_Entrance> with SingleTickerProviderStateMixi
       if (_clock.isAnimating) _clock.value = 1;
       return;
     }
-    // Only the artwork listens. Text, badges and controls do not rebuild.
-    if (widget.large) _pan.value = (y + _height) / (viewport + _height);
     if (!animate || from == 0 || !position.isScrollingNotifier.value ||
         position.outOfRange || position.recommendDeferredLoading(context) ||
         (FeedViewport.of(context)?.isMoving() ?? false)) {
@@ -120,84 +215,24 @@ class _EntranceState extends State<_Entrance> with SingleTickerProviderStateMixi
     }
     _from = from;
     _clock.duration = Duration(milliseconds:
-        ((widget.large ? 165 : 120) * widget.scale).round().clamp(1, 500));
+        (120 * widget.scale).round().clamp(1, 500));
     _clock.forward(from: 0);
   }
 
-  Matrix4 _transform(double t) {
-    final x = t - 1;
-    final shift = -_from * (widget.large ? 14.0 : 7.0) * x * x * x;
-    // Zoom from the center with a short overshoot. Ordinary poster rows
-    // stay at their native scale and only get a small entrance glide.
-    final scale = widget.large ? 1 + .20 * x * x * (2.4 * x + 1.4) : 1.0;
-    return Matrix4.identity()
-      ..translateByDouble(0, shift, 0, 1)
-      ..scaleByDouble(scale, scale, 1, 1);
-  }
-
   @override
-  Widget build(BuildContext context) {
-    final content = MatrixTransition(
-      animation: _clock,
-      onTransform: _transform,
-      child: RepaintBoundary(child: widget.child),
-    );
-    return _ArtworkScope(
-      pan: _pan,
-      child: widget.large ? FadeTransition(opacity: _fade, child: content) : content,
-    );
-  }
+  Widget build(BuildContext context) => MatrixTransition(
+    animation: _clock,
+    onTransform: (t) {
+      final x = 1 - t;
+      return Matrix4.translationValues(0, _from * 7.0 * x * x * x, 0);
+    },
+    child: RepaintBoundary(child: widget.child),
+  );
 
   @override
   void dispose() {
     _listen(null);
     _clock.dispose();
-    _pan.dispose();
     super.dispose();
   }
-}
-
-class _ArtworkScope extends InheritedWidget {
-  const _ArtworkScope({required this.pan, required super.child});
-  final ValueNotifier<double> pan;
-  @override
-  bool updateShouldNotify(_ArtworkScope old) => !identical(old.pan, pan);
-}
-
-/// Place inside a bounded art slot. A small amount of overscan allows the
-/// image to drift with the scroll without exposing a blank edge.
-class FeedCardArt extends StatelessWidget {
-  const FeedCardArt({super.key, required this.child, this.overscan = .075});
-  final Widget child;
-  final double overscan;
-
-  @override
-  Widget build(BuildContext context) {
-    final scope = context.dependOnInheritedWidgetOfExactType<_ArtworkScope>();
-    if (scope == null) return child;
-    return Flow(
-      delegate: _Pan(scope.pan, overscan),
-      clipBehavior: Clip.hardEdge,
-      children: [child],
-    );
-  }
-}
-
-class _Pan extends FlowDelegate {
-  _Pan(this.progress, this.extra) : super(repaint: progress);
-  final ValueNotifier<double> progress;
-  final double extra;
-
-  @override
-  void paintChildren(FlowPaintingContext context) {
-    final size = context.size;
-    final zoom = 1 + extra;
-    context.paintChild(0, transform: Matrix4.identity()
-      ..translateByDouble(-size.width * extra * .5,
-          -size.height * extra * progress.value, 0, 1)
-      ..scaleByDouble(zoom, zoom, 1, 1));
-  }
-
-  @override
-  bool shouldRepaint(_Pan old) => progress != old.progress || extra != old.extra;
 }

@@ -89,6 +89,9 @@ class FrameSamples {
   final rates = <int>{};
   final _labels = <int, FrameActivity>{};
   final _counts = <FrameActivity, _FrameCounts>{};
+  final _zoomFrames = <int>{};
+  final _coastZoom = _FrameCounts();
+  final _coastPlain = _FrameCounts();
   int slow = 0;
   int buildSlow = 0;
   int rasterSlow = 0;
@@ -110,6 +113,12 @@ class FrameSamples {
     }
   }
 
+  void markZoom(int number) {
+    if (number >= 0 && _zoomFrames.length < capacity && count < capacity) {
+      _zoomFrames.add(number);
+    }
+  }
+
   void frame(int buildUs, int rasterUs, double hz, {int? frameNumber}) {
     if (count >= capacity || buildUs < 0 || rasterUs < 0) return;
     final rate = hz.isFinite && hz > 0 ? hz : 60.0;
@@ -119,6 +128,14 @@ class FrameSamples {
     rates.add(rate.round());
     // The UI and raster threads are pipelined. Count each slow frame once.
     final activity = _labels.remove(frameNumber) ?? FrameActivity.other;
+    final zoom = _zoomFrames.remove(frameNumber);
+    if (activity == FrameActivity.coast) {
+      final subset = zoom ? _coastZoom : _coastPlain;
+      subset.total++;
+      if (buildUs > budget) subset.ui++;
+      if (rasterUs > budget) subset.raster++;
+      if (buildUs > budget || rasterUs > budget) subset.slow++;
+    }
     final group = _counts.putIfAbsent(activity, _FrameCounts.new);
     group.total++;
     if (buildUs > budget) {
@@ -179,6 +196,10 @@ class FrameSamples {
       for (final activity in FrameActivity.values)
         if (_counts[activity] case final group?)
           ('${activity.label} · slow/total', group.summary),
+    if (_coastZoom.total > 0)
+      ('Of feed coast · zoom moving', _coastZoom.summary),
+    if (_coastPlain.total > 0)
+      ('Of feed coast · no zoom change', _coastPlain.summary),
     for (final item in _loads.entries)
       ('${item.key.label} · median', '${_percentile(item.value, 50)} (n=${item.value.length})'),
   ];
@@ -196,6 +217,12 @@ class PerformanceMonitor extends NavigatorObserver with WidgetsBindingObserver {
   Timer? _memoryTimer;
   FrameSamples? _sample;
   FrameActivity? _queued;
+
+  void markCardZoom() {
+    if (running.value) {
+      _sample!.markZoom(PlatformDispatcher.instance.frameData.frameNumber);
+    }
+  }
   FrameActivity _surface = FrameActivity.other;
   FrameActivity? _after;
   int _untilUs = 0;
