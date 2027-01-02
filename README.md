@@ -4,7 +4,7 @@
   <p><strong>Keep up with the anime you watch and the manga you read.</strong><br>
   An Android app for AniList and MyAnimeList, built on Dartotsu.</p>
   <p>
-    <a href="https://github.com/Nathaniel3890/Asteru/releases/download/v0.6.7/Asteru-0.6.7-arm64.apk"><img alt="Download Asteru 0.6.7 for Android ARM64" src="https://img.shields.io/badge/Download_APK-0.6.7-70E1CF?style=for-the-badge&amp;logo=android&amp;logoColor=70E1CF&amp;labelColor=161B26"></a>
+    <a href="https://github.com/Nathaniel3890/Asteru/releases/download/v0.6.8/Asteru-0.6.8-arm64.apk"><img alt="Download Asteru 0.6.8 for Android ARM64" src="https://img.shields.io/badge/Download_APK-0.6.8-70E1CF?style=for-the-badge&amp;logo=android&amp;logoColor=70E1CF&amp;labelColor=161B26"></a>
   </p>
   <p>
     <a href="https://github.com/Nathaniel3890/Asteru/releases/latest">Release notes &amp; checksum</a> ·
@@ -43,7 +43,7 @@
 
 ## Install
 
-1. Download the [Android ARM64 APK](https://github.com/Nathaniel3890/Asteru/releases/download/v0.6.7/Asteru-0.6.7-arm64.apk) from GitHub Releases.
+1. Download the [Android ARM64 APK](https://github.com/Nathaniel3890/Asteru/releases/download/v0.6.8/Asteru-0.6.8-arm64.apk) from GitHub Releases.
 2. Open the file and choose **Install**. If you have Asteru 0.3.0 or newer, choose **Update** to keep the same installation, accounts and settings.
 3. Sign in to your preferred tracker. For future updates, open **Settings → About → Check now**.
 
