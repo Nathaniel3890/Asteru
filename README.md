@@ -4,7 +4,7 @@
   <p><strong>Keep up with the anime you watch and the manga you read.</strong><br>
   An Android app for AniList and MyAnimeList, built on Dartotsu.</p>
   <p>
-    <a href="https://github.com/Nathaniel3890/Asteru/releases/download/v0.6.9/Asteru-0.6.9-arm64.apk"><img alt="Download Asteru 0.6.9 for Android ARM64" src="https://img.shields.io/badge/Download_APK-0.6.9-70E1CF?style=for-the-badge&amp;logo=android&amp;logoColor=70E1CF&amp;labelColor=161B26"></a>
+    <a href="https://github.com/Nathaniel3890/Asteru/releases/download/v0.6.10/Asteru-0.6.10-arm64.apk"><img alt="Download Asteru 0.6.10 for Android ARM64" src="https://img.shields.io/badge/Download_APK-0.6.10-70E1CF?style=for-the-badge&amp;logo=android&amp;logoColor=70E1CF&amp;labelColor=161B26"></a>
   </p>
   <p>
     <a href="https://github.com/Nathaniel3890/Asteru/releases/latest">Release notes &amp; checksum</a> ·
@@ -24,7 +24,7 @@
     </td>
     <td width="50%" valign="top">
       <h3>Plan ahead</h3>
-      <p>Pair <b>Next up</b> with <b>My list only</b> in Calendar to see what airs next in your time zone. Browse Seasonal to plan for the next quarter.</p>
+      <p>Pair <b>Next up</b> with <b>My list only</b> in Calendar to see what airs next in your time zone. Seasonal opens on the current season for AniList and MyAnimeList, and follows MAL when its website switches early. You can still pick any season.</p>
     </td>
   </tr>
   <tr>
@@ -43,7 +43,7 @@
 
 ## Install
 
-1. Download the [Android ARM64 APK](https://github.com/Nathaniel3890/Asteru/releases/download/v0.6.9/Asteru-0.6.9-arm64.apk) from GitHub Releases.
+1. Download the [Android ARM64 APK](https://github.com/Nathaniel3890/Asteru/releases/download/v0.6.10/Asteru-0.6.10-arm64.apk) from GitHub Releases.
 2. Open the file and choose **Install**. If you have Asteru 0.3.0 or newer, choose **Update** to keep the same installation, accounts and settings.
 3. Sign in to your preferred tracker. For future updates, open **Settings → About → Check now**.
 
