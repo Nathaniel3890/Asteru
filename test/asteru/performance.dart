@@ -93,6 +93,30 @@ void performanceTests() {
     expect(frames.slow, 1);
   });
 
+  test('per-tab breakdown attributes stalls at frame time without counting twice', () {
+    final frames = FrameSamples()
+      ..markFrame(7, FrameActivity.scroll, panel: FeedPanel.home)
+      ..markFrame(8, FrameActivity.coast, panel: FeedPanel.seasonal)
+      ..markFrame(9, FrameActivity.coast, panel: FeedPanel.home)
+      ..markFrame(10, FrameActivity.coast, panel: FeedPanel.anime)
+      ..markFrame(10, FrameActivity.titleOpen)
+      ..markZoom(8)
+      ..frame(500, 77600, 120, frameNumber: 8)
+      ..frame(1200, 2900, 120, frameNumber: 9)
+      ..frame(2600, 72200, 120, frameNumber: 7)
+      ..frame(3700, 4900, 120, frameNumber: 10);
+    final rows = {for (final row in frames.rows) row.$1: row.$2};
+    expect(rows['Vertical · Home'], startsWith('1/2 · UI 0 · raster 1 · ≥50 ms 1'));
+    expect(rows['Vertical · Seasonal'], contains('peak 77.6 ms'));
+    expect(rows['Of feed coast · zoom moving'], contains('peak 77.6 ms'));
+    expect(rows.containsKey('Vertical · Anime'), isFalse);
+    expect(FeedPanel.forTab('manga'), FeedPanel.manga);
+    expect(FeedPanel.forTab('unknown'), isNull);
+    expect(frames.count, 4);
+    expect(frames.slow, 2);
+    expect(frames.longFrames, 2);
+  });
+
   test('vertical scrolling owns entry frames until the list stops', () {
     final frames = FrameSamples()
       ..markFrame(1, FrameActivity.entry)

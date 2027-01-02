@@ -61,6 +61,22 @@ enum FrameActivity {
   final String label;
 }
 
+/// Fixed IDs only. Never put a custom shelf name or account in a report.
+enum FeedPanel {
+  home('Home'), anime('Anime'), manga('Manga'), seasonal('Seasonal'),
+  novel('Novels'), movie('Movies'), series('Series');
+
+  const FeedPanel(this.label);
+  final String label;
+
+  static FeedPanel? forTab(String id) {
+    for (final panel in values) {
+      if (panel.name == id) return panel;
+    }
+    return null;
+  }
+}
+
 class _FrameCounts {
   int total = 0;
   int slow = 0;
@@ -71,6 +87,20 @@ class _FrameCounts {
   int worstUs = 0;
   int peakBuildUs = 0;
   int peakRasterUs = 0;
+
+  void record(int buildUs, int rasterUs, int budget) {
+    total++;
+    if (buildUs > budget) ui++;
+    if (rasterUs > budget) raster++;
+    if (buildUs > budget || rasterUs > budget) slow++;
+    final longest = math.max(buildUs, rasterUs);
+    if (longest >= 50000) {
+      longFrames++;
+      worstUs = math.max(worstUs, longest);
+      peakBuildUs = math.max(peakBuildUs, buildUs);
+      peakRasterUs = math.max(peakRasterUs, rasterUs);
+    }
+  }
 
   String get summary {
     final counts = '$slow/$total · UI $ui · raster $raster';
@@ -87,7 +117,8 @@ class FrameSamples {
   final _raster = <int>[];
   final _loads = <LoadStep, List<int>>{};
   final rates = <int>{};
-  final _labels = <int, FrameActivity>{};
+  final _labels = <int, (FrameActivity, FeedPanel?)>{};
+  final _byPanel = <FeedPanel, _FrameCounts>{};
   final _counts = <FrameActivity, _FrameCounts>{};
   final _zoomFrames = <int>{};
   final _coastZoom = _FrameCounts();
@@ -105,11 +136,11 @@ class FrameSamples {
 
   // Timings arrive in batches. Match by engine frame number, never by the
   // gesture active when an earlier frame's timing happens to be delivered.
-  void markFrame(int number, FrameActivity activity) {
+  void markFrame(int number, FrameActivity activity, {FeedPanel? panel}) {
     if (number < 0 || _labels.length >= capacity || count >= capacity) return;
     final previous = _labels[number];
-    if (previous == null || activity.index < previous.index) {
-      _labels[number] = activity;
+    if (previous == null || activity.index < previous.$1.index) {
+      _labels[number] = (activity, panel);
     }
   }
 
@@ -127,37 +158,21 @@ class FrameSamples {
     _raster.add(rasterUs);
     rates.add(rate.round());
     // The UI and raster threads are pipelined. Count each slow frame once.
-    final activity = _labels.remove(frameNumber) ?? FrameActivity.other;
+    final label = _labels.remove(frameNumber);
+    final activity = label?.$1 ?? FrameActivity.other;
+    final panel = label?.$2;
     final zoom = _zoomFrames.remove(frameNumber);
     if (activity == FrameActivity.coast) {
-      final subset = zoom ? _coastZoom : _coastPlain;
-      subset.total++;
-      if (buildUs > budget) subset.ui++;
-      if (rasterUs > budget) subset.raster++;
-      if (buildUs > budget || rasterUs > budget) subset.slow++;
+      (zoom ? _coastZoom : _coastPlain).record(buildUs, rasterUs, budget);
     }
-    final group = _counts.putIfAbsent(activity, _FrameCounts.new);
-    group.total++;
-    if (buildUs > budget) {
-      buildSlow++;
-      group.ui++;
+    if (panel != null && (activity == FrameActivity.scroll || activity == FrameActivity.coast)) {
+      _byPanel.putIfAbsent(panel, _FrameCounts.new).record(buildUs, rasterUs, budget);
     }
-    if (rasterUs > budget) {
-      rasterSlow++;
-      group.raster++;
-    }
-    if (buildUs > budget || rasterUs > budget) {
-      slow++;
-      group.slow++;
-    }
-    final longest = math.max(buildUs, rasterUs);
-    if (longest >= 50000) {
-      longFrames++;
-      group.longFrames++;
-      group.worstUs = math.max(group.worstUs, longest);
-      group.peakBuildUs = math.max(group.peakBuildUs, buildUs);
-      group.peakRasterUs = math.max(group.peakRasterUs, rasterUs);
-    }
+    _counts.putIfAbsent(activity, _FrameCounts.new).record(buildUs, rasterUs, budget);
+    if (buildUs > budget) buildSlow++;
+    if (rasterUs > budget) rasterSlow++;
+    if (buildUs > budget || rasterUs > budget) slow++;
+    if (math.max(buildUs, rasterUs) >= 50000) longFrames++;
   }
 
   void memory(int rss, int images) {
@@ -196,6 +211,9 @@ class FrameSamples {
       for (final activity in FrameActivity.values)
         if (_counts[activity] case final group?)
           ('${activity.label} · slow/total', group.summary),
+    for (final panel in FeedPanel.values)
+      if (_byPanel[panel] case final group?)
+        ('Vertical · ${panel.label}', group.summary),
     if (_coastZoom.total > 0)
       ('Of feed coast · zoom moving', _coastZoom.summary),
     if (_coastPlain.total > 0)
@@ -217,6 +235,7 @@ class PerformanceMonitor extends NavigatorObserver with WidgetsBindingObserver {
   Timer? _memoryTimer;
   FrameSamples? _sample;
   FrameActivity? _queued;
+  FeedPanel? _queuedPanel;
 
   void markCardZoom() {
     if (running.value) {
@@ -279,6 +298,7 @@ class PerformanceMonitor extends NavigatorObserver with WidgetsBindingObserver {
     if (!running.value) return;
     _elapsed.stop();
     _queued = null;
+    _queuedPanel = null;
     _after = null;
     _untilUs = 0;
     _memoryTimer?.cancel();
@@ -328,10 +348,13 @@ class PerformanceMonitor extends NavigatorObserver with WidgetsBindingObserver {
 
   // Cache only one activity per frame. A title transition takes priority
   // over a list that happens to be settling behind it.
-  void mark(FrameActivity activity) {
+  void mark(FrameActivity activity, {FeedPanel? panel}) {
     if (!running.value) return;
     final previous = _queued;
-    if (previous == null || activity.index < previous.index) _queued = activity;
+    if (previous == null || activity.index < previous.index) {
+      _queued = activity;
+      _queuedPanel = panel;
+    }
   }
 
   /// Post-frame callbacks do not schedule frames. While recording, label the
@@ -341,7 +364,9 @@ class PerformanceMonitor extends NavigatorObserver with WidgetsBindingObserver {
       if (!running.value || !identical(owner, _sample)) return;
       final now = _elapsed.elapsedMicroseconds;
       final activity = _queued;
+      final panel = _queuedPanel;
       _queued = null;
+      _queuedPanel = null;
       if (activity == FrameActivity.titleOpen || activity == FrameActivity.titleBack) {
         _after = activity == FrameActivity.titleOpen
             ? FrameActivity.afterOpen : FrameActivity.afterBack;
@@ -351,7 +376,7 @@ class PerformanceMonitor extends NavigatorObserver with WidgetsBindingObserver {
       }
       final label = activity ?? _after ?? _surface;
       if (label != FrameActivity.other) {
-        owner.markFrame(PlatformDispatcher.instance.frameData.frameNumber, label);
+        owner.markFrame(PlatformDispatcher.instance.frameData.frameNumber, label, panel: panel);
       }
       if (owner.count < FrameSamples.capacity) {
         WidgetsBinding.instance.addPostFrameCallback(capture);

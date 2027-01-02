@@ -2,6 +2,7 @@ import '../Utils/Animation/TitleMotion.dart';
 import 'dart:async';
 import '../Utils/Functions/DisplayMode.dart';
 import '../Core/Offline/OfflineMode.dart';
+import '../Core/Performance/PerformanceMonitor.dart' show FeedPanel;
 import '../Core/Services/SectionCache.dart';
 import 'Feed/IdleFeedWarmup.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
@@ -121,6 +122,7 @@ class MainScreenState extends BaseScreen<MainScreen>
           key: ValueKey((service.id, tabs.map((t) => t.tabId).join('/'))),
           index: index,
           count: tabs.length,
+          panel: FeedPanel.forTab(tabs[index].tabId),
           motionScale: kAnimationSpeed,
           onDragPage: (page) => _dragPage.value = page,
           onChanged: state.select,

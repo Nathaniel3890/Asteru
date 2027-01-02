@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform, ValueListenable;
 import 'package:flutter/gestures.dart' show kMinFlingVelocity;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
@@ -30,6 +30,17 @@ class FeedGlidePhysics extends ClampingScrollPhysics {
       FeedGlidePhysics._attached(buildParent(ancestor));
 
   @override
+  double applyPhysicsToUserOffset(ScrollMetrics position, double offset) {
+    // A drag reports zero ballistic velocity even when covers are moving
+    // rapidly. Read the position's own activity flag without installing
+    // another per-frame listener. Each attached physics has its own pacer.
+    if (position is ScrollPosition && position.axis == Axis.vertical) {
+      _pacer?.moving = position.isScrollingNotifier;
+    }
+    return super.applyPhysicsToUserOffset(position, offset);
+  }
+
+  @override
   double carriedMomentum(double existingVelocity) => 0;
 
   @override
@@ -57,12 +68,13 @@ class FeedGlidePhysics extends ClampingScrollPhysics {
   @override
   bool recommendDeferredLoading(double velocity, ScrollMetrics metrics, BuildContext context) {
     if (super.recommendDeferredLoading(velocity, metrics, context)) return true;
-    if (metrics.axis != Axis.vertical || velocity == 0) return false;
+    if (metrics.axis != Axis.vertical) return false;
+    if (velocity == 0 && _pacer?.moving?.value != true) return false;
     if (velocity.abs() > math.max(1450.0, metrics.viewportDimension * 2.25)) {
       return true;
     }
     // ScrollAwareImageProvider resolves cache hits before asking us. When a
-    // fling slows below the cutoff, stagger cold starts across actual frames.
+    // fling slows or a drag reveals another row, stagger cold starts.
     // Flutter retries deferred work only while the image is still mounted.
     final scheduler = SchedulerBinding.instance;
     if (scheduler.schedulerPhase == SchedulerPhase.idle) return false;
@@ -71,6 +83,7 @@ class FeedGlidePhysics extends ClampingScrollPhysics {
 }
 
 class _FeedPacer {
+  ValueListenable<bool>? moving;
   Duration? _last;
   bool defer(Duration frame) {
     if (_last == frame) return true;

@@ -110,6 +110,7 @@ class FeedPager extends StatefulWidget {
     required this.builder,
     this.motionScale = 1,
     this.onDragPage,
+    this.panel,
   });
 
   final int index;
@@ -118,6 +119,7 @@ class FeedPager extends StatefulWidget {
   final IndexedWidgetBuilder builder;
   final double motionScale;
   final ValueChanged<double?>? onDragPage;
+  final FeedPanel? panel;
 
   @override
   State<FeedPager> createState() => _FeedPagerState();
@@ -219,7 +221,7 @@ class _FeedPagerState extends State<FeedPager> with SingleTickerProviderStateMix
         final activity = event.metrics.axis == Axis.horizontal
             ? FrameActivity.row
             : event.dragDetails != null ? FrameActivity.scroll : FrameActivity.coast;
-        PerformanceMonitor.instance.mark(activity);
+        PerformanceMonitor.instance.mark(activity, panel: widget.panel);
       }
       if (event.metrics.axis == Axis.horizontal) {
         // Do not hold a row's ScrollPosition after the list recycles it.

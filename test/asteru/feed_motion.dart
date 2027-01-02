@@ -62,12 +62,13 @@ void feedMotionTests() {
   });
 
   Widget cardScene(ScrollController scroll, {bool enabled = true, bool large = true,
-      bool extraBoundary = false, _PaintCount? probe, VoidCallback? onTap}) =>
+      bool extraBoundary = false, _PaintCount? probe, double speed = 1, VoidCallback? onTap}) =>
       MaterialApp(home: Align(
     alignment: Alignment.topLeft,
     child: SizedBox(width: 320, height: 400, child: FeedViewport(
       isMoving: () => false,
       animateScroll: enabled,
+      motionScale: speed,
       child: ListView.builder(
         controller: scroll, physics: glide, itemCount: 12, itemExtent: 200,
         addRepaintBoundaries: extraBoundary,
@@ -77,7 +78,7 @@ void feedMotionTests() {
           child: GestureDetector(
             onTap: onTap, behavior: HitTestBehavior.opaque,
             child: CustomPaint(
-              painter: index == 0 ? probe : null,
+              painter: index == 2 ? probe : null,
               child: ColoredBox(key: ValueKey('art-$index'), color: Colors.blue,
                 child: Center(child: Text('item $index'))),
             ),
@@ -94,85 +95,122 @@ void feedMotionTests() {
     return (tester.getTopRight(rect).dx - tester.getTopLeft(rect).dx) / 320;
   }
 
+  Future<TestGesture> enter(WidgetTester tester) async {
+    final finger = await tester.startGesture(const Offset(140, 350));
+    await finger.moveBy(const Offset(0, -40));
+    await finger.moveBy(const Offset(0, -125));
+    await tester.pump();
+    return finger;
+  }
+
   for (final nested in [false, true]) {
-    testWidgets('zoom goes both ways and reverses without a timer (outer layer $nested)', (tester) async {
+    testWidgets('centered 150 ms zoom starts at paint on both edges (outer layer $nested)', (tester) async {
       final scroll = ScrollController();
       addTearDown(scroll.dispose);
       await tester.pumpWidget(cardScene(scroll, extraBoundary: nested));
       await tester.pumpAndSettle();
       final end = scroll.position.maxScrollExtent;
       expect(visualScale(tester, 0), 1);
-      for (final offset in [50.0, 100.0, 150.0, 100.0, 50.0]) {
-        scroll.jumpTo(offset);
-        await tester.pump(const Duration(microseconds: 8333));
-        final rising = visualScale(tester, 2);
-        final leaving = visualScale(tester, 0);
-        final expected = offset == 50 ? .62875 : offset == 100 ? .78 : .93125;
-        expect(rising, closeTo(expected, .0001));
-        expect(leaving, closeTo(1.56 - expected, .0001));
-        expect(visualScale(tester, 1), 1);
-        expect(tester.getTopLeft(art(2)).dy, closeTo(400 - offset, .001));
-        expect(tester.getBottomLeft(art(0)).dy, closeTo(200 - offset, .001));
-        expect(scroll.position.maxScrollExtent, end);
-        await tester.pump(const Duration(milliseconds: 300));
-        expect(visualScale(tester, 2), rising);
-        expect(tester.binding.hasScheduledFrame, isFalse);
-      }
-      // A retained layer coming back in a single frame must not have a
-      // stale scale, even after leaving the viewport completely.
-      scroll.jumpTo(280);
+      // Index 2 was already laid out in the prefetch area.
+      await tester.pump(const Duration(seconds: 1));
+      final finger = await enter(tester);
+      expect(scroll.offset, inExclusiveRange(100, 200));
+      expect(visualScale(tester, 2), closeTo(0, .001));
+      expect(visualScale(tester, 0), 1);
+      final center = Offset(160, 500 - scroll.offset);
+      expect(tester.getCenter(art(2)).dy, closeTo(center.dy, .001));
+      await tester.pump(const Duration(milliseconds: 30));
+      expect(visualScale(tester, 2), closeTo(.6672, .0001));
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(visualScale(tester, 2), closeTo(1.0704, .0001));
+      expect(tester.getCenter(art(2)).dx, closeTo(center.dx, .001));
+      expect(tester.getCenter(art(2)).dy, closeTo(center.dy, .001));
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(visualScale(tester, 2), 1);
+      // A partial reversal must not replay the same card.
+      await finger.moveBy(const Offset(0, 28));
       await tester.pump();
-      scroll.jumpTo(100);
+      expect(visualScale(tester, 2), 1);
+      // Take the first item fully offscreen but keep it in the list cache.
+      await finger.moveBy(const Offset(0, -170));
       await tester.pump();
-      expect(visualScale(tester, 0), closeTo(.78, .0001));
+      expect(scroll.offset, greaterThan(200));
+      await finger.moveBy(const Offset(0, 170));
+      await tester.pump();
+      expect(visualScale(tester, 0), closeTo(0, .001));
+      await tester.pump(const Duration(milliseconds: 90));
+      expect(visualScale(tester, 0), closeTo(1.0704, .0001));
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(visualScale(tester, 0), 1);
+      expect(scroll.position.maxScrollExtent, end);
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(tester.binding.hasScheduledFrame, isFalse);
       expect(tester.takeException(), isNull);
     });
   }
 
-  testWidgets('a finger drag scales the existing layer without repainting its contents', (tester) async {
+  testWidgets('a zoom reuses the painted card and stops even mid-drag', (tester) async {
     final scroll = ScrollController();
     addTearDown(scroll.dispose);
     final probe = _PaintCount();
     await tester.pumpWidget(cardScene(scroll, probe: probe));
     await tester.pumpAndSettle();
-    final start = probe.paints;
-    expect(start, greaterThan(0));
-    final finger = await tester.startGesture(const Offset(140, 350));
-    await finger.moveBy(const Offset(0, -40));
-    await tester.pump();
-    var previous = visualScale(tester, 0);
+    final finger = await enter(tester);
+    final initial = probe.paints;
+    expect(initial, greaterThan(0));
     for (var i = 0; i < 30; i++) {
-      await finger.moveBy(const Offset(0, -3));
+      await finger.moveBy(const Offset(0, -2));
       await tester.pump(const Duration(microseconds: 8333));
-      final scale = visualScale(tester, 0);
-      expect(scale, lessThan(previous));
-      previous = scale;
     }
-    expect(previous, lessThan(.83));
-    expect(probe.paints, start);
+    expect(visualScale(tester, 2), 1);
+    expect(probe.paints, initial);
     await finger.up();
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('tap targets follow the scaled bounds and reduced motion restores full size', (tester) async {
+  testWidgets('animation speed applies to zoom and disabling motion restores full size', (tester) async {
     final scroll = ScrollController();
     addTearDown(scroll.dispose);
     var taps = 0;
-    await tester.pumpWidget(cardScene(scroll, onTap: () => taps++));
+    await tester.pumpWidget(cardScene(scroll, speed: 2, onTap: () => taps++));
+    await tester.pumpAndSettle();
+    final finger = await enter(tester);
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(visualScale(tester, 2), closeTo(.6672, .0001));
+    final center = tester.getCenter(art(2));
+    // The render tree must not hit a card in the empty margin.
+    final hit = tester.hitTestOnBinding(Offset(8, center.dy));
+    expect(hit.path.any((e) => e.target == tester.renderObject(art(2))), isFalse);
+    await finger.up();
+    await tester.pumpWidget(cardScene(scroll, enabled: false, onTap: () => taps++));
     await tester.pumpAndSettle();
     scroll.jumpTo(100);
-    await tester.pumpAndSettle();
-    await tester.tapAt(const Offset(10, 355));
-    expect(taps, 0);
-    await tester.tapAt(const Offset(160, 355));
-    expect(taps, 1);
-    await tester.pumpWidget(cardScene(scroll, enabled: false, onTap: () => taps++));
     await tester.pumpAndSettle();
     expect(visualScale(tester, 0), 1);
     expect(visualScale(tester, 2), 1);
     await tester.tapAt(const Offset(10, 355));
-    expect(taps, 2);
+    expect(taps, 1);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a hidden tab cancels the entrance and has no leftover scale on return', (tester) async {
+    final scroll = ScrollController();
+    addTearDown(scroll.dispose);
+    Widget scene(bool active) => TickerMode(enabled: active, child: cardScene(scroll));
+    await tester.pumpWidget(scene(true));
+    await tester.pumpAndSettle();
+    final finger = await enter(tester);
+    await tester.pump(const Duration(milliseconds: 30));
+    expect(visualScale(tester, 2), lessThan(1));
+    await tester.pumpWidget(scene(false));
+    await tester.pump(const Duration(milliseconds: 25));
+    expect(visualScale(tester, 2), 1);
+    await finger.up();
+    await tester.pumpWidget(scene(true));
+    await tester.pumpAndSettle();
+    expect(visualScale(tester, 2), 1);
     expect(tester.takeException(), isNull);
   });
 
@@ -181,10 +219,40 @@ void feedMotionTests() {
     addTearDown(scroll.dispose);
     await tester.pumpWidget(cardScene(scroll, large: false));
     await tester.pumpAndSettle();
-    scroll.jumpTo(100);
-    await tester.pumpAndSettle();
-    expect(visualScale(tester, 0), 1);
+    final finger = await enter(tester);
     expect(visualScale(tester, 2), 1);
+    await tester.pump(const Duration(milliseconds: 125));
+    expect(tester.getTopLeft(art(2)).dy, closeTo(400 - scroll.offset, .001));
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(visualScale(tester, 2), 1);
+  });
+
+  testWidgets('active drag paces cold covers even at reported zero velocity', (tester) async {
+    final scroll = ScrollController();
+    addTearDown(scroll.dispose);
+    await tester.pumpWidget(cardScene(scroll));
+    await tester.pumpAndSettle();
+    final ctx = tester.element(find.byType(ListView));
+    final decision = <bool>[];
+    Future<void> ask() async {
+      tester.binding.scheduleFrame();
+      tester.binding.addPostFrameCallback((_) {
+        final p = scroll.position;
+        for (var i = 0; i < 2; i++) {
+          decision.add(p.physics.recommendDeferredLoading(0, p, ctx));
+        }
+      });
+      await tester.pump(const Duration(microseconds: 8333));
+    }
+    await ask();
+    final finger = await enter(tester);
+    await ask();
+    await ask();
+    await finger.up();
+    await tester.pumpAndSettle();
+    await ask();
+    expect(decision, [false, false, false, true, false, true, false, false]);
   });
 
   testWidgets('coasting spaces out cold work per frame, independently for each tab', (tester) async {

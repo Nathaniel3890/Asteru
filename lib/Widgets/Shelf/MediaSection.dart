@@ -236,10 +236,9 @@ class MediaSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (data.type == SectionLayout.carousel) {
-      final carousel = MediaCarousel(data: data);
-      return data.loading ? carousel : FeedCardMotion(child: carousel);
-    }
+    // The featured pager has its own motion. Only vertical list cards
+    // should pop into place as they cross the edge of the viewport.
+    if (data.type == SectionLayout.carousel) return MediaCarousel(data: data);
     if (data.type == SectionLayout.rows) return _rows(context, banner: false);
     if (data.type == SectionLayout.banner) return _rows(context, banner: true);
     final open = _openShelf(context);
