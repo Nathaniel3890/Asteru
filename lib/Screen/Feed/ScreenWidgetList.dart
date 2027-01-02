@@ -416,7 +416,7 @@ class _ScreenWidgetListState extends State<ScreenWidgetList>
         state.sectionBuilders[title]?.call(data) ?? MediaSection(data: data);
     return KeyedSubtree(
       key: ValueKey('section-$title'),
-      child: item.isRows ? section : FeedCardMotion(large: false, child: section),
+      child: section,
     );
   }
 

@@ -1,3 +1,9 @@
+import 'dart:async';
+
+import 'package:dartotsu/Core/Services/Model/Season.dart';
+import 'package:dartotsu/Screen/Home/HomeSections.dart';
+import 'package:dartotsu/Widgets/Components/TabSwipe.dart';
+import 'package:dartotsu/Widgets/Shelf/CardShelf.dart';
 import 'package:dartotsu/Core/Services/Model/Anime.dart';
 import 'package:dartotsu/Core/Services/Model/Media.dart';
 import 'package:dartotsu/Screen/Home/Components/UpNext.dart';
@@ -43,6 +49,110 @@ void home050Tests() {
     expect(encoded.toString(), isNot(contains('private note')));
     final saved = pref.decode!(encoded);
     expect(homeRows([], {'video/72'}, resume: saved.values).last.media!.single.name, 'Series 72');
+  });
+
+  testWidgets('Home keeps a category in place through loading, eviction and a reverse drag',
+      (tester) async {
+    final scroll = ScrollController();
+    final horizontal = ScrollController();
+    addTearDown(scroll.dispose);
+    addTearDown(horizontal.dispose);
+    final result = Completer<SeasonPage>();
+    var requests = 0;
+    final catalog = HomeSeasonCatalog(() {
+      requests++;
+      return result.future;
+    });
+    addTearDown(catalog.dispose);
+    final states = <bool>[];
+    const nextKey = ValueKey('following row');
+    const frame = Duration(microseconds: 8333);
+
+    // Use the same lazy sliver lifetime as Home. No cache here, so moving
+    // past this category forces a complete rebuild on the way back.
+    await tester.pumpWidget(MaterialApp(home: FeedViewport(
+      isMoving: () => false,
+      child: CustomScrollView(controller: scroll, cacheExtent: 0, slivers: [
+        SliverList(delegate: SliverChildListDelegate([
+          const SizedBox(height: 60),
+          Builder(builder: (_) => catalog.build((page) {
+            states.add(page != null);
+            if (page == null) {
+              return const FeedShelfPlaceholder(
+                width: 112, imageHeight: 160, rowHeight: 220,
+                gap: 10, inset: 24, radius: 14, showHeader: false,
+              );
+            }
+            return SizedBox(
+              key: const PageStorageKey('seasonal'),
+              height: 220,
+              child: ListView.builder(
+                controller: horizontal, scrollDirection: Axis.horizontal,
+                itemExtent: 124, itemCount: 16,
+                itemBuilder: (_, i) => Text('poster $i'),
+              ),
+            );
+          })),
+          const SizedBox(key: nextKey, height: 220),
+          for (var i = 0; i < 14; i++) const SizedBox(height: 220),
+        ])),
+      ]),
+    )));
+    final next = find.byKey(nextKey);
+    void aligned() {
+      expect(tester.getTopLeft(next).dy, closeTo(280 - scroll.offset, .001));
+    }
+    expect(find.byType(FeedShelfPlaceholder), findsOneWidget);
+    aligned();
+    result.complete((entries: [SeasonEntry(show('42', 1), '')], more: false));
+    await tester.pumpAndSettle();
+    aligned();
+    expect(horizontal.hasClients, isTrue);
+    horizontal.jumpTo(170);
+    await tester.pumpAndSettle();
+    scroll.jumpTo(1050);
+    await tester.pumpAndSettle();
+    expect(horizontal.hasClients, isFalse);
+    states.clear();
+
+    // Inspect the very first frame, before any FutureBuilder could settle.
+    scroll.jumpTo(210);
+    await tester.pump(frame);
+    expect(states, isNotEmpty);
+    expect(states, everyElement(isTrue));
+    expect(find.byType(FeedShelfPlaceholder), findsNothing);
+    expect(horizontal.offset, closeTo(170, .001));
+    aligned();
+    final finger = await tester.startGesture(const Offset(140, 220));
+    for (final dy in [30.0, 42.0, -18.0, -29.0, 15.0]) {
+      await finger.moveBy(Offset(0, dy));
+      await tester.pump(frame);
+      aligned();
+    }
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(requests, 1);
+    expect(states, everyElement(isTrue));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a season page can complete while its shelf or Home is gone', (tester) async {
+    final page = Completer<SeasonPage>();
+    final catalog = HomeSeasonCatalog(() => page.future);
+    addTearDown(catalog.dispose);
+    Widget scene() => MaterialApp(home: catalog.build((value) =>
+        Text(value == null ? 'waiting' : 'count ${value.entries.length}')));
+    await tester.pumpWidget(scene());
+    await tester.pumpWidget(const SizedBox());
+    page.completeError(StateError('offline'));
+    await tester.pump();
+    await tester.pumpWidget(scene());
+    expect(find.text('count 0'), findsOneWidget);
+    final latePage = Completer<SeasonPage>();
+    HomeSeasonCatalog(() => latePage.future).dispose();
+    latePage.complete((entries: [SeasonEntry(show('73', 1), '')], more: false));
+    await tester.pump();
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('pager follows a partial drag and retains selection during refresh', (tester) async {

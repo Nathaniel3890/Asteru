@@ -4,7 +4,6 @@ import '../../Core/Services/MediaService.dart';
 import '../../Core/Services/Model/Media.dart';
 import '../../Core/Services/Model/Season.dart';
 import '../../Core/State/State.dart';
-import '../../Widgets/Components/FeedCardMotion.dart';
 import '../Detail/Watch/Data/Media/ResumeStore.dart';
 import '../Feed/FeedNavigation.dart';
 import '../Feed/ScreenWidgetListState.dart';
@@ -35,7 +34,7 @@ class HomeSections extends StatefulWidget {
 
 class _HomeSectionsState extends State<HomeSections> {
   MediaService get service => widget.service;
-  final catalogs = <(int, bool, bool), Future<SeasonPage>>{};
+  final catalogs = <(int, bool, bool), HomeSeasonCatalog>{};
 
   @override
   void initState() {
@@ -43,6 +42,14 @@ class _HomeSectionsState extends State<HomeSections> {
     if (HomeLayout(service).current(const [])[upNext]!) {
       unawaited(ResumeStore.verify(service));
     }
+  }
+
+  @override
+  void dispose() {
+    for (final catalog in catalogs.values) {
+      catalog.dispose();
+    }
+    super.dispose();
   }
 
   @override
@@ -95,14 +102,15 @@ class _HomeSectionsState extends State<HomeSections> {
     final header = HomeHeader(customize: edit, overlay: overlay);
     final parts = <Widget>[];
     void add(String id, Widget child) {
-      parts.add(KeyedSubtree(
-        key: ValueKey(id),
-        child: child is HomeShelf ? FeedCardMotion(large: false, child: child) : child,
-      ));
+      // The sliver already isolates the row. Never translate it separately
+      // from the user's vertical drag, including when it re-enters from above.
+      parts.add(KeyedSubtree(key: ValueKey(id), child: child));
     }
 
-    Widget shelf(String title, List<Media> items, {String? label}) => HomeShelf(
+    Widget shelf(String title, List<Media> items, {String? label, bool loading = false}) => HomeShelf(
+      key: PageStorageKey((feed.cacheId, feed.cacheScope, title)),
       title: title, service: service, items: items, density: density, label: label,
+      loading: loading,
       hold: feed.titleLongPress(title),
       sectionBuilder: feed.sectionBuilders[title],
       loadMore: !feed.loadMoreFns.containsKey(title) ? null : () async {
@@ -114,11 +122,12 @@ class _HomeSectionsState extends State<HomeSections> {
     Widget season(String title, int offset) => Builder(builder: (context) {
       final now = AnimeSeason.fromDate(DateTime.now()).shift(offset);
       final request = SeasonRequest(season: now, allowAdult: adult, onList: exclude ? false : null);
-      final page = catalogs.putIfAbsent((now.ordinal, adult, exclude),
-          () => pool!.load(request, false));
-      return FutureBuilder<SeasonPage>(future: page, builder: (context, snapshot) {
+      final catalog = catalogs.putIfAbsent((now.ordinal, adult, exclude),
+          () => HomeSeasonCatalog(() => pool!.load(request, false)));
+      return catalog.build((page) {
+        if (page == null) return shelf(title, const [], loading: true);
         final items = <Media>[
-          for (final e in snapshot.data?.entries ?? const <SeasonEntry>[])
+          for (final e in page.entries)
             if (eligible(e.media) && (offset == 0 || e.media.status == 'NOT_YET_RELEASED'))
               e.media,
         ];
@@ -212,5 +221,39 @@ class _HomeSectionsState extends State<HomeSections> {
         ])));
     }
     return SliverList(delegate: SliverChildListDelegate(parts));
+  }
+}
+
+/// Keep the result above the lazy list, without retaining the poster widgets.
+/// A new FutureBuilder on an already completed Future would still render a
+/// waiting frame every time a shelf leaves the cache and comes back.
+class HomeSeasonCatalog {
+  final _page = ValueNotifier<SeasonPage?>(null);
+  bool _disposed = false;
+
+  HomeSeasonCatalog(Future<SeasonPage> Function() load) {
+    unawaited(_read(load));
+  }
+
+  Future<void> _read(Future<SeasonPage> Function() load) async {
+    SeasonPage page;
+    try {
+      page = await load();
+    } catch (_) {
+      // No catalog available. Hide this optional shelf as for an empty page.
+      page = (entries: const <SeasonEntry>[], more: false);
+    }
+    if (!_disposed) _page.value = page;
+  }
+
+  Widget build(Widget Function(SeasonPage?) builder) =>
+      ValueListenableBuilder<SeasonPage?>(
+        valueListenable: _page,
+        builder: (_, page, _) => builder(page),
+      );
+
+  void dispose() {
+    _disposed = true;
+    _page.dispose();
   }
 }

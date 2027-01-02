@@ -5,28 +5,26 @@ import 'package:flutter/widgets.dart';
 import '../../Core/Performance/PerformanceMonitor.dart';
 import 'TabSwipe.dart' show FeedViewport;
 
-/// Large vertical cards use a centered, timed entrance. Shelf posters keep
-/// their native size and the entire row gets just a short vertical glide.
+/// Only large vertical cards have a centered entrance. Ordinary shelves
+/// move with the viewport and need no ticker or additional transform.
 class FeedCardMotion extends StatelessWidget {
-  const FeedCardMotion({super.key, required this.child, this.large = true});
+  const FeedCardMotion({super.key, required this.child});
   final Widget child;
-  final bool large;
 
   @override
   Widget build(BuildContext context) {
     final feed = context.dependOnInheritedWidgetOfExactType<FeedViewport>();
     if (feed == null || !feed.animateScroll || feed.motionScale <= 0 ||
         MediaQuery.disableAnimationsOf(context)) {
-      return large ? RepaintBoundary(child: child) : child;
+      return RepaintBoundary(child: child);
     }
     final position = Scrollable.maybeOf(context, axis: Axis.vertical)?.position;
     if (position == null) return RepaintBoundary(child: child);
     return _Entrance(
       position: position,
-      large: large,
       enabled: TickerMode.of(context),
       duration: Duration(milliseconds:
-          ((large ? 150 : 120) * feed.motionScale).round().clamp(1, 600)),
+          (150 * feed.motionScale).round().clamp(1, 600)),
       child: child,
     );
   }
@@ -34,19 +32,18 @@ class FeedCardMotion extends StatelessWidget {
 
 class _Entrance extends SingleChildRenderObjectWidget {
   const _Entrance({required this.position, required this.enabled,
-    required this.duration, required this.large, required super.child});
+    required this.duration, required super.child});
   final ScrollPosition position;
   final bool enabled;
   final Duration duration;
-  final bool large;
 
   @override
   _RenderEntrance createRenderObject(BuildContext context) =>
-      _RenderEntrance(position, enabled, duration, large);
+      _RenderEntrance(position, enabled, duration);
 
   @override
   void updateRenderObject(BuildContext context, _RenderEntrance renderObject) {
-    renderObject.configure(position, enabled, duration, large);
+    renderObject.configure(position, enabled, duration);
   }
 }
 
@@ -55,31 +52,28 @@ class _Entrance extends SingleChildRenderObjectWidget {
 /// Start the clock at first paint, so prefetching cannot use up the animation.
 /// Only the transform layer changes. The card itself is a repaint boundary.
 class _RenderEntrance extends RenderProxyBox {
-  _RenderEntrance(this._position, this._enabled, this._duration, this._large);
+  _RenderEntrance(this._position, this._enabled, this._duration);
 
   ScrollPosition _position;
   bool _enabled;
   Duration _duration;
-  bool _large;
   Ticker? _clock;
   bool _armed = true;
   double _progress = 1;
-  double _from = 1;
   Matrix4 _matrix = Matrix4.identity();
 
   @override
   bool get isRepaintBoundary => true;
 
-  void configure(ScrollPosition next, bool enabled, Duration duration, bool large) {
+  void configure(ScrollPosition next, bool enabled, Duration duration) {
     if (!identical(_position, next)) {
       if (attached) _position.removeListener(_scroll);
       _position = next;
       if (attached) _position.addListener(_scroll);
       _finish();
     }
-    if (_large != large || !enabled || duration != _duration) _finish();
+    if (!enabled || duration != _duration) _finish();
     _duration = duration;
-    _large = large;
     _enabled = enabled;
   }
 
@@ -152,25 +146,18 @@ class _RenderEntrance extends RenderProxyBox {
       _armed = false;
       if (_enabled && _position.isScrollingNotifier.value &&
           _position.hasContentDimensions && !_position.outOfRange && !size.isEmpty) {
-        if (!_large) {
-          final viewport = RenderAbstractViewport.maybeOf(this);
-          final top = localToGlobal(Offset.zero, ancestor: viewport).dy;
-          _from = top < 0 ? -1 : 1;
-        }
         _progress = 0;
         (_clock ??= Ticker(_tick)).start();
       }
     }
 
-    final scale = _large ? _zoom(_progress) : 1.0;
-    final remaining = 1 - _progress;
+    final scale = _zoom(_progress);
     final x = size.width * .5 * (1 - scale);
-    final y = _large ? size.height * .5 * (1 - scale)
-        : _from * 7 * remaining * remaining * remaining;
+    final y = size.height * .5 * (1 - scale);
     if (_matrix.storage[0] != scale || _matrix.storage[12] != x || _matrix.storage[13] != y) {
       _matrix = Matrix4.translationValues(x, y, 0)..scaleByDouble(scale, scale, 1, 1);
       final monitor = PerformanceMonitor.instance;
-      if (_large) monitor.markCardZoom();
+      monitor.markCardZoom();
       monitor.mark(FrameActivity.entry);
     }
     result.transform = _matrix;

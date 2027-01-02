@@ -61,7 +61,7 @@ void feedMotionTests() {
     expect(active.dx(.1), closeTo(ordinary.dx(.1), .00001));
   });
 
-  Widget cardScene(ScrollController scroll, {bool enabled = true, bool large = true,
+  Widget cardScene(ScrollController scroll, {bool enabled = true,
       bool extraBoundary = false, _PaintCount? probe, double speed = 1, VoidCallback? onTap}) =>
       MaterialApp(home: Align(
     alignment: Alignment.topLeft,
@@ -74,7 +74,7 @@ void feedMotionTests() {
         addRepaintBoundaries: extraBoundary,
         cacheExtent: 420, padding: EdgeInsets.zero,
         itemBuilder: (_, index) => FeedCardMotion(
-          large: large, key: ValueKey('block-$index'),
+          key: ValueKey('block-$index'),
           child: GestureDetector(
             onTap: onTap, behavior: HitTestBehavior.opaque,
             child: CustomPaint(
@@ -216,20 +216,6 @@ void feedMotionTests() {
     await tester.pumpAndSettle();
     expect(visualScale(tester, 2), 1);
     expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('compact shelves retain normal scale while scrolling', (tester) async {
-    final scroll = ScrollController();
-    addTearDown(scroll.dispose);
-    await tester.pumpWidget(cardScene(scroll, large: false));
-    await tester.pumpAndSettle();
-    final finger = await enter(tester);
-    expect(visualScale(tester, 2), 1);
-    await tester.pump(const Duration(milliseconds: 125));
-    expect(tester.getTopLeft(art(2)).dy, closeTo(400 - scroll.offset, .001));
-    await finger.up();
-    await tester.pumpAndSettle();
-    expect(visualScale(tester, 2), 1);
   });
 
   testWidgets('active drag paces cold covers even at reported zero velocity', (tester) async {

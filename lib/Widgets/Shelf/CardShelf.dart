@@ -123,8 +123,16 @@ class _CardShelfState extends State<CardShelf> {
   Widget build(BuildContext context) {
     if (_loading && FeedViewport.of(context) != null) {
       final style = _style;
+      // For a known category use the real title, header height and content
+      // insets from the first frame, including bare shelves and large text.
+      final named = widget.title?.isNotEmpty == true;
       return ShelfFrame(
+        title: widget.title,
+        trailing: named ? const IconButton(
+          onPressed: null, icon: Icon(Icons.arrow_forward_rounded, size: 24),
+        ) : null,
         child: FeedShelfPlaceholder(
+          showHeader: !named,
           width: style.itemWidth,
           imageHeight: style.imageHeight,
           rowHeight: style.itemHeightFor(context) + _pop * 2,
@@ -328,17 +336,19 @@ class FeedShelfPlaceholder extends StatelessWidget {
     required this.gap,
     required this.inset,
     required this.radius,
+    this.showHeader = true,
   });
 
+  final bool showHeader;
   final double width, imageHeight, rowHeight, gap, inset, radius;
 
   @override
   Widget build(BuildContext context) => SizedBox(
     width: double.infinity,
-    height: rowHeight + 44,
+    height: rowHeight + (showHeader ? 44 : 0),
     child: CustomPaint(
       painter: _ShelfSilhouette(
-        width, imageHeight, gap, inset, radius,
+        width, imageHeight, gap, inset, radius, showHeader,
         Theme.of(context).colorScheme.onSurface.withValues(alpha: .1),
         Directionality.of(context),
       ),
@@ -348,8 +358,9 @@ class FeedShelfPlaceholder extends StatelessWidget {
 
 class _ShelfSilhouette extends CustomPainter {
   const _ShelfSilhouette(this.width, this.imageHeight, this.gap,
-      this.inset, this.radius, this.color, this.direction);
+      this.inset, this.radius, this.showHeader, this.color, this.direction);
 
+  final bool showHeader;
   final double width, imageHeight, gap, inset, radius;
   final Color color;
   final TextDirection direction;
@@ -370,11 +381,12 @@ class _ShelfSilhouette extends CustomPainter {
       ), brush);
     }
 
-    bar(inset, 8, width * 1.2, 17, 8);
+    if (showHeader) bar(inset, 8, width * 1.2, 17, 8);
+    final top = showHeader ? 44.0 : 4.0;
     for (var x = inset; x < size.width; x += width + 2 * gap) {
-      bar(x, 44, width, imageHeight, radius);
-      if (size.height >= imageHeight + 68) {
-        bar(x, 54 + imageHeight, width * .78, 11, 5);
+      bar(x, top, width, imageHeight, radius);
+      if (size.height >= top + imageHeight + 24) {
+        bar(x, top + 10 + imageHeight, width * .78, 11, 5);
       }
     }
     canvas.restore();
@@ -384,5 +396,5 @@ class _ShelfSilhouette extends CustomPainter {
   bool shouldRepaint(_ShelfSilhouette old) =>
       width != old.width || imageHeight != old.imageHeight ||
       gap != old.gap || inset != old.inset || radius != old.radius ||
-      color != old.color || direction != old.direction;
+      showHeader != old.showHeader || color != old.color || direction != old.direction;
 }

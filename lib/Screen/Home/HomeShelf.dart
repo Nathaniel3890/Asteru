@@ -23,6 +23,7 @@ class HomeShelf extends StatelessWidget {
   final VoidCallback? hold;
   final Future<List<Media>?> Function()? loadMore;
   final String? label;
+  final bool loading;
   final MediaSection Function(MediaSectionData)? sectionBuilder;
 
   const HomeShelf({
@@ -34,12 +35,13 @@ class HomeShelf extends StatelessWidget {
     this.hold,
     this.loadMore,
     this.label,
+    this.loading = false,
     this.sectionBuilder,
   });
 
   @override
   Widget build(BuildContext context) {
-    if (items.isEmpty) {
+    if (items.isEmpty && !loading) {
       if (hold == null) return const SizedBox.shrink();
       return Padding(
         padding: EdgeInsets.symmetric(horizontal: Dimens.pagePad, vertical: 14),
@@ -61,6 +63,7 @@ class HomeShelf extends StatelessWidget {
     );
     final data = MediaSectionData(
       type: SectionLayout.shelf,
+      loading: loading,
       title: label ?? title,
       heroPrefix: '${service.id}/home/$title',
       mediaList: items,
