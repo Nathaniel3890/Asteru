@@ -120,9 +120,9 @@ void feedMotionTests() {
       final center = Offset(160, 500 - scroll.offset);
       expect(tester.getCenter(art(2)).dy, closeTo(center.dy, .001));
       await tester.pump(const Duration(milliseconds: 30));
-      expect(visualScale(tester, 2), closeTo(.6672, .0001));
+      expect(visualScale(tester, 2), closeTo(.6864, .0001));
       await tester.pump(const Duration(milliseconds: 60));
-      expect(visualScale(tester, 2), closeTo(1.0704, .0001));
+      expect(visualScale(tester, 2), closeTo(1.0848, .0001));
       expect(tester.getCenter(art(2)).dx, closeTo(center.dx, .001));
       expect(tester.getCenter(art(2)).dy, closeTo(center.dy, .001));
       await tester.pump(const Duration(milliseconds: 60));
@@ -139,7 +139,7 @@ void feedMotionTests() {
       await tester.pump();
       expect(visualScale(tester, 0), closeTo(0, .001));
       await tester.pump(const Duration(milliseconds: 90));
-      expect(visualScale(tester, 0), closeTo(1.0704, .0001));
+      expect(visualScale(tester, 0), closeTo(1.0848, .0001));
       await tester.pump(const Duration(milliseconds: 60));
       expect(visualScale(tester, 0), 1);
       expect(scroll.position.maxScrollExtent, end);
@@ -159,10 +159,14 @@ void feedMotionTests() {
     final finger = await enter(tester);
     final initial = probe.paints;
     expect(initial, greaterThan(0));
+    var peak = 1.0;
     for (var i = 0; i < 30; i++) {
       await finger.moveBy(const Offset(0, -2));
       await tester.pump(const Duration(microseconds: 8333));
+      final scale = visualScale(tester, 2);
+      if (scale > peak) peak = scale;
     }
+    expect(peak, inInclusiveRange(1.083, 1.085));
     expect(visualScale(tester, 2), 1);
     expect(probe.paints, initial);
     await finger.up();
@@ -178,7 +182,7 @@ void feedMotionTests() {
     await tester.pumpAndSettle();
     final finger = await enter(tester);
     await tester.pump(const Duration(milliseconds: 60));
-    expect(visualScale(tester, 2), closeTo(.6672, .0001));
+    expect(visualScale(tester, 2), closeTo(.6864, .0001));
     final center = tester.getCenter(art(2));
     // The render tree must not hit a card in the empty margin.
     final hit = tester.hitTestOnBinding(Offset(8, center.dy));

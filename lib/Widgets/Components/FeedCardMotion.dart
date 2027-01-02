@@ -136,12 +136,13 @@ class _RenderEntrance extends RenderProxyBox {
     }
   }
 
-  // Android OvershootInterpolator, tension 1.4. At normal speed the card
-  // crosses 1 at 62.5 ms, peaks near 1.071, then settles at 150 ms.
+  // Keep the centered Android overshoot short on these wide cards.
+  // At normal speed it peaks around 108.5% at 89 ms and settles at 150 ms.
   static double _zoom(double t) {
     if (t == 0 || t == 1) return t;
     final x = t - 1;
-    return 1 + x * x * (2.4 * x + 1.4);
+    const tension = 1.55;
+    return 1 + x * x * ((1 + tension) * x + tension);
   }
 
   @override
